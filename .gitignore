@@ -89,3 +89,11 @@ key.properties
 *.key
 assets/local/*
 !assets/local/.gitkeep
+
+# promo/asset builders + raw asset library: local only
+web_assets/
+python/
+trailer/index.html
+trailer/render.py
+trailer/render.ps1
+trailer/assets/
