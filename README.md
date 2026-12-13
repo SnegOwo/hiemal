@@ -94,6 +94,9 @@ Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for setup
 follows the [code of conduct](CODE_OF_CONDUCT.md); security issues go
 through [SECURITY.md](SECURITY.md), privately.
 
+For any problem or question, contact me at
+**[contacct@sneg.dev](mailto:contacct@sneg.dev)**.
+
 ## thanks ❤️
 
 **DailyAL** for the road this fork grew from · **MyAnimeList** for the API ·
