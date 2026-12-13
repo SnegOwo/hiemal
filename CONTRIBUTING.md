@@ -22,7 +22,8 @@ No account or API key is needed to browse or use a local profile.
 For MyAnimeList sync/search you need your own MAL panel app credentials:
 
 ```text
-# create BOTH of these gitignored files with your own keys:
+# create these gitignored files with your own keys
+# (copy assets/env.example):
 # assets/n8TN5qDG22PAuP50Il   (bundled env, listed in pubspec assets)
 # assets/local/env.local      (optional override, takes precedence)
 MAL_CLIENT_ID=<yours>
