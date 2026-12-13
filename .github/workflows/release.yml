@@ -27,6 +27,9 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
+    - name: Stub env asset (real keys gitignored/local)
+      run: printf 'MAL_CLIENT_ID=ci-stub\nMAL_CLIENT_SECRET=ci-stub\n' > assets/n8TN5qDG22PAuP50Il
+
     - name: Set up Java
       uses: actions/setup-java@v4
       with:
@@ -91,6 +94,9 @@ jobs:
 
     steps:
     - uses: actions/checkout@v4
+
+    - name: Stub env asset (real keys gitignored/local)
+      run: printf 'MAL_CLIENT_ID=ci-stub\nMAL_CLIENT_SECRET=ci-stub\n' > assets/n8TN5qDG22PAuP50Il
 
     - name: Set up Flutter
       uses: subosito/flutter-action@v2

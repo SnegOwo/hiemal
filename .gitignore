@@ -80,3 +80,12 @@ key.properties.file
 # promo builder + raw captures: local only, finished PNGs are tracked
 store-assets/build.py
 store-assets/source-*.png
+
+# secrets/signing (public-repo hygiene)
+android/local.properties
+key.properties
+*.p12
+*.pem
+*.key
+assets/local/*
+!assets/local/.gitkeep
