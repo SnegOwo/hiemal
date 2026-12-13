@@ -14,6 +14,7 @@ app code touched. Re-run with `python store-assets/build.py`.
 | `phone-04-explore.png` | 1080x1920 | headline bottom, straight phone | search screen capture (see build.py) |
 | `phone-05-settings.png` | 1080x1920 | headline top, phone tilted 6.5° | `%TEMP%\opencode\settings_bento_lower.png` |
 | `phone-06-forums.png` | 1080x1920 | headline bottom, straight phone | `%TEMP%\opencode\forum_no_line.png` |
+| `phone-07-connect.png` | 1080x1920 | headline top, straight phone | `store-assets\source-mal-connect.png` (onboarding "bring your list." connect page, pre-login) |
 
 Every screen is a real capture scaled into a black-bezel phone mockup (bezel,
 rounded corners, soft shadow) — including `source-detail-erased.png`, the raw
@@ -31,6 +32,7 @@ as the app background; type is Poppins Bold (headline) and Geist Medium
 4. **one search, every answer** — anime, manga, people, clubs
 5. **set it once, forget it** — dubs, tabs, themes, storage
 6. **same show, same people** — forums, clubs, episode threads
+7. **your list, everywhere** — connect once, sync stays optional
 
 Feature graphic: `hiemal` / *anime & manga, without the noise.* / seasonal ·
 rankings · lists · forums.
@@ -38,7 +40,7 @@ rankings · lists · forums.
 ## Store requirements
 
 - **Play**: phone screenshots 1080x1920 are exactly 9:16 and between the 320px
-  and 3840px limits; 2–8 accepted, 6 supplied. Feature graphic is 1024x500,
+  and 3840px limits; 2–8 accepted, 7 supplied. Feature graphic is 1024x500,
   24-bit PNG, no alpha, under the 1MB hint (check size after regeneration).
 - **F-Droid**: accepts portrait phone screenshots at these sizes; no
   device-frame policy, mockups are fine.

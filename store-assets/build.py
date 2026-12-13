@@ -180,6 +180,8 @@ SHOTS_MAP = [
      ["set it once,", "forget it"], "dubs, tabs, themes, storage", 6.5, False),
     ("phone-06-forums.png", "forum_no_line.png",
      ["same show,", "same people"], "forums, clubs, episode threads", 0.0, True),
+    ("phone-07-connect.png", "C:/Projects/SnegAL/store-assets/source-mal-connect.png",
+     ["your list,", "everywhere"], "connect once, sync stays optional", 0.0, False),
 ]
 
 
