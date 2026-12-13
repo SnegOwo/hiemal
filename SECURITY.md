@@ -13,7 +13,7 @@ details or secrets:
 - GitHub: use **Security → "Report a vulnerability"** (private advisory)
   on this repository, or
 - contact [@SnegOwo on GitHub](https://github.com/SnegOwo) privately, or
-- email **[contacct@sneg.dev](mailto:contacct@sneg.dev)**.
+- email **[contact@sneg.dev](mailto:contact@sneg.dev)**.
 
 You'll get an acknowledgement as soon as can be managed. Please give a
 fix a reasonable chance to land before disclosing publicly.

@@ -95,7 +95,7 @@ follows the [code of conduct](CODE_OF_CONDUCT.md); security issues go
 through [SECURITY.md](SECURITY.md), privately.
 
 For any problem or question, contact me at
-**[contacct@sneg.dev](mailto:contacct@sneg.dev)**.
+**[contact@sneg.dev](mailto:contact@sneg.dev)**.
 
 ## thanks ❤️
 
