@@ -76,3 +76,7 @@ ios/Flutter/ephemeral/
 *.keystore
 key.properties.file
 
+
+# promo builder + raw captures: local only, finished PNGs are tracked
+store-assets/build.py
+store-assets/source-*.png
