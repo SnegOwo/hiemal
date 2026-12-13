@@ -523,18 +523,20 @@ class _IntroScreenState extends State<IntroScreen>
       const SizedBox(height: 10),
       _subtitle(S.current.intro_choice_subtitle, scheme),
       const SizedBox(height: 26),
-      _choiceCard(
-        scheme: scheme,
-        icon: Icons.sync_rounded,
-        title: S.current.intro_connect_mal,
-        desc: S.current.intro_connect_desc,
-        selected: !_isPrivate,
-        onTap: () {
-          setState(() {
-            _isPrivate = false;
-          });
-          _goTo(2);
-        },
+      _SyncSweep(
+        child: _choiceCard(
+          scheme: scheme,
+          icon: Icons.sync_rounded,
+          title: S.current.intro_connect_mal,
+          desc: S.current.intro_connect_desc,
+          selected: !_isPrivate,
+          onTap: () {
+            setState(() {
+              _isPrivate = false;
+            });
+            _goTo(2);
+          },
+        ),
       ),
       const SizedBox(height: 10),
       _choiceCard(
@@ -807,10 +809,13 @@ class _IntroScreenState extends State<IntroScreen>
       const SizedBox(height: 10),
       _subtitle(S.current.intro_connect_subtitle, scheme),
       const SizedBox(height: 26),
-      _HiemalCard(
-        scheme: scheme,
-        padding: const EdgeInsets.all(20),
-        child: _isConnected ? _connectedCard(scheme) : _signInCard(scheme),
+      _SyncSweep(
+        enabled: !_isConnected,
+        child: _HiemalCard(
+          scheme: scheme,
+          padding: const EdgeInsets.all(20),
+          child: _isConnected ? _connectedCard(scheme) : _signInCard(scheme),
+        ),
       ),
       const SizedBox(height: 14),
       Row(
@@ -1277,6 +1282,111 @@ class _SnowBurstPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SnowBurstPainter old) => old.color != color || old.t != t;
+}
+
+/// White light band sweeping a MAL connect card: 700ms sweep then a pause,
+/// 3.8s cycle, clipped to the card radius, pointer-transparent over the card.
+/// Static (no layer, controller stopped) under reduce-motion / when disabled;
+/// only mounted while the card's page is shown, controller disposed with it.
+class _SyncSweep extends StatefulWidget {
+  final Widget child;
+  final bool enabled;
+  const _SyncSweep({required this.child, this.enabled = true});
+
+  @override
+  State<_SyncSweep> createState() => _SyncSweepState();
+}
+
+class _SyncSweepState extends State<_SyncSweep>
+    with SingleTickerProviderStateMixin {
+  static const _cycle = Duration(milliseconds: 3800);
+  // 700ms of sweep at the start of each cycle; the Interval clamps the pause.
+  static const _sweepFraction = 700 / 3800;
+
+  late final _ctrl = AnimationController(vsync: this, duration: _cycle);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!widget.enabled || HiemalMotion.reduceMotion(context)) {
+      _ctrl.stop();
+    } else if (!_ctrl.isAnimating) {
+      _ctrl.repeat();
+    }
+  }
+
+  @override
+  void didUpdateWidget(_SyncSweep oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.enabled) {
+      _ctrl.stop();
+    } else if (!_ctrl.isAnimating &&
+        !HiemalMotion.reduceMotion(context)) {
+      _ctrl.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.enabled || HiemalMotion.reduceMotion(context)) {
+      return widget.child;
+    }
+    return ClipRRect(
+      borderRadius: HiemalShape.card,
+      child: Stack(children: [
+        widget.child,
+        Positioned.fill(
+          child: RepaintBoundary(
+            child: IgnorePointer(
+              child: LayoutBuilder(builder: (context, constraints) {
+                final w = constraints.maxWidth;
+                final h = constraints.maxHeight;
+                final bandW = w * 0.35;
+                final spill = bandW + h * 0.4;
+                return AnimatedBuilder(
+                  animation: _ctrl,
+                  builder: (context, _) {
+                    final t = const Interval(0, _sweepFraction,
+                            curve: Curves.easeInOut)
+                        .transform(_ctrl.value);
+                    final x = -spill + t * (w + spill * 2);
+                    return Stack(children: [
+                      Positioned(
+                        left: x,
+                        top: -h * 0.5,
+                        bottom: -h * 0.5,
+                        child: Transform.rotate(
+                          angle: -0.314, // -18 degrees
+                          child: Container(
+                            key: const ValueKey('sync-sweep-band'),
+                            width: bandW,
+                            height: h * 2,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(colors: [
+                                Colors.white.withValues(alpha: 0),
+                                Colors.white.withValues(alpha: 0.12),
+                                Colors.white.withValues(alpha: 0),
+                              ]),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ]);
+                  },
+                );
+              }),
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
 }
 
 class _HiemalCard extends StatelessWidget {

@@ -97,3 +97,6 @@ trailer/index.html
 trailer/render.py
 trailer/render.ps1
 trailer/assets/
+
+ios/Flutter/ephemeral/
+
