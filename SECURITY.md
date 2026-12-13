@@ -3,7 +3,7 @@
 ## supported version
 
 hiemal is `0.1.0-alpha` and still moving fast. Security fixes land on the
-`sneg` branch; please reproduce issues there.
+`main` branch; please reproduce issues there.
 
 ## reporting a vulnerability
 

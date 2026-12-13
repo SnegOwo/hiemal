@@ -58,7 +58,7 @@ flutter test      # full suite must pass
 
 ## opening a PR
 
-1. Branch from `sneg`, keep the change focused.
+1. Branch from `main`, keep the change focused.
 2. Fill in the PR template (what changed, how you verified it).
 3. CI should be green: analyze + tests.
 
