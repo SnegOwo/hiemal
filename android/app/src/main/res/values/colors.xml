@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Light mode canvas (HiemalPalette.light.frost). The night value lives in
+         values-night/colors.xml, so the launch screen matches the Flutter one. -->
+    <color name="hiemal_bg">#FAFCFE</color>
+</resources>

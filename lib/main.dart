@@ -1,0 +1,245 @@
+import 'dart:io';
+
+import 'package:hiemal/api/credmal.dart';
+import 'package:hiemal/cache/cachemanager.dart';
+import 'package:hiemal/cache/dubinfomanager.dart';
+import 'package:hiemal/constant.dart';
+import 'package:hiemal/generated/l10n.dart';
+import 'package:hiemal/notifservice.dart';
+import 'package:hiemal/screens/homescreen.dart';
+import 'package:hiemal/screens/openscreen.dart';
+import 'package:hiemal/theme/theme.dart';
+import 'package:hiemal/user/user.dart';
+import 'package:hiemal/util/app_scroll_behavior.dart';
+import 'package:hiemal/widgets/common/desktop_shortcuts.dart';
+import 'package:hiemal/util/error/error_reporting.dart';
+import 'package:hiemal/util/pathutils.dart';
+import 'package:hiemal/util/linux_desktop_helper.dart';
+import 'package:hiemal/util/local_profile_service.dart';
+import 'package:hiemal/util/streamutils.dart';
+import 'package:hiemal/widgets/customfuture.dart';
+import 'package:dal_api/dal_local_api.dart';
+import 'package:dal_commons/dal_commons.dart';
+import 'package:device_info_plus/device_info_plus.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_displaymode/flutter_displaymode.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:provider/provider.dart';
+import 'package:dynamic_color/dynamic_color.dart';
+import 'package:flutter_phoenix/flutter_phoenix.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+
+/// Global UserData
+late User user;
+int androidSDKVersion = 0;
+final int homeIndex = 0;
+final int forumIndex = 1; // Used for phone navigation
+final int socialIndex =
+    1; // Used for tablet navigation (combines forums + clubs)
+final int userIndex = 2;
+final int exploreIndex = 3;
+final int phoneProfileIndex = 4; // Used for phone navigation
+final int searchIndex = 4; // Used for tablet navigation
+final int bookmarksIndex = 5;
+final int calendarIndex = 6;
+final int profileIndex = 7;
+final int settingsIndex = 8;
+GlobalKey<ScaffoldMessengerState> messenger = GlobalKey();
+
+/// Restores bundled env entries the override load did not set.
+/// dotenv.load clears the whole env first and its parser is
+/// first-wins, so a mergeWith map would beat the override file
+/// instead of the other way round.
+void restoreBundledEnvKeys(Map<String, String> bundled) {
+  dotenv.env.addAll(Map<String, String>.fromEntries(
+      bundled.entries.where((e) => !dotenv.env.containsKey(e.key))));
+}
+
+void main() async {
+  try {
+    // Universal Log Config for Hiemal
+    dalLogConfig.debugMode = kDebugMode;
+    await dotenv.load(fileName: 'assets/n8TN5qDG22PAuP50Il');
+    // Own MAL app registration wins over the bundled upstream one (whose
+    // consent screen says "DailyAL"): put MAL_CLIENT_ID /
+    // MAL_CLIENT_SECRET from your own MAL panel app into the gitignored
+    // assets/local/env.local. Absent file = bundled fallback, unchanged.
+    try {
+      final bundled = Map<String, String>.from(dotenv.env);
+      await dotenv.load(
+        fileName: 'assets/local/env.local',
+        isOptional: true,
+      );
+      restoreBundledEnvKeys(bundled);
+    } catch (_) {
+      // Empty/unreadable override: load() cleared env before failing,
+      // so restore the bundled values.
+      await dotenv.load(fileName: 'assets/n8TN5qDG22PAuP50Il');
+    }
+    Environment.i.malClientId = CredMal.clientId;
+    WidgetsFlutterBinding.ensureInitialized();
+    ErrorReporting.init();
+    await StreamUtils.i.init();
+    await LocalProfileService.i.load();
+    if (Platform.isLinux) {
+      await LinuxDesktopHelper.init();
+    }
+    if (Platform.isAndroid) {
+      final androidInfo = await DeviceInfoPlugin().androidInfo;
+      androidSDKVersion = androidInfo.version.sdkInt;
+    }
+    await FlutterDisplayMode.setHighRefreshRate();
+  } catch (e) {}
+
+  // Run the API inside the app: no server hosting is needed.
+  try {
+    if (!kIsWeb) {
+      await DalLocalApi.i.runApp();
+    }
+  } catch (e) {
+    logDal('Local API could not start: $e');
+  }
+
+  Node? node;
+  if (!kIsWeb && (Platform.isAndroid || Platform.isLinux)) {
+    await NotificationService().init();
+    node = await NotificationService().onSelectWhileAsleep();
+  }
+
+  runApp(Phoenix(child: _buildProvider(node)));
+  Future.delayed(
+    const Duration(seconds: 20),
+    CacheManager.instance.tidyContentCache,
+  );
+}
+
+void restartApp(BuildContext context) {
+  Phoenix.rebirth(context);
+}
+
+MultiProvider _buildProvider(Node? node) {
+  return MultiProvider(
+    providers: [ChangeNotifierProvider<User?>(create: (_) => null)],
+    child: RestartApp(
+      child: MyApp(
+        notifNode: node,
+      ),
+    ),
+  );
+}
+
+class RestartApp extends StatefulWidget {
+  RestartApp({required this.child});
+
+  final Widget child;
+
+  static void restartApp(BuildContext context) {
+    context.findAncestorStateOfType<_RestartAppState>()!.restartApp();
+  }
+
+  @override
+  _RestartAppState createState() => _RestartAppState();
+}
+
+class _RestartAppState extends State<RestartApp> {
+  Key key = UniqueKey();
+
+  void restartApp() {
+    setState(() {
+      key = UniqueKey();
+    });
+  }
+
+  @override
+  void dispose() {
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return KeyedSubtree(
+      key: key,
+      child: widget.child,
+    );
+  }
+}
+
+class MyApp extends StatelessWidget {
+  final Node? notifNode;
+
+  const MyApp({Key? key, this.notifNode}) : super(key: key);
+  static GlobalKey<NavigatorState> navigatorKey =
+      GlobalKey(debugLabel: "Main Navigator");
+
+  @override
+  Widget build(BuildContext context) {
+    return StateFullFutureWidget<User>(
+        future: () async {
+          final user = await User.getInstance();
+          if (user.pref.showDubStatus) {
+            await DubInfoManager().ensureLoaded();
+          }
+          return user;
+        },
+        loadingChild: loadingStartup,
+        done: (snap) {
+          user = snap.data!;
+          return DynamicColorBuilder(
+              builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
+            final colorScheme = currentColorScheme(
+                context, lightDynamic, darkDynamic, user.theme.themeMode);
+            return MaterialApp(
+              debugShowCheckedModeBanner: false,
+              navigatorKey: navigatorKey,
+              navigatorObservers: [modalRouteTracker],
+              scaffoldMessengerKey: messenger,
+              home: OpenScreen(notifNode: notifNode),
+              themeMode: user.theme.themeMode == UserThemeMode.Auto
+                  ? ThemeMode.system
+                  : (user.theme.themeMode == UserThemeMode.Light
+                      ? ThemeMode.light
+                      : ThemeMode.dark),
+              darkTheme: hiemalThemeData(colorScheme),
+              theme: hiemalThemeData(colorScheme),
+              scrollBehavior: const AppScrollBehavior(),
+              builder: (context, child) =>
+                  DesktopShortcuts(child: child ?? const SizedBox.shrink()),
+              title: 'Hiemal',
+              localizationsDelegates: [
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+                S.delegate,
+              ],
+              locale: Locale.fromSubtags(languageCode: "en_US"),
+              supportedLocales: S.delegate.supportedLocales,
+              onGenerateRoute: (route) {
+                // Handle '/'
+                if (route.name == '/') {
+                  return MaterialPageRoute(
+                      builder: (context) => OpenScreen(
+                          loadWidget: HomeScreen(pageIndex: 0),
+                          notifNode: notifNode));
+                }
+                var fromExistingScreen = false;
+                try {
+                  fromExistingScreen =
+                      ((route.arguments as List?)?.firstOrNull) ?? false;
+                } catch (e) {}
+                return MaterialPageRoute(
+                  builder: (context) => CFutureBuilder<Widget>(
+                    future: DalPathUtils.resolveRoute(
+                      route.name,
+                      fromExistingScreen: fromExistingScreen,
+                    ),
+                    done: (snapshot) => snapshot.data!,
+                    loadingChild: loadingStartup,
+                  ),
+                );
+              },
+            );
+          });
+        });
+  }
+}

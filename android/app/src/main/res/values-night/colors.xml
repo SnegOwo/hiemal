@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark mode canvas (HiemalPalette.dark.frost), matching the Flutter
+         loading screen and the app background. -->
+    <color name="hiemal_bg">#05080D</color>
+</resources>

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Hiemal
+Exec=hiemal
+Icon=hiemal
+Type=Application
+Categories=Utility;
+Terminal=false
+StartupWMClass=com.sneg.hiemal

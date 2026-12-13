@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hiemal notification small icon: 6-spoke snowflake, alpha-only (white on transparent). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24"
+    android:tint="#FFFFFFFF">
+    <group
+        android:pivotX="12"
+        android:pivotY="12"
+        android:rotation="0">
+        <path
+            android:fillColor="@android:color/transparent"
+            android:pathData="M12,2.8 V21.2 M12,6 L9.6,8.4 M12,6 L14.4,8.4 M12,18 L9.6,15.6 M12,18 L14.4,15.6"
+            android:strokeWidth="1.7"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+    <group
+        android:pivotX="12"
+        android:pivotY="12"
+        android:rotation="60">
+        <path
+            android:fillColor="@android:color/transparent"
+            android:pathData="M12,2.8 V21.2 M12,6 L9.6,8.4 M12,6 L14.4,8.4 M12,18 L9.6,15.6 M12,18 L14.4,15.6"
+            android:strokeWidth="1.7"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+    <group
+        android:pivotX="12"
+        android:pivotY="12"
+        android:rotation="120">
+        <path
+            android:fillColor="@android:color/transparent"
+            android:pathData="M12,2.8 V21.2 M12,6 L9.6,8.4 M12,6 L14.4,8.4 M12,18 L9.6,15.6 M12,18 L14.4,15.6"
+            android:strokeWidth="1.7"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>
