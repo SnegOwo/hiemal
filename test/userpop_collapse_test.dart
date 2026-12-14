@@ -11,6 +11,7 @@ import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/main.dart';
 import 'package:hiemal/pages/side_bar.dart';
 import 'package:hiemal/pages/userpop.dart';
+import 'package:hiemal/widgets/hiemal/fade_strip.dart';
 import 'package:hiemal/widgets/user/stats_screen.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:http/http.dart' as http;
@@ -323,14 +324,14 @@ void main() {
   });
 
   testWidgets(
-      'rest: toggle sits <=16dp below pinned tabs and tappable; '
-      'collapsed: faded pills ignore hits', (tester) async {
+      'rest: toggle clears profileTail fade below pinned tabs and '
+      'tappable; collapsed: faded pills ignore hits', (tester) async {
     await _pumpProfile(tester, 400);
 
     // Anime/Manga toggle is the first body row: its 48dp container top
-    // must sit flush under the painted tab strip (the stats body's own
-    // 10dp spacer is the only gap; no extra blank band from the fade
-    // tail, which now overlays the body instead of inflating the bar).
+    // must start at/below the bottom of the below-bar fade tail at rest,
+    // or the gradient eats its top edge. The gap is exactly the tail
+    // (no extra blank band beyond it).
     final toggleText = find.text('Anime');
     expect(toggleText, findsOneWidget);
     final toggleBox = find
@@ -339,8 +340,10 @@ void main() {
     final toggleRect = tester.getRect(toggleBox);
     expect(toggleRect.height, 48);
     final gap = toggleRect.top - _appBarHeight(tester);
-    expect(gap, greaterThanOrEqualTo(0));
-    expect(gap, lessThanOrEqualTo(16),
+    expect(gap, greaterThanOrEqualTo(HiemalFadeStrip.profileTail),
+        reason: 'toggle top $toggleRect sits ${gap}dp below tabs bottom, '
+            'inside the ${HiemalFadeStrip.profileTail}dp fade tail');
+    expect(gap, lessThanOrEqualTo(HiemalFadeStrip.profileTail + 4),
         reason: 'toggle top $toggleRect sits ${gap}dp below tabs bottom');
 
     // Tappable at rest: tapping Manga slides the thumb.
@@ -375,6 +378,25 @@ void main() {
         .map((e) => e.target);
     expect(hitTargets, isNot(contains(pillGestureRender)),
         reason: 'faded pill must not be hit-testable when collapsed');
+    expect(_headerExceptions(tester), isEmpty);
+  });
+
+  testWidgets('rest: Anime/Manga toggle rect clears the below-bar fade',
+      (tester) async {
+    await _pumpProfile(tester, 400);
+
+    final fade = find.byType(HiemalBelowBarFade);
+    expect(fade, findsOneWidget);
+    expect(tester.widget<HiemalBelowBarFade>(fade).height,
+        HiemalFadeStrip.profileTail);
+    final fadeRect = tester.getRect(fade);
+    final toggleBox = find
+        .ancestor(of: find.text('Anime'), matching: find.byType(Container))
+        .first;
+    final toggleRect = tester.getRect(toggleBox);
+    expect(toggleRect.intersect(fadeRect).isEmpty, isTrue,
+        reason: 'toggle $toggleRect intersects fade $fadeRect at rest');
+    expect(toggleRect.top, greaterThanOrEqualTo(fadeRect.bottom));
     expect(_headerExceptions(tester), isEmpty);
   });
 }

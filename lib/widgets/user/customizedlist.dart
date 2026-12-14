@@ -12,6 +12,7 @@ import 'package:hiemal/main.dart';
 import 'package:hiemal/pages/animedetailed/synopsiswidget.dart';
 import 'package:hiemal/pages/settings/notifsettings.dart';
 import 'package:hiemal/pages/settings/optiontile.dart';
+import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/user/list_pref.dart';
 import 'package:hiemal/widgets/avatarwidget.dart';
 import 'package:hiemal/widgets/common/image_preview.dart';
@@ -260,7 +261,7 @@ class _CustomizableFieldWidgetState extends State<CustomizableFieldWidget> {
             ..._displayProfileName(),
             Container(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: HiemalShape.card,
                 border: Border.all(
                   color: Theme
                       .of(context)
@@ -425,7 +426,7 @@ class _CustomizableFieldWidgetState extends State<CustomizableFieldWidget> {
       height: props.height,
       child: Card(
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: HiemalShape.card,
         ),
         child: conditional(
           on: !widget.editMode,
@@ -648,7 +649,7 @@ class _CustomizableFieldWidgetState extends State<CustomizableFieldWidget> {
         height: offset * 3,
         width: offset * 2,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: HiemalShape.poster,
           image: DecorationImage(
             image: NetworkImage(imageUrl),
             fit: BoxFit.cover,
@@ -660,7 +661,7 @@ class _CustomizableFieldWidgetState extends State<CustomizableFieldWidget> {
       height: offset * 3,
       width: offset * 2,
       useUserImageOnError: false,
-      radius: BorderRadius.circular(4),
+      radius: HiemalShape.poster,
       onTap: () => zoomInImage(context, imageUrl),
       onLongPress: () => zoomInImage(context, imageUrl),
       url: imageUrl,
@@ -721,10 +722,12 @@ class _CustomizableFieldWidgetState extends State<CustomizableFieldWidget> {
       return null;
     }
     var epsDifference = episodesAired - episodesWatched;
-    return _episodePill(epsDifference, Colors.red[700]);
+    return _episodePill(
+        epsDifference, HiemalPalette.of(context).lantern);
   }
 
-  Widget _episodePill(int epsDifference, Color? color) {
+  Widget _episodePill(int epsDifference, Color color) {
+    final palette = HiemalPalette.of(context);
     return Container(
       height: 17.0,
       width: 30.0,
@@ -739,7 +742,7 @@ class _CustomizableFieldWidgetState extends State<CustomizableFieldWidget> {
           minFontSize: 7,
           maxFontSize: 10,
           style: TextStyle(
-            color: Colors.white,
+            color: palette.frost,
           ),
         ),
       ),
@@ -883,7 +886,7 @@ class _CustomizableFieldWidgetState extends State<CustomizableFieldWidget> {
     }
     if (episodes == null) return SB.z;
 
-    return _episodePill(episodes, Colors.grey[500]);
+    return _episodePill(episodes, HiemalPalette.of(context).flurry);
   }
 
   Widget _genreWidget() {

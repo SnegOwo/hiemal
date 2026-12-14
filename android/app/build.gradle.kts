@@ -51,12 +51,9 @@ android {
 
     buildTypes {
         getByName("release") {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            // Personal test release: debug-signed so it upgrades in place over
-            // debug installs (keeps local profile data). Switch back to the
-            // "release" signing config (key.properties.file) before publishing.
-            signingConfig = signingConfigs.getByName("debug")
+            // Release-signed with the hiemal-release key (key.properties.file,
+            // gitignored) so builds upgrade in place over installed releases.
+            signingConfig = signingConfigs.getByName("release")
             isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

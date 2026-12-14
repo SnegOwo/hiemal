@@ -8,7 +8,7 @@ import 'package:hiemal/widgets/common/image_preview.dart';
 import 'package:flutter/material.dart';
 import '../constant.dart';
 
-class AvatarWidget extends StatelessWidget {
+class AvatarWidget extends StatefulWidget {
   final double? height, width;
   final Function? onTap;
   final BorderRadius? radius;
@@ -35,7 +35,42 @@ class AvatarWidget extends StatelessWidget {
     this.enableZoom = false,
   });
   @override
+  State<AvatarWidget> createState() => _AvatarWidgetState();
+}
+
+class _AvatarWidgetState extends State<AvatarWidget> {
+  // Hoisted out of build so rebuilds don't restart the prefs read; refreshed
+  // when the username changes (the old rebuild-refetch case).
+  late Future<String?> _userImageFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _userImageFuture = CacheManager.instance.getUserImage(widget.username);
+  }
+
+  @override
+  void didUpdateWidget(AvatarWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.username != widget.username) {
+      _userImageFuture = CacheManager.instance.getUserImage(widget.username);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final username = widget.username;
+    final url = widget.url;
+    final height = widget.height;
+    final width = widget.width;
+    final onTap = widget.onTap;
+    final radius = widget.radius;
+    final isNetworkImage = widget.isNetworkImage;
+    final useUserImageOnError = widget.useUserImageOnError;
+    final fit = widget.fit;
+    final userRoundBorderforLoading = widget.userRoundBorderforLoading;
+    final onLongPress = widget.onLongPress;
+    final enableZoom = widget.enableZoom;
     if (username != null && url != null) {
       CacheManager.instance.setUserImage(username, url);
     }
@@ -47,18 +82,18 @@ class AvatarWidget extends StatelessWidget {
           onLongPress: onLongPress != null
               ? onLongPress
               : (url != null && enableZoom
-                  ? () => zoomInImage(context, url!, isNetworkImage)
+                  ? () => zoomInImage(context, url, isNetworkImage)
                   : null),
           onTap: onTap == null
               ? null
               : () {
-                  onTap!();
+                  onTap();
                 },
           customBorder: RoundedRectangleBorder(
               borderRadius: radius ?? BorderRadius.circular(28)),
           child: username != null && url == null
               ? FutureBuilder<String?>(
-                  future: CacheManager.instance.getUserImage(username),
+                  future: _userImageFuture,
                   builder: (_, snapshot) {
                     if (snapshot.hasData) {
                       return cachedImage(radius, snapshot.data,
@@ -89,7 +124,7 @@ class AvatarWidget extends StatelessWidget {
   }
 }
 
-class AvatarAspect extends StatelessWidget {
+class AvatarAspect extends StatefulWidget {
   final double aspectRatio;
   final Function? onTap;
   final BorderRadius? radius;
@@ -114,7 +149,38 @@ class AvatarAspect extends StatelessWidget {
     this.userRoundBorderforLoading = false,
   });
   @override
+  State<AvatarAspect> createState() => _AvatarAspectState();
+}
+
+class _AvatarAspectState extends State<AvatarAspect> {
+  late Future<String?> _userImageFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _userImageFuture = CacheManager.instance.getUserImage(widget.username);
+  }
+
+  @override
+  void didUpdateWidget(AvatarAspect oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.username != widget.username) {
+      _userImageFuture = CacheManager.instance.getUserImage(widget.username);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final username = widget.username;
+    final url = widget.url;
+    final aspectRatio = widget.aspectRatio;
+    final onTap = widget.onTap;
+    final radius = widget.radius;
+    final localFile = widget.localFile;
+    final isNetworkImage = widget.isNetworkImage;
+    final useUserImageOnError = widget.useUserImageOnError;
+    final userRoundBorderforLoading = widget.userRoundBorderforLoading;
+    final onLongPress = widget.onLongPress;
     if (username != null && url != null) {
       CacheManager.instance.setUserImage(username, url);
     }
@@ -127,7 +193,7 @@ class AvatarAspect extends StatelessWidget {
           onTap: onTap == null
               ? null
               : () {
-                  onTap!();
+                  onTap();
                 },
           onLongPress: onLongPress,
           customBorder: RoundedRectangleBorder(
@@ -145,7 +211,7 @@ class AvatarAspect extends StatelessWidget {
                   );
                   return (username != null && url == null)
                       ? FutureBuilder<String?>(
-                          future: CacheManager.instance.getUserImage(username),
+                          future: _userImageFuture,
                           builder: (_, snapshot) {
                             if (snapshot.hasData) {
                               return cachedImage(radius, snapshot.data,

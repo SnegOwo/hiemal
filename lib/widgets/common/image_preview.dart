@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:hiemal/constant.dart';
+import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/util/file_service.dart';
 import 'package:hiemal/util/streamutils.dart';
 import 'package:hiemal/widgets/custombutton.dart';
@@ -268,8 +269,25 @@ class __GalleryDialogContentState extends State<_GalleryDialogContent> {
                         backgroundDecoration:
                             const BoxDecoration(color: Colors.transparent),
                         itemCount: widget.urlList.length,
-                        loadingBuilder: (context, event) =>
-                            const Center(child: CircularProgressIndicator())),
+                        // Branded snowflake surface (homepage refresh chip),
+                        // static: no spin to respect reduced motion.
+                        loadingBuilder: (context, event) {
+                          final palette = HiemalPalette.of(context);
+                          return Center(
+                            child: Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: palette.frost,
+                                border:
+                                    Border.all(color: palette.rimeStrong),
+                              ),
+                              child: Icon(Icons.ac_unit,
+                                  size: 22, color: palette.glacier),
+                            ),
+                          );
+                        }),
                     StreamBuilder<int>(
                         stream: widget.listener.stream,
                         builder: (context, snapshot) {

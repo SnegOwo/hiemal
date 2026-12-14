@@ -762,6 +762,8 @@ class _ContentAllWidgetState extends State<ContentAllWidget>
   }
 
   Widget _buildConfirmTile(NodeStatusValue nsv, String nodeTitle) {
+    final altTitle = _alternativeTitle(nodeTitle);
+    final palette = HiemalPalette.of(context);
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: 7, vertical: 5),
       child: conditional(
@@ -772,7 +774,7 @@ class _ContentAllWidgetState extends State<ContentAllWidget>
         ),
         child: InkWell(
           onTap: () => _onTileTap(),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: HiemalShape.tile,
           child: Row(
             children: [
               leadingImage(context),
@@ -832,21 +834,50 @@ class _ContentAllWidgetState extends State<ContentAllWidget>
                                           ],
                                         ),
                                       ),
-                                    Expanded(
-                                      child: Padding(
-                                        padding: EdgeInsets.only(
-                                            top: nodeTitle.length < 30 ? 10 : 4,
-                                            bottom: 4),
-                                        child: title(
-                                          nodeTitle,
-                                          textOverflow: TextOverflow.fade,
-                                          fontSize:
-                                              nodeTitle.length < 30 ? 14 : 13,
-                                          scaleFactor: 1,
-                                          opacity: 1,
-                                        ),
+                                    // Title sizes to its own lines, not the
+                                    // old tight Expanded box that faded them.
+                                    Padding(
+                                      padding: EdgeInsets.only(
+                                          top: nodeTitle.length < 30 ? 10 : 4,
+                                          bottom: 2),
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(nodeTitle,
+                                              textAlign: TextAlign.left,
+                                              overflow: TextOverflow.ellipsis,
+                                              maxLines: 2,
+                                              textScaler:
+                                                  const TextScaler.linear(1.0),
+                                              style: TextStyle(
+                                                fontSize: 16,
+                                                height: 1.15,
+                                                color: palette.glacier,
+                                              )),
+                                          if (altTitle != null)
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.only(top: 2),
+                                              child: Text(altTitle,
+                                                  textAlign: TextAlign.left,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  maxLines: 1,
+                                                  textScaler:
+                                                      const TextScaler.linear(
+                                                          1.0),
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    height: 1.15,
+                                                    color: palette.flurry,
+                                                  )),
+                                            ),
+                                        ],
                                       ),
                                     ),
+                                    const Spacer(),
                                     if (widget.category.equals("manga") &&
                                         !widget.showOnlyEdit)
                                       listStatusWidget(),
@@ -950,6 +981,15 @@ class _ContentAllWidgetState extends State<ContentAllWidget>
     );
   }
 
+  // Romaji title under an en/ja preferred title, when it differs.
+  String? _alternativeTitle(String nodeTitle) {
+    if (user.pref.preferredAnimeTitle == TitleLang.ro) return null;
+    final romaji = widget.dynContent?.content?.title as String?;
+    return romaji != null && romaji.isNotBlank && romaji != nodeTitle
+        ? romaji
+        : null;
+  }
+
   bool _hasUpperBar(NodeStatusValue nsv) {
     return widget.showIndex ||
         _hasMeanStars ||
@@ -1050,7 +1090,7 @@ class _ContentAllWidgetState extends State<ContentAllWidget>
     return AvatarAspect(
       aspectRatio: widget.imageAspectRatio,
       useUserImageOnError: false,
-      radius: BorderRadius.circular(4),
+      radius: HiemalShape.tile,
       onTap: () => zoomInImage(context, imageUrl),
       onLongPress: () => zoomInImage(context, imageUrl),
       url: imageUrl,
@@ -1063,13 +1103,14 @@ class _ContentAllWidgetState extends State<ContentAllWidget>
       return null;
     }
     var epsDifference = episodesAired - episodesWatched;
+    final palette = HiemalPalette.of(context);
     final child = Row(
       mainAxisAlignment: MainAxisAlignment.end,
       mainAxisSize: MainAxisSize.min,
       children: [
         if (episodesAired != epsDifference)
-          _episodePill(episodesAired, Colors.blue[700]),
-        _episodePill(epsDifference, Colors.red[700]),
+          _episodePill(episodesAired, palette.flurry, palette.frost),
+        _episodePill(epsDifference, palette.lantern, palette.frost),
       ],
     );
     if (widget.displayType == DisplayType.list_vert) {
@@ -1087,7 +1128,7 @@ class _ContentAllWidgetState extends State<ContentAllWidget>
     }
   }
 
-  Container _episodePill(int epsDifference, Color? color) {
+  Container _episodePill(int epsDifference, Color color, Color textColor) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
       decoration: BoxDecoration(
@@ -1098,7 +1139,7 @@ class _ContentAllWidgetState extends State<ContentAllWidget>
         '${NumberFormat.compact().format(epsDifference)}',
         style: TextStyle(
           fontSize: 10,
-          color: Colors.white,
+          color: textColor,
         ),
       ),
     );
@@ -1197,16 +1238,17 @@ class _ContentAllWidgetState extends State<ContentAllWidget>
       return SB.z;
     int? value = int.tryParse(myListStatus.priority?.toString() ?? "");
     if (value == null || value == 0) return SB.z;
+    final palette = HiemalPalette.of(context);
     String? status;
     Color? color;
     switch (value) {
       case 1:
         status = "M";
-        color = Colors.orange;
+        color = palette.rimeStrong;
         break;
       default:
         status = "H";
-        color = Colors.red;
+        color = palette.ice;
     }
     if (status == null || color == null) return SB.z;
     return Padding(
@@ -1215,10 +1257,10 @@ class _ContentAllWidgetState extends State<ContentAllWidget>
           width: 40,
           padding: EdgeInsets.zero,
           decoration: BoxDecoration(
-              color: color, borderRadius: BorderRadius.circular(16)),
+              color: color, borderRadius: HiemalShape.pill),
           child: Center(
             child: title(status,
-                opacity: 1, fontSize: 11, colorVal: Colors.white.value),
+                opacity: 1, fontSize: 11, colorVal: palette.frost.toARGB32()),
           )),
     );
   }
@@ -1269,7 +1311,7 @@ class _ContentAllWidgetState extends State<ContentAllWidget>
               children: [
                 Container(
                   height: 14,
-                  child: Image.asset("assets/images/star.png"),
+                  child: Image.asset("assets/images/star.png", cacheWidth: 64),
                 ),
                 const SizedBox(
                   width: 5,
@@ -1489,7 +1531,7 @@ class _ContentAllWidgetState extends State<ContentAllWidget>
       url: _imageUrl,
       onTap: () => zoomInImage(context, _imageUrl),
       onLongPress: () => zoomInImage(context, _imageUrl),
-      radius: BorderRadius.circular(16),
+      radius: HiemalShape.tile,
       useUserImageOnError: false,
     );
     var text = Text(
@@ -1695,7 +1737,7 @@ Widget statusBadge(BuildContext context, NodeStatusValue nsv) {
       width: 40,
       padding: EdgeInsets.symmetric(horizontal: 1.0),
       decoration: BoxDecoration(
-          color: palette.glacier, borderRadius: BorderRadius.circular(16)),
+          color: palette.glacier, borderRadius: HiemalShape.pill),
       child: Center(
         child: title(nsv.status ?? "",
             opacity: 1, fontSize: 11, colorVal: palette.frost.toARGB32()),
@@ -1712,7 +1754,7 @@ Widget starWwidget(String score,
         children: [
           Container(
             height: 14,
-            child: Image.asset("assets/images/star.png"),
+            child: Image.asset("assets/images/star.png", cacheWidth: 64),
           ),
           const SizedBox(
             width: 5,

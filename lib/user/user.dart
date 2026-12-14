@@ -93,7 +93,7 @@ class User with ChangeNotifier {
     if (!kIsWeb && updateAuth) {
       await ss.write(key: "authResponse", value: jsonEncode(this.authResponse));
     }
-    logDal("Updated User Instance -> ${this.toJson()}");
+    if (kDebugMode) logDal("Updated User Instance -> ${this.toJson()}");
     if (shouldNotify) {
       notifyListeners();
     }

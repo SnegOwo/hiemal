@@ -1,4 +1,3 @@
-import 'package:hiemal/constant.dart';
 import 'package:hiemal/pages/settings/settingheader.dart';
 import 'package:flutter/material.dart';
 
@@ -23,7 +22,6 @@ class SettingSliverScreen extends StatelessWidget {
       body: CustomScrollView(
         slivers: [
           SettingsSliverHeader(title: titleString),
-          SB.lh30,
           if (child != null) child!,
           if (children != null) ...children!,
         ],

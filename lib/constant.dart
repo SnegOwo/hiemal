@@ -479,23 +479,27 @@ Center _logoImage([double? height = 40.0, double? width = 40.0]) {
   );
 }
 
-Widget loadingError() {
-  return Center(
-    child: Stack(
-      children: [
-        Center(
-          child: Container(
-            width: 70,
-            height: 70,
-            child: CircularProgressIndicator(
-              strokeWidth: .8,
-              backgroundColor: Colors.white,
-              valueColor: AlwaysStoppedAnimation(Color(0xff757575)),
+Widget loadingError(BuildContext context) {
+  final palette = HiemalPalette.of(context);
+  return Container(
+    color: palette.drift,
+    child: Center(
+      child: Stack(
+        children: [
+          Center(
+            child: Container(
+              width: 70,
+              height: 70,
+              child: CircularProgressIndicator(
+                strokeWidth: .8,
+                backgroundColor: palette.snowbank,
+                valueColor: AlwaysStoppedAnimation(palette.glacier),
+              ),
             ),
           ),
-        ),
-        _logoImage(),
-      ],
+          _logoImage(),
+        ],
+      ),
     ),
   );
 }
@@ -1637,7 +1641,11 @@ Widget onHtmlImageBuilder(ExtensionContext rc, BuildContext context) {
             onTap: link != null
                 ? () => _openImageLink(link, context)
                 : () => zoomInImage(context, url),
-            child: CachedNetworkImage(imageUrl: url),
+            child: CachedNetworkImage(
+              imageUrl: url,
+              memCacheWidth: decodeWidthFor(context,
+                  width: MediaQuery.sizeOf(context).width, height: 300),
+            ),
           ))
         ],
       ),

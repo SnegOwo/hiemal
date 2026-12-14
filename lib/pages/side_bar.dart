@@ -142,11 +142,13 @@ class _AppSideBarState extends State<AppSideBar> with TickerProviderStateMixin {
   ];
   StreamListener<bool> _imageListener = StreamListener(false);
   late String _bgImageRefKey;
+  late Future<UserProf?> _userProfFuture;
 
   @override
   void initState() {
     super.initState();
     _bgImageRefKey = MalAuth.codeChallenge(10);
+    _userProfFuture = UserProfService.i.userProf;
   }
 
   Future<String?> _getProfileImageUrlFuture(int? id) async {
@@ -160,7 +162,7 @@ class _AppSideBarState extends State<AppSideBar> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<UserProf?>(
-        future: UserProfService().userProf,
+        future: _userProfFuture,
         builder: (_, snapshot) {
           final userProf = snapshot.data;
           final header =

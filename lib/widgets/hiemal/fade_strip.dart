@@ -118,7 +118,11 @@ class HiemalFadeStrip extends StatelessWidget {
         child: HiemalFadeStrip(
           pinned: true,
           edgeFade: false,
-          child: SizedBox.shrink(),
+          // Full-width child: the pinned Stack sizes to its
+          // non-positioned child, so a shrink child collapses the
+          // strip (and its gradient) to zero width — the fade would
+          // paint nothing over scrolling content.
+          child: SizedBox(width: double.infinity, height: 0),
         ),
       );
 

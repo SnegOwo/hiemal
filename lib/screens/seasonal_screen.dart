@@ -6,8 +6,8 @@ import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/pages/search/seasonalwidget.dart';
 import 'package:hiemal/screens/generalsearchscreen.dart';
 import 'package:hiemal/widgets/custombutton.dart';
+import 'package:hiemal/widgets/hiemal/fade_strip.dart';
 import 'package:hiemal/widgets/listsortfilter.dart';
-import 'package:hiemal/widgets/slivers.dart';
 import 'package:hiemal/widgets/user/contentbuilder.dart';
 import 'package:dal_commons/dal_commons.dart';
 import 'package:flutter/material.dart';
@@ -129,16 +129,48 @@ class _SeasonalScreenState extends State<SeasonalScreen>
     );
   }
 
-  SliverAppBarWrapper _buildAppBar() {
-    return SliverAppBarWrapper(
+  Widget _buildAppBar() {
+    final tabBar = _buildTabBar();
+    final stripHeight = tabBar.preferredSize.height;
+    final topInset = MediaQuery.paddingOf(context).top;
+    // Static pinned bar like the other tabs (home/explore/forum). The
+    // old SliverAppBarWrapper was pinned+floating with
+    // expandedHeight == toolbarHeight (120), leaving only
+    // 120 - (tab strip + fade tail) for the toolbar, so the title row
+    // collapsed/clipped away and the artwork showed around the tabs.
+    return SliverAppBar(
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      backgroundColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      shadowColor: Colors.transparent,
+      automaticallyImplyLeading: true,
+      pinned: true,
+      primary: true,
+      toolbarHeight: kToolbarHeight,
       title: Text(S.current.Seasonal),
-      implyLeading: true,
-      toolbarHeight: 120,
-      expandedHeight: 120,
-      snap: false,
-      flexSpace: _backgroundImage(),
-      bottom: _buildTabBar(),
       actions: _buildActions,
+      // Season artwork backs only the title row (inset + toolbar); the
+      // tab strip below it is frost-solid via pinnedBar and the fade
+      // tail runs over the canvas, so no artwork peeks around the tabs.
+      flexibleSpace: FlexibleSpaceBar(
+        background: Stack(children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: topInset + kToolbarHeight,
+            child: _backgroundImage(),
+          ),
+        ]),
+      ),
+      bottom: PreferredSize(
+        preferredSize:
+            Size(double.infinity, stripHeight + HiemalFadeStrip.defaultTail),
+        child: HiemalFadeStrip.pinnedBar(
+          child: SizedBox(height: stripHeight, child: tabBar),
+        ),
+      ),
     );
   }
 

@@ -12,6 +12,10 @@ import 'package:hiemal/screens/contentdetailedscreen.dart';
 import 'package:hiemal/util/streamutils.dart';
 import 'package:hiemal/widgets/avatarwidget.dart';
 import 'package:hiemal/widgets/custombutton.dart';
+import 'package:hiemal/theme/design_system.dart';
+import 'package:hiemal/widgets/hiemal/fade_strip.dart';
+import 'package:hiemal/widgets/hiemal/pressable.dart';
+import 'package:hiemal/widgets/hiemal/stagger.dart';
 import 'package:hiemal/widgets/home/accordion.dart';
 import 'package:hiemal/widgets/slivers.dart';
 import 'package:dal_commons/commons.dart';
@@ -398,31 +402,49 @@ class __ScheduleCustomListState extends State<_ScheduleCustomList> {
 
   List<Widget> _weekChildren(int weekIndex) {
     final mapEntry = _mapAtIndex(weekIndex);
-    final hasCurrentNode = mapEntry.value.any((e) => e.currentDay);
     final filteredNodes = mapEntry.value.where(_filterScheduleNode).toList();
     final itemCount = filteredNodes.where((e) => !e.currentDay).length;
 
     final dayDate = DateTime.fromMillisecondsSinceEpoch(mapEntry.key * 1000);
+    final label =
+        '${_weekdaysMap[dayDate.weekday]!.capitalize()} · ${DateFormat.yMMMd().format(dayDate)} ($itemCount)';
+    final now = DateTime.now();
+    final isToday = dayDate.year == now.year &&
+        dayDate.month == now.month &&
+        dayDate.day == now.day;
     return [
       SliverWrapper(
         Accordion(
-          title:
-              '${_weekdaysMap[dayDate.weekday]!.capitalize()} · ${DateFormat.yMMMd().format(dayDate)} ($itemCount)',
+          // Today is the inverted pill (ice ink on frost canvas, so it
+          // inverts correctly in both palettes); other days stay plain.
+          title: isToday ? _todayPill(label) : label,
           isOpen: true,
           titlePadding:
               const EdgeInsets.symmetric(horizontal: 15.0, vertical: 10.0),
-          child: hasCurrentNode
-              ? StreamBuilder<int>(
-                  stream: _streamListener.stream,
-                  builder: (context, snapshot) {
-                    _setLatestTimestamp(mapEntry, snapshot);
-                    return _buildDayContent(filteredNodes, weekIndex);
-                  },
-                )
-              : _buildDayContent(filteredNodes, weekIndex),
+          // No per-second StreamBuilder here: countdown tiles tick via
+          // their own timers and the current-time chip has its own stream
+          // (see _buildCurrentDayTile), so rebuilding the whole day each
+          // second only recreated every tile.
+          child: _buildDayContent(filteredNodes, weekIndex),
         ),
       ),
     ];
+  }
+
+  Widget _todayPill(String label) {
+    final palette = HiemalPalette.of(context);
+    return Container(
+      key: const ValueKey('animeCalendarTodayPill'),
+      padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 6.0),
+      decoration: BoxDecoration(
+        color: palette.ice,
+        borderRadius: HiemalShape.pill,
+      ),
+      child: Text(
+        label,
+        style: TextStyle(color: palette.frost, fontSize: 16.0),
+      ),
+    );
   }
 
   Widget _buildDayContent(List<SchduledNode> nodes, int weekIndex) {
@@ -477,13 +499,6 @@ class __ScheduleCustomListState extends State<_ScheduleCustomList> {
     );
   }
 
-  void _setLatestTimestamp(
-      MapEntry<int, List<SchduledNode>> mapEntry, AsyncSnapshot<int> snapshot) {
-    mapEntry.value.where((e) => e.currentDay).forEach((e) {
-      if (snapshot.hasData) e.scheduleData.timestamp = snapshot.data!;
-    });
-  }
-
   bool _filterScheduleNode(SchduledNode e) {
     if (e.currentDay) return true;
     // When "All" is selected, show all anime without status filtering
@@ -494,13 +509,17 @@ class __ScheduleCustomListState extends State<_ScheduleCustomList> {
 
   Widget _buildAnimeListTile(int index, SchduledNode node, int dayIndex) {
     if (node.currentDay) {
-      final nextNode = _getNextClosestNode(node);
-      return _buildCurrentDayTile(node, index, nextNode);
+      return _buildCurrentDayTile(node, index);
     }
     final labelSmall = Theme.of(context).textTheme.labelSmall;
     final timestamp = node.scheduleData.timestamp!;
+    // Episode is only known from a future LiveChart entry; the MAL
+    // broadcast fallback has none, so omit the segment instead of '?'.
+    final episode = node.scheduleData.episode;
     final epsWidget = Text(
-        'Episode ${node.scheduleData.episode ?? '?'} · ${_hourMinText(timestamp)}',
+        episode == null
+            ? _hourMinText(timestamp)
+            : 'Episode $episode · ${_hourMinText(timestamp)}',
         style: labelSmall);
     final dateTime = ShadowButton(
       onPressed: () => _showShowSnack(S.current.Show, node),
@@ -510,15 +529,19 @@ class __ScheduleCustomListState extends State<_ScheduleCustomList> {
         child: Text(_hourMinText(timestamp)),
       ),
     );
-    return Padding(
-      padding: const EdgeInsets.all(8.0),
-      child: InkWell(
-        onTap: () => gotoPage(
-            context: context,
-            newPage: ContentDetailedScreen(
-              node: node.anime,
-            )),
-        child: Material(
+    return HiemalStagger(
+      index: index.clamp(0, HiemalMotion.staggerMaxItems),
+      child: Padding(
+        padding: const EdgeInsets.all(8.0),
+        child: HiemalPressable(
+          borderRadius: HiemalShape.tile,
+          semanticLabel: node.anime.title,
+          onTap: () => gotoPage(
+              context: context,
+              newPage: ContentDetailedScreen(
+                node: node.anime,
+              )),
+          child: Material(
           color: Colors.transparent,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -573,14 +596,18 @@ class __ScheduleCustomListState extends State<_ScheduleCustomList> {
           ),
         ),
       ),
+      ),
     );
   }
 
   Widget get _buildFilterHeader {
     return SliverWrapper(
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 5),
-        child: Row(
+      // Filter strip sits in the frost fade: solid behind the chips,
+      // dissolving into the list below (see HiemalFadeStrip.pinnedBar).
+      HiemalFadeStrip.pinnedBar(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 5),
+          child: Row(
           children: _filters
               .map(
                 (e) => Padding(
@@ -589,6 +616,7 @@ class __ScheduleCustomListState extends State<_ScheduleCustomList> {
                 ),
               )
               .toList(),
+        ),
         ),
       ),
     );
@@ -634,13 +662,15 @@ class __ScheduleCustomListState extends State<_ScheduleCustomList> {
     );
   }
 
-  Widget _buildCurrentDayTile(
-      SchduledNode node, int index, SchduledNode? nextNode) {
+  Widget _buildCurrentDayTile(SchduledNode node, int index) {
     return StreamBuilder<int>(
         stream: _streamListener.stream,
         builder: (context, snapshot) {
           node.scheduleData.timestamp =
               snapshot.data ?? node.scheduleData.timestamp;
+          // Recomputed per tick (was recomputed by the whole-day rebuild):
+          // the tapped next show must not go stale between rebuilds.
+          final freshNextNode = _getNextClosestNode(node);
           return Container(
             height: 50.0,
             padding: const EdgeInsets.symmetric(horizontal: 25.0),
@@ -653,8 +683,8 @@ class __ScheduleCustomListState extends State<_ScheduleCustomList> {
                   child: ToolTipButton(
                     message: '',
                     onTap: () {
-                      if (nextNode != null) {
-                        _showShowSnack(S.current.NextShow, nextNode);
+                      if (freshNextNode != null) {
+                        _showShowSnack(S.current.NextShow, freshNextNode);
                       }
                     },
                     padding: EdgeInsets.zero,

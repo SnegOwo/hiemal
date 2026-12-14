@@ -1,4 +1,5 @@
 import 'package:hiemal/widgets/custombutton.dart';
+import 'package:hiemal/widgets/hiemal/pressable.dart';
 import 'package:hiemal/widgets/loading/expandedwidget.dart';
 import 'package:flutter/material.dart';
 
@@ -80,9 +81,13 @@ class _AccordionState extends State<Accordion> {
   }
 
   Widget _accordionTap(Widget child) {
-    return InkWell(
-      onTap: () => change(),
-      child: child,
+    // Listener scale only: InkWell (and the chevron PlainButton inside)
+    // keep their own taps, so expand/collapse fires exactly once.
+    return HiemalPressScale(
+      child: InkWell(
+        onTap: () => change(),
+        child: child,
+      ),
     );
   }
 

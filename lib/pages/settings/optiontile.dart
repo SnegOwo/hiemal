@@ -54,9 +54,17 @@ class OptionTile extends StatelessWidget {
   final Color? color;
   final bool selected;
 
+  /// Overrides the iconData leading (e.g. a reorder drag handle that
+  /// needs its own gesture listener around the icon).
+  final Widget? leadingWidget;
+
   /// Icon sits in a snowbank disc instead of bare — the richer leading
   /// used for the list-heavy full-width rows on the settings home.
   final bool discLeading;
+
+  /// Space below the card. Reorder lists pass a taller gap so rows
+  /// read as separate, draggable items.
+  final double bottomPadding;
   const OptionTile({
     Key? key,
     this.text,
@@ -72,7 +80,9 @@ class OptionTile extends StatelessWidget {
     this.smallTiles = false,
     this.subtitle,
     this.color,
+    this.leadingWidget,
     this.discLeading = false,
+    this.bottomPadding = 10,
   }) : super(key: key);
 
   @override
@@ -95,9 +105,10 @@ class OptionTile extends StatelessWidget {
           minLeadingWidth: discLeading ? 40 : 22,
           horizontalTitleGap: 12,
           contentPadding: contentPadding ?? const EdgeInsets.symmetric(horizontal: 16),
-          leading: iconData == null
-              ? null
-              : discLeading
+          leading: leadingWidget ??
+              (iconData == null
+                  ? null
+                  : discLeading
                   ? Container(
                       width: 40,
                       height: 40,
@@ -109,7 +120,7 @@ class OptionTile extends StatelessWidget {
                       ),
                       child: Icon(iconData, size: 20, color: p.flurry),
                     )
-                  : Icon(iconData, size: 22, color: p.flurry),
+                  : Icon(iconData, size: 22, color: p.flurry)),
           trailing: control,
           title: Column(
             mainAxisSize: MainAxisSize.min,
@@ -130,7 +141,7 @@ class OptionTile extends StatelessWidget {
     // Press spring (0.97) on tappable tiles; Listener-based, so the
     // ListTile's own tap/ink is untouched. Untappable tiles stay bare.
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: EdgeInsets.only(bottom: bottomPadding),
       child: onPressed == null ? card : HiemalPressScale(child: card),
     );
   }

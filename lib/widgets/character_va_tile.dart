@@ -1,4 +1,5 @@
 import 'package:hiemal/constant.dart';
+import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/screens/characterscreen.dart';
 import 'package:hiemal/widgets/avatarwidget.dart';
 import 'package:dal_commons/commons.dart';
@@ -241,7 +242,10 @@ class CharacterVATile extends StatelessWidget {
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.favorite, size: 14, color: Colors.redAccent),
+              Icon(Icons.favorite,
+                  size: 14,
+                  color: HiemalPalette.of(context).glacier,
+                  semanticLabel: '$favorites favorites'),
               const SizedBox(width: 5),
               Text(
                 favorites.toString(),

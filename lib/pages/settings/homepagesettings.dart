@@ -5,6 +5,7 @@ import 'package:hiemal/pages/settings/customsettings.dart';
 import 'package:hiemal/pages/settings/optiontile.dart';
 import 'package:hiemal/pages/settings/settingheader.dart';
 import 'package:hiemal/screens/seasonal_screen.dart';
+import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/user/hompagepref.dart';
 import 'package:hiemal/user/prefvalue.dart';
 import 'package:hiemal/user/user.dart';
@@ -15,6 +16,7 @@ import 'package:hiemal/widgets/selectbottom.dart';
 import 'package:hiemal/widgets/slivers.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:dal_commons/dal_commons.dart';
 import '../../constant.dart';
 
@@ -34,7 +36,12 @@ class _HomePageSettingsState extends State<HomePageSettings> {
   Widget build(BuildContext context) {
     return SettingSliverScreen(
       titleString: S.current.Customize_Home_Page,
-      child: SliverListWrapper([
+      // The reorder list is its own sliver in the outer CustomScrollView
+      // (not a shrink-wrapped ReorderableListView nested in a sliver
+      // child): a nested scrollable losing the gesture arena to the
+      // outer scroll view is why long-press/drag did nothing on device.
+      children: [
+        SliverListWrapper([
         noOfItemsTile,
         homePageTileSizeOption(((value) {
           setState(() {});
@@ -74,15 +81,37 @@ class _HomePageSettingsState extends State<HomePageSettings> {
               child: title(S.current.Add_an_Item)),
         ),
         SB.h20,
-        Padding(
+        ]),
+        SliverPadding(
           padding: const EdgeInsets.symmetric(horizontal: 25),
-          child: ReorderableListView.builder(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
+          sliver: SliverReorderableList(
             itemBuilder: (_, i) =>
                 homePageEditTile(user.pref.hpApiPrefList.elementAt(i), i),
             itemCount: user.pref.hpApiPrefList.length,
+            onReorderStart: (_) => HapticFeedback.selectionClick(),
+            proxyDecorator: (child, index, animation) {
+              // Lifted read while dragging: slight scale plus the same
+              // soft black shadow the bottom pill uses.
+              final t = animation.value;
+              return Transform.scale(
+                scale: 1 + 0.03 * t,
+                child: Container(
+                  decoration: BoxDecoration(
+                    borderRadius: HiemalShape.tile,
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: .35 * t),
+                        blurRadius: 18,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: child,
+                ),
+              );
+            },
             onReorder: (oldIndex, newIndex) {
+              HapticFeedback.lightImpact();
               if (newIndex > oldIndex) {
                 newIndex = newIndex - 1;
               }
@@ -95,22 +124,54 @@ class _HomePageSettingsState extends State<HomePageSettings> {
             },
           ),
         ),
-        SB.h20,
-        showNoContent(text: S.current.Restart_to_see_changes),
-        SB.h120
-      ]),
+        SliverListWrapper([
+          SB.h20,
+          showNoContent(text: S.current.Restart_to_see_changes),
+          SB.h120
+        ]),
+      ],
     );
   }
 
   Widget homePageEditTile(HomePageApiPref e, int i) {
-    return Card(
+    // Long-press anywhere reorders (delayed listener); dragging the
+    // visible handle starts immediately. The pencil button is a plain
+    // tap target, so quick taps still open the editor.
+    final p = HiemalPalette.of(context);
+    return ReorderableDelayedDragStartListener(
       key: ValueKey(e),
-      child: OptionTile(
-        text: "${e.value.title}",
-        iconData: Icons.drag_indicator,
-        trailing: PlainButton(
-            onPressed: () => showItemEdit(e: e, i: i),
-            child: Icon(Icons.edit, size: 20)),
+      index: i,
+      child: Card(
+        child: OptionTile(
+          bottomPadding: 16,
+          text: "${e.value.title}",
+          leadingWidget: ReorderableDragStartListener(
+            index: i,
+            // 48dp hit area around the disc grip from OptionTile's
+            // discLeading pattern, so the handle reads as grabbable.
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: Center(
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: p.snowbank,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: p.rime),
+                  ),
+                  child:
+                      Icon(Icons.drag_indicator, size: 22, color: p.flurry),
+                ),
+              ),
+            ),
+          ),
+          trailing: PlainButton(
+              onPressed: () => showItemEdit(e: e, i: i),
+              child: Icon(Icons.edit, size: 20)),
+        ),
       ),
     );
   }
@@ -240,10 +301,16 @@ class _HomePageEditPreferenceState extends State<HomePageEditPreference> {
     HomePageType.user_list: 'User List',
     HomePageType.news: S.current.News
   };
-  List<String> sortTypeOptions = [
-    S.current.None,
-    ...SortType.values.asNameMap().keys
-  ];
+  // Human labels matching the SortOption names in listsortfilter
+  // (scoreOption / numListUsersOption); keys stay the exact enum
+  // values so onChanged maps back without loss.
+  Map<SortType, String> get _sortTypeLabels => {
+        SortType.AnimeScore: S.current.Score,
+        SortType.AnimeNumListUsers: S.current.numListUsers,
+      };
+
+  List<String> get sortTypeOptions =>
+      [S.current.None, ..._sortTypeLabels.values];
 
   @override
   void initState() {
@@ -510,16 +577,19 @@ class _HomePageEditPreferenceState extends State<HomePageEditPreference> {
                 S.current.Sort_By,
                 SelectButton(
                   options: sortTypeOptions,
-                  selectedOption:
-                      apiPref.value.sortType?.name ?? S.current.None,
+                  selectedOption: apiPref.value.sortType == null
+                      ? S.current.None
+                      : _sortTypeLabels[apiPref.value.sortType],
                   selectType: SelectType.select_sheet,
                   reverseIcon: true,
                   useIcon: false,
                   popupText: S.current.Sort_the_list_based_on,
                   onChanged: (value) {
                     setState(() {
-                      apiPref.value.sortType =
-                          SortType.values.asNameMap()[value];
+                      apiPref.value.sortType = value.equals(S.current.None)
+                          ? null
+                          : _sortTypeLabels.keys.elementAt(
+                              _sortTypeLabels.values.toList().indexOf(value));
                       updateForm();
                     });
                   },

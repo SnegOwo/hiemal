@@ -9,8 +9,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/main.dart';
 import 'package:hiemal/api/auth/authresp.dart';
+import 'package:hiemal/screens/contentdetailedscreen.dart';
 import 'package:hiemal/screens/generalsearchscreen.dart';
 import 'package:hiemal/user/user.dart';
+import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/widgets/customfuture.dart';
 import 'package:hiemal/widgets/user/contentlistwidget.dart';
 import 'package:http/http.dart' as http;
@@ -187,5 +189,91 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));
     }, () => mockClient);
+  });
+
+  const longTitle =
+      'Seishun Buta Yarou wa Bunny Girl Senpai no Yume wo Minai';
+
+  BaseNode titledNode(String title, {AlternateTitles? alternateTitles}) =>
+      BaseNode(
+        content: AnimeDetailed(
+          id: 1,
+          title: title,
+          numEpisodes: 13,
+          mean: 8.5,
+          alternateTitles: alternateTitles,
+          mainPicture: Picture(large: 'https://example.invalid/1.jpg'),
+        ),
+        myListStatus:
+            MyAnimeListStatus(status: 'watching', numEpisodesWatched: 3),
+      );
+
+  Future<void> pumpTileAt360(WidgetTester tester, BaseNode node) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_host(buildBaseNodePageItem(
+      'anime',
+      PageItem<BaseNode>([node]),
+      0,
+      DisplayType.list_vert,
+      gridAxisCount: 1,
+      gridHeight: 200,
+    )));
+    await tester.pump(const Duration(milliseconds: 200));
+  }
+
+  testWidgets('long result title is left-aligned and stays in the tile',
+      (tester) async {
+    await pumpTileAt360(tester, titledNode(longTitle));
+
+    final titleWidget =
+        tester.widget<Text>(find.text(longTitle));
+    expect(titleWidget.textAlign, TextAlign.left);
+    expect(titleWidget.maxLines, 2);
+    expect(titleWidget.overflow, TextOverflow.ellipsis);
+    expect(titleWidget.style?.fontSize, 16);
+    // Default test theme is light.
+    expect(titleWidget.style?.color, HiemalPalette.light.glacier);
+
+    final tileRect = tester.getRect(find.byType(ContentAllWidget));
+    final titleRect = tester.getRect(find.text(longTitle));
+    expect(titleRect.left, greaterThanOrEqualTo(tileRect.left));
+    expect(titleRect.right, lessThanOrEqualTo(tileRect.right + 0.5));
+    expect(titleRect.top, greaterThanOrEqualTo(tileRect.top));
+    expect(titleRect.bottom, lessThanOrEqualTo(tileRect.bottom + 0.5));
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('alternative title sits below, smaller, same left edge',
+      (tester) async {
+    user.pref.preferredAnimeTitle = TitleLang.en;
+    addTearDown(() => user.pref.preferredAnimeTitle = TitleLang.ro);
+    const enTitle = 'Rascal Does Not Dream of Bunny Girl Senpai';
+    await pumpTileAt360(
+      tester,
+      titledNode(longTitle,
+          alternateTitles: AlternateTitles(en: enTitle)),
+    );
+
+    final mainTitle = tester.widget<Text>(find.text(enTitle));
+    expect(mainTitle.textAlign, TextAlign.left);
+    expect(mainTitle.style?.fontSize, 16);
+
+    final altTitle = tester.widget<Text>(find.text(longTitle));
+    expect(altTitle.textAlign, TextAlign.left);
+    expect(altTitle.style?.fontSize, lessThan(16));
+    expect(altTitle.style?.color, HiemalPalette.light.flurry);
+    expect(tester.getRect(find.text(longTitle)).left,
+        closeTo(tester.getRect(find.text(enTitle)).left, 1));
+    expect(tester.getRect(find.text(longTitle)).top,
+        greaterThan(tester.getRect(find.text(enTitle)).bottom - 1));
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
   });
 }

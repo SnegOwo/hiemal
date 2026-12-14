@@ -6,6 +6,7 @@ import 'package:hiemal/constant.dart';
 import 'package:hiemal/screens/plainscreen.dart';
 import 'package:hiemal/widgets/forum/nextprev.dart';
 import 'package:hiemal/widgets/headerwidget.dart';
+import 'package:hiemal/widgets/hiemal/fade_strip.dart';
 import 'package:hiemal/widgets/forum/postwidget.dart';
 import 'package:hiemal/widgets/home/accordion.dart';
 import 'package:hiemal/widgets/home/bookmarks_widget.dart';
@@ -303,7 +304,10 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> {
         : Padding(
             padding: EdgeInsets.symmetric(vertical: 7, horizontal: 14),
             child: Material(
-              borderRadius: BorderRadius.circular(16),
+              shape: RoundedRectangleBorder(
+                borderRadius: HiemalShape.card,
+                side: BorderSide(color: HiemalPalette.of(context).rime),
+              ),
               child: Container(
                 padding: EdgeInsets.symmetric(vertical: 7, horizontal: 10),
                 child: Column(
@@ -341,29 +345,50 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> {
 
   Widget optionWidget(
       {required ForumTopicOptions options, double totalVotes = 1.0}) {
+    final palette = HiemalPalette.of(context);
     double votes = (options.votes ?? 0.0) + 0.0;
+    final fraction =
+        totalVotes <= 0 ? 0.0 : (votes / totalVotes).clamp(0.0, 1.0);
     logDal((votes / totalVotes) * 100);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+    // GenreTile bar pattern: rime track, glacier fill, pill corners.
+    Widget bar(double widthFactor) => FractionallySizedBox(
+          heightFactor: 1,
+          widthFactor: widthFactor,
+          child: ClipRRect(
+            borderRadius: HiemalShape.pill,
+            child: ColoredBox(color: palette.glacier),
+          ),
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: title(options.text! +
-              " (${((votes / totalVotes) * 100).toStringAsFixed(2)} %)"),
+        Row(
+          children: [
+            Expanded(
+              child: title(options.text! +
+                  " (${((votes / totalVotes) * 100).toStringAsFixed(2)} %)"),
+            ),
+            SB.w10,
+            title("${votes.toInt()}"),
+          ],
         ),
+        const SizedBox(height: 6),
         Container(
-            height: 35,
-            width: 35,
-            child: Stack(
-              children: [
-                Center(
-                  child: CircularProgressIndicator(
-                    strokeWidth: 1.5,
-                    value: (votes / totalVotes),
-                  ),
+          height: 3,
+          alignment: Alignment.centerLeft,
+          decoration: BoxDecoration(
+            color: palette.rime,
+            borderRadius: HiemalShape.pill,
+          ),
+          child: HiemalMotion.reduceMotion(context)
+              ? bar(fraction)
+              : TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: fraction),
+                  duration: HiemalMotion.large,
+                  curve: HiemalMotion.enter,
+                  builder: (context, value, _) => bar(value),
                 ),
-                Center(child: title("${votes.toInt()}")),
-              ],
-            )),
+        ),
       ],
     );
   }
@@ -371,21 +396,25 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> {
   PreferredSizeWidget showPageWidget({required int noOfPosts}) {
     return PreferredSize(
       preferredSize: Size.fromHeight(50),
-      child: Padding(
-        padding: EdgeInsets.only(top: 10, bottom: 10),
-        child: HeaderWidget(
-          selectedIndex: pageIndex,
-          driftOffset: 80.0,
-          shouldAnimate: false,
-          defaultBgColor: Colors.transparent,
-          header: List.generate(
-                  (noOfPosts / postLimit).ceil(), (i) => (i + 1).toString())
-              .toList(),
-          onPressed: (value) {
-            changePage(value);
-          },
-          fontSize: 16,
-        ),
+      child: _pageWidgetContent(noOfPosts),
+    );
+  }
+
+  Widget _pageWidgetContent(int noOfPosts) {
+    return Padding(
+      padding: EdgeInsets.only(top: 10, bottom: 10),
+      child: HeaderWidget(
+        selectedIndex: pageIndex,
+        driftOffset: 80.0,
+        shouldAnimate: false,
+        defaultBgColor: Colors.transparent,
+        header: List.generate(
+                (noOfPosts / postLimit).ceil(), (i) => (i + 1).toString())
+            .toList(),
+        onPressed: (value) {
+          changePage(value);
+        },
+        fontSize: 16,
       ),
     );
   }
@@ -419,6 +448,9 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> {
     return SliverLayoutBuilder(builder: (context, c) {
       return SliverAppBar(
         elevation: 0, scrolledUnderElevation: 0,
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.transparent,
         titleTextStyle: forumTitleStyle(context),
         pinned: true,
         floating: false,
@@ -443,11 +475,33 @@ class _ForumPostsScreenState extends State<ForumPostsScreen> {
                 SB.w20,
               ],
         expandedHeight: showBottom ? 270 : 230,
+        // Fade tail inside the bottom slot (forumpage pattern): content
+        // dissolves under the bar instead of slicing at its bottom edge.
+        // At rest the tail sits at the expanded bar's bottom, so the
+        // first post starts exactly where the tail ends.
         bottom: showBottom
-            ? showPageWidget(noOfPosts: topic?.numberOfPosts ?? 0)
-            : null,
-        flexibleSpace:
-            FlexibleSpaceBar(background: headerBackground(forumTopic)),
+            ? PreferredSize(
+                preferredSize: Size.fromHeight(
+                    50 + HiemalFadeStrip.defaultTail),
+                child: HiemalFadeStrip.pinnedBar(
+                  child: SizedBox(
+                    height: 50,
+                    child: _pageWidgetContent(topic?.numberOfPosts ?? 0),
+                  ),
+                ),
+              )
+            : HiemalFadeStrip.bottomFade(),
+        flexibleSpace: FlexibleSpaceBar(
+          background: Stack(children: [
+            headerBackground(forumTopic),
+            // Collapsing bar: frost behind the title row fades in as the
+            // bar collapses (title appears past 120dp of scroll).
+            HiemalTitleRowBackdrop(
+              height: MediaQuery.paddingOf(context).top + kToolbarHeight,
+              collapseDriven: true,
+            ),
+          ]),
+        ),
       );
     });
   }

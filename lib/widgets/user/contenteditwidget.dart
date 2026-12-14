@@ -13,6 +13,7 @@ import 'package:hiemal/util/error/error_reporting.dart';
 import 'package:hiemal/util/local_profile_service.dart';
 import 'package:hiemal/util/responsive_helper.dart';
 import 'package:hiemal/widgets/custombutton.dart';
+import 'package:hiemal/widgets/hiemal/pressable.dart';
 import 'package:hiemal/widgets/loading/expandedwidget.dart';
 import 'package:hiemal/widgets/search/filtermodal.dart';
 import 'package:hiemal/widgets/selectbottom.dart';
@@ -20,6 +21,7 @@ import 'package:hiemal/widgets/will_pop_widget.dart';
 import 'package:dal_commons/commons.dart';
 import 'package:dal_commons/dal_commons.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:intl/intl.dart';
 import 'package:scrollable_positioned_list/scrollable_positioned_list.dart';
 import 'package:html_unescape/html_unescape.dart';
@@ -43,6 +45,7 @@ class ContentEditWidget extends StatefulWidget {
   final ValueChanged<bool>? onUpdate;
   final ValueChanged<dynamic>? onListStatusChange;
   final VoidCallback? onDelete;
+  final VoidCallback? onClose;
   final EditMode editMode;
   final bool applyHero;
   final bool centerWhenWide;
@@ -60,6 +63,7 @@ class ContentEditWidget extends StatefulWidget {
     this.applyHero = true,
     this.centerWhenWide = false,
     this.onDelete,
+    this.onClose,
     this.editMode = EditMode.full,
   });
 
@@ -67,8 +71,13 @@ class ContentEditWidget extends StatefulWidget {
   _ContentEditWidgetState createState() => _ContentEditWidgetState();
 }
 
-class _ContentEditWidgetState extends State<ContentEditWidget> {
+class _ContentEditWidgetState extends State<ContentEditWidget>
+    with SingleTickerProviderStateMixin {
   static const _maxPanelWidth = 760.0;
+  late final AnimationController _entrance = AnimationController.unbounded(
+    vsync: this,
+    value: HiemalMotion.reduceMotionGlobal ? 1 : 0,
+  );
   bool showAddOptions = false;
   bool modifyStatus = false;
   bool modifyStars = false;
@@ -110,13 +119,20 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     S.current.Others: false,
   };
 
-  final ItemScrollController itemScrollController = ItemScrollController();
   bool _loading = false;
   final ItemScrollController _episodeScrollController = ItemScrollController();
 
   @override
   void initState() {
     super.initState();
+    if (_entrance.value == 0) {
+      _entrance.animateWith(SpringSimulation(
+        HiemalMotion.sheetSpring,
+        0,
+        1,
+        0,
+      ));
+    }
     reset();
     contentDetailed = widget.contentDetailed;
     _loadPrivateNote();
@@ -198,6 +214,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
 
   @override
   void dispose() {
+    _entrance.dispose();
     _savePrivateNote();
     privateNoteController.dispose();
     episodeController.dispose();
@@ -897,37 +914,38 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   }
 
   Widget get animatedContainer {
-    final scheme = Theme.of(context).colorScheme;
-    final isLight = scheme.brightness == Brightness.light;
-    final floating = ResponsiveHelper.isExpandedOrLarger(context);
-    return AnimatedContainer(
-      duration: Duration(milliseconds: 400),
-      curve: Curves.easeIn,
-      padding: EdgeInsets.symmetric(
-          horizontal: isFloating && widget.category.equals("anime") ? 7 : 2,
-          vertical: 0),
-      constraints: BoxConstraints(minHeight: isFloating ? 120 : 100),
-      child: floating
-          ? Card(
-              elevation: 0,
-              shadowColor: Colors.transparent,
-              color: scheme.surfaceContainerHigh,
-              margin: EdgeInsets.zero,
-              clipBehavior: Clip.antiAlias,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(28),
-                side: BorderSide(color: scheme.primary, width: 2),
-              ),
-              child: Material(color: Colors.transparent, child: editChild),
-            )
-          : Card(
-              elevation: 0,
-              margin: EdgeInsets.zero,
-              child: Material(
-                child: editChild,
-                borderRadius: BorderRadius.circular(28),
-              ),
-            ),
+    final palette = HiemalPalette.of(context);
+    final panel = AnimatedContainer(
+      duration: HiemalMotion.standard,
+      curve: HiemalMotion.air,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      constraints: const BoxConstraints(minHeight: 100),
+      child: Card(
+        elevation: 0,
+        shadowColor: Colors.transparent,
+        color: palette.drift,
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: HiemalShape.card,
+          side: BorderSide(color: palette.rime, width: 1),
+        ),
+        child: Material(color: Colors.transparent, child: editChild),
+      ),
+    );
+    return AnimatedBuilder(
+      animation: _entrance,
+      builder: (context, child) {
+        final t = _entrance.value.clamp(0.0, 1.0);
+        return Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(0, 12 * (1 - t)),
+            child: child,
+          ),
+        );
+      },
+      child: panel,
     );
   }
 
@@ -1006,66 +1024,138 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         )
       : const SizedBox();
 
+  Widget get _closeButton {
+    final palette = HiemalPalette.of(context);
+    return HiemalPressScale(
+      child: IconButton(
+        key: const Key('content_edit_close'),
+        tooltip: S.current.Close,
+        onPressed: widget.onClose,
+        style: IconButton.styleFrom(
+          fixedSize: const Size(44, 44),
+          padding: EdgeInsets.zero,
+          backgroundColor: palette.snowbank,
+          side: BorderSide(color: palette.rime),
+          shape: const CircleBorder(),
+        ),
+        icon: Icon(Icons.close, size: 20, color: palette.flurry),
+      ),
+    );
+  }
+
+  Widget _fieldLabel(String text, {Widget? trailing}) {
+    final palette = HiemalPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                fontFamily: 'Geist',
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                letterSpacing: .2,
+                color: palette.flurry,
+              ),
+            ),
+          ),
+          if (trailing != null) trailing,
+        ],
+      ),
+    );
+  }
+
   Widget contentStatusWidget() {
+    final palette = HiemalPalette.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GestureDetector(
-          onVerticalDragUpdate: (details) {
-            if (animationPending) {
-              return;
-            }
-            animationPending = true;
-            Future.delayed(const Duration(milliseconds: 300))
-                .then((value) => animationPending = false);
-            if (mounted)
-              setState(() {
-                if (details.delta.dy < 0) {
-                  showAdvancedEdit = true;
-                } else {
-                  showAdvancedEdit = false;
-                }
-                onAdvancedEdit();
-                isListStatusOpen = true;
-              });
-          },
-          child: Container(
-            width: double.infinity,
-            height: 20,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: () {
-                if (mounted)
-                  setState(() {
-                    showAdvancedEdit = !showAdvancedEdit;
-                    isListStatusOpen = true;
-                  });
-                onAdvancedEdit();
-              },
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 1, horizontal: 10),
-                child: Icon(
-                  (!showAdvancedEdit
-                      ? Icons.keyboard_arrow_up
-                      : Icons.keyboard_arrow_down),
-                  size: 20,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(HiemalShape.padScreen, 6, 8, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: GestureDetector(
+                  onVerticalDragUpdate: (details) {
+                    if (animationPending) {
+                      return;
+                    }
+                    animationPending = true;
+                    Future.delayed(const Duration(milliseconds: 300))
+                        .then((value) => animationPending = false);
+                    if (mounted)
+                      setState(() {
+                        if (details.delta.dy < 0) {
+                          showAdvancedEdit = true;
+                        } else {
+                          showAdvancedEdit = false;
+                        }
+                        onAdvancedEdit();
+                        isListStatusOpen = true;
+                      });
+                  },
+                  child: InkWell(
+                    borderRadius: HiemalShape.pill,
+                    onTap: () {
+                      if (mounted)
+                        setState(() {
+                          showAdvancedEdit = !showAdvancedEdit;
+                          isListStatusOpen = true;
+                        });
+                      onAdvancedEdit();
+                    },
+                    child: SizedBox(
+                      height: 44,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: palette.rimeStrong,
+                              borderRadius: HiemalShape.pill,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Icon(
+                            (!showAdvancedEdit
+                                ? Icons.keyboard_arrow_up
+                                : Icons.keyboard_arrow_down),
+                            size: 18,
+                            color: palette.flurry,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
-            ),
+              if (widget.onClose != null) _closeButton,
+            ],
           ),
         ),
         !widget.showAdditional
             ? const SizedBox()
             : Padding(
-                padding: EdgeInsets.symmetric(vertical: 7),
-                child: title(
-                    ((contentDetailed is Node)
-                        ? (contentDetailed?.title ?? "Title ?")
-                        : (widget?.contentDetailed?.content?.title ??
-                            "Title ?")),
-                    align: TextAlign.center),
+                padding: const EdgeInsets.fromLTRB(
+                    HiemalShape.padScreen, 4, HiemalShape.padScreen, 7),
+                child: Text(
+                  ((contentDetailed is Node)
+                      ? (contentDetailed?.title ?? "Title ?")
+                      : (widget.contentDetailed?.content?.title ??
+                          "Title ?")),
+                  style: TextStyle(
+                    fontFamily: 'Geist',
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: palette.glacier,
+                  ),
+                ),
               ),
         ExpandedSection(
             expand: showAdvancedEdit,
@@ -1085,39 +1175,39 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
           child: advancedWidget,
         ),
         _deleteButton,
-        SB.h30,
+        SB.h20,
       ],
     );
   }
 
   Widget sectionHeading(String heading,
-      {bool isOpen = true,
-      VoidCallback? onChange,
-      MainAxisAlignment mainAxisAlignment = MainAxisAlignment.start}) {
+      {bool isOpen = true, VoidCallback? onChange}) {
+    final palette = HiemalPalette.of(context);
     return InkWell(
-      onTap: () {
-        if (onChange != null) onChange();
-      },
-      child: Container(
-        padding: EdgeInsets.symmetric(
-            horizontal: mainAxisAlignment == MainAxisAlignment.start ? 10 : 0,
-            vertical: 10),
+      onTap: onChange,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+            horizontal: HiemalShape.padScreen, vertical: 10),
         child: Row(
-          mainAxisAlignment: mainAxisAlignment,
           children: [
-            if (onChange != null)
-              IconButton(
-                  onPressed: () {
-                    onChange();
-                  },
-                  icon: Icon(isOpen
-                      ? Icons.keyboard_arrow_down
-                      : Icons.keyboard_arrow_right)),
-            title(
-              heading,
-              align: TextAlign.center,
-              fontSize: 20,
+            Expanded(
+              child: Text(
+                heading,
+                style: TextStyle(
+                  fontFamily: 'Geist',
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: .2,
+                  color: palette.glacier,
+                ),
+              ),
             ),
+            if (onChange != null)
+              Icon(
+                isOpen ? Icons.expand_more : Icons.chevron_right,
+                size: 20,
+                color: palette.flurry,
+              ),
           ],
         ),
       ),
@@ -1270,22 +1360,48 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
   }
 
   Widget get _deleteButton {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.end,
-      children: [
-        SB.w10,
-        ShadowButton(
-          padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          onPressed: () => deleteFromList(),
-          child: iconAndText(Icons.delete, S.current.Delete_from_List),
-        ),
-        SB.w10,
-      ],
+    final palette = HiemalPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+          HiemalShape.padScreen, 4, HiemalShape.padScreen, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Divider(height: 1, thickness: 1, color: palette.rime),
+          const SizedBox(height: 16),
+          ShadowButton(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            backgroundColor: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: HiemalShape.pill,
+              side: BorderSide(color: palette.rimeStrong),
+            ),
+            onPressed: () => deleteFromList(),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.delete_outline, size: 18, color: palette.rose),
+                const SizedBox(width: 8),
+                Text(
+                  S.current.Delete_from_List,
+                  style: TextStyle(
+                    color: palette.rose,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  Widget get dateStatusWidget => Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
+  Widget get dateStatusWidget => Wrap(
+        alignment: WrapAlignment.spaceAround,
+        spacing: 16,
+        runSpacing: 16,
         children: [
           field(
             S.current.Start_Date,
@@ -1351,8 +1467,10 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         ],
       );
 
-  Widget get rewatchWidget => Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
+  Widget get rewatchWidget => Wrap(
+        alignment: WrapAlignment.spaceAround,
+        spacing: 16,
+        runSpacing: 16,
         children: [
           field(
               (widget.category.equals('anime')
@@ -1512,32 +1630,19 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
 
   Widget animeStatusWidget() {
     return Container(
-        padding: EdgeInsets.symmetric(horizontal: 5, vertical: 0),
+        padding: const EdgeInsets.symmetric(horizontal: HiemalShape.padScreen),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                if (_episodeSelectMode == EpisodeSelectMode.bar) SB.w20,
-                Expanded(
-                    child: expandedChild(S.current.Status, statusWidget())),
-                SB.w20,
-                if (_episodeSelectMode == EpisodeSelectMode.text)
-                  Expanded(
-                      child: Column(
-                    children: [
-                      SB.h10,
-                      _episodeTextHeader(),
-                      SB.h10,
-                      SizedBox(
-                          width: double.infinity, child: _episodesWidget()),
-                    ],
-                  )),
-              ],
-            ),
+            expandedChild(S.current.Status, statusWidget()),
+            SB.h20,
+            _episodeTextHeader(),
             if (_episodeSelectMode == EpisodeSelectMode.bar)
-              _episodeBarWidget(),
+              _episodeBarWidget()
+            else
+              _episodesWidget(),
+            SB.h20,
             _scoreBarWidget(),
             SB.h20,
           ],
@@ -1546,10 +1651,9 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
 
   Widget expandedChild(String text, Widget child) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SB.h10,
-        Text(text),
-        SB.h10,
+        _fieldLabel(text),
         SizedBox(width: double.infinity, child: child),
       ],
     );
@@ -1559,49 +1663,27 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     final value = myStarMap[starValue];
     final keys = myStarMap.keys.toList();
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SB.h20,
-        Text('${S.current.Score}${value == null ? '' : ': ${value}'}'),
-        SB.h15,
-        SizedBox(
-          height: 45.0,
-          child: modifyStars
-              ? loadingCenter()
-              : ScrollablePositionedList.builder(
-                  itemScrollController: itemScrollController,
-                  scrollDirection: Axis.horizontal,
-                  physics: ClampingScrollPhysics(),
-                  initialAlignment: 0.5,
-                  padding:
-                      EdgeInsets.symmetric(horizontal: 160.0, vertical: 2.0),
-                  initialScrollIndex: keys.indexOf(starValue ?? 0),
-                  itemCount: keys.length,
-                  itemBuilder: (context, e) =>
-                      _buildScoreButton(keys, e, context),
-                ),
-        ),
+        _fieldLabel(
+            '${S.current.Score}${value == null ? '' : ': ${value}'}'),
+        modifyStars
+            ? SizedBox(height: 54, child: Center(child: loadingCenter()))
+            : Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final v in keys)
+                    _selectorPill(
+                      context: context,
+                      selected: v == starValue,
+                      label: v == 0 ? S.current.Select : v.toString(),
+                      minWidth: v == 0 ? null : 44,
+                      onPressed: () => updateRatingStatus(v),
+                    ),
+                ],
+              ),
       ],
-    );
-  }
-
-  Padding _buildScoreButton(List<int> keys, int e, BuildContext context) {
-    final value = keys[e];
-    final selected = value == starValue;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 5),
-      child: _selectorPill(
-        context: context,
-        selected: selected,
-        label: value == 0 ? S.current.Select : value.toString(),
-        onPressed: () async {
-          itemScrollController.scrollTo(
-            index: e,
-            alignment: 0.5,
-            duration: const Duration(milliseconds: 200),
-          );
-          updateRatingStatus(value);
-        },
-      ),
     );
   }
 
@@ -1611,16 +1693,17 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
     required bool selected,
     required String label,
     required VoidCallback onPressed,
+    double? minWidth,
   }) {
     final palette = HiemalPalette.of(context);
-    return Transform.scale(
-      scale: selected ? 1.04 : 1.0,
+    return ConstrainedBox(
+      constraints: BoxConstraints(minHeight: 44, minWidth: minWidth ?? 0),
       child: ShadowButton(
         onPressed: onPressed,
         backgroundColor: selected ? palette.glacier : palette.drift,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(32),
+          borderRadius: HiemalShape.pill,
           side: BorderSide(
             color: selected ? palette.ice : palette.rime,
             width: selected ? 1.5 : 1.0,
@@ -1639,7 +1722,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
 
   Widget mangaStatusWidget() {
     return Padding(
-        padding: EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+        padding: const EdgeInsets.symmetric(horizontal: HiemalShape.padScreen),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.start,
           children: [
@@ -1649,8 +1732,9 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
                   S.current.Reading_Status,
                   statusWidget(),
                 ),
-                SB.h5,
+                SB.h20,
                 Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(
                       child: expandedChild(
@@ -1675,6 +1759,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
                     ),
                   ],
                 ),
+                SB.h20,
                 _scoreBarWidget(),
                 SB.h20,
               ],
@@ -1685,13 +1770,8 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
 
   Widget _episodeBarWidget() {
     final count = _totalEpisodeCount ?? 1;
-    return Column(
-      children: [
-        SB.h20,
-        _episodeTextHeader(),
-        SB.h15,
-        SizedBox(
-          height: 45.0,
+    return SizedBox(
+          height: 54.0,
           child: modifyEpisodes
               ? loadingCenter()
               : ScrollablePositionedList.builder(
@@ -1711,6 +1791,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
                           context: context,
                           selected: (e + 1) == _episodeCount(),
                           label: (e + 1).toString(),
+                          minWidth: 44,
                           onPressed: () async {
                             _episodeScrollController.scrollTo(
                               index: e,
@@ -1721,37 +1802,30 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
                           },
                         ),
                       )),
-        ),
-      ],
-    );
+        );
   }
 
-  Row _episodeTextHeader() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        SB.w20,
-        Text(S.current.Episodes_seen),
-        SB.w5,
-        ToolTipButton(
-          onTap: () {
-            if (mounted)
-              setState(() {
-                if (_episodeSelectMode == EpisodeSelectMode.text) {
-                  _episodeSelectMode = EpisodeSelectMode.bar;
-                  _scrollToEpisodeCount();
-                } else {
-                  _episodeSelectMode = EpisodeSelectMode.text;
-                }
-                CacheManager.instance.setValueForService(
-                    'edit', 'episodeSelectPref', _episodeSelectMode.name);
-              });
-          },
-          child: Icon(Icons.change_circle, size: 18),
-          message: S.current.Update,
-        ),
-        SB.w20,
-      ],
+  Widget _episodeTextHeader() {
+    final palette = HiemalPalette.of(context);
+    return _fieldLabel(
+      S.current.Episodes_seen,
+      trailing: IconButton(
+        tooltip: S.current.Update,
+        onPressed: () {
+          if (mounted)
+            setState(() {
+              if (_episodeSelectMode == EpisodeSelectMode.text) {
+                _episodeSelectMode = EpisodeSelectMode.bar;
+                _scrollToEpisodeCount();
+              } else {
+                _episodeSelectMode = EpisodeSelectMode.text;
+              }
+              CacheManager.instance.setValueForService(
+                  'edit', 'episodeSelectPref', _episodeSelectMode.name);
+            });
+        },
+        icon: Icon(Icons.change_circle, size: 20, color: palette.flurry),
+      ),
     );
   }
 
@@ -1810,206 +1884,161 @@ class _ContentEditWidgetState extends State<ContentEditWidget> {
         : 0;
   }
 
-  Widget _episodesWidget() {
-    return Container(
-      // width: 150,
-      height: 50,
-      child: ShadowButton(
-        onPressed: () {},
-        padding: EdgeInsets.symmetric(horizontal: 3.0),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            IconButton(
-              padding: EdgeInsets.zero,
-              onPressed: () {
-                if (!modifyEpisodes) updateEpisodeCount(add: -1);
-              },
-              icon: Icon(Icons.remove),
-            ),
-            Flexible(
-              child: SizedBox(
-                child: modifyEpisodes
-                    ? Center(
-                        child: loadingCenter(),
-                      )
-                    : TextFormField(
-                        keyboardType: TextInputType.number,
-                        onFieldSubmitted: (value) {
-                          updateEpisodeCount(episodes: int.tryParse(value));
-                        },
-                        controller: episodeController,
-                        textAlign: TextAlign.center,
-                        decoration: InputDecoration(
-                            contentPadding: EdgeInsets.zero,
-                            enabledBorder: OutlineInputBorder(
-                                borderSide: BorderSide(
-                              style: BorderStyle.none,
-                            )),
-                            focusedBorder: OutlineInputBorder(
-                                borderSide: BorderSide(
-                              style: BorderStyle.none,
-                            )),
-                            border: OutlineInputBorder(
-                                borderSide: BorderSide(
-                              style: BorderStyle.none,
-                            ))),
-                      ),
-              ),
-            ),
-            IconButton(
-              padding: EdgeInsets.zero,
-              onPressed: () {
-                if (!modifyEpisodes) updateEpisodeCount(add: 1);
-              },
-              icon: Icon(Icons.add),
-            ),
-          ],
+  Widget _stepButton({
+    required IconData icon,
+    required bool enabled,
+    required VoidCallback onPressed,
+  }) {
+    final palette = HiemalPalette.of(context);
+    return HiemalPressScale(
+      child: IconButton(
+        style: IconButton.styleFrom(
+          fixedSize: const Size(48, 48),
+          padding: EdgeInsets.zero,
+        ),
+        onPressed: enabled ? onPressed : null,
+        icon: Icon(
+          icon,
+          size: 22,
+          color: enabled ? palette.glacier : palette.flurry,
         ),
       ),
+    );
+  }
+
+  Widget _stepper({
+    required TextEditingController controller,
+    required bool modify,
+    required bool minusDisabled,
+    required bool plusDisabled,
+    required VoidCallback onMinus,
+    required VoidCallback onPlus,
+    required ValueChanged<String?> onSubmit,
+  }) {
+    final palette = HiemalPalette.of(context);
+    return Container(
+      height: 54,
+      decoration: BoxDecoration(
+        color: palette.snowbank,
+        border: Border.all(color: palette.rimeStrong),
+        borderRadius: HiemalShape.pill,
+      ),
+      child: Row(
+        children: [
+          _stepButton(
+            icon: Icons.remove,
+            enabled: !minusDisabled,
+            onPressed: onMinus,
+          ),
+          Expanded(
+            child: modify
+                ? Center(child: loadingCenter())
+                : TextFormField(
+                    keyboardType: TextInputType.number,
+                    onFieldSubmitted: onSubmit,
+                    controller: controller,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: palette.glacier,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w600,
+                    ),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      contentPadding: EdgeInsets.zero,
+                      enabledBorder: OutlineInputBorder(
+                          borderSide: BorderSide(style: BorderStyle.none)),
+                      focusedBorder: OutlineInputBorder(
+                          borderSide: BorderSide(style: BorderStyle.none)),
+                      border: OutlineInputBorder(
+                          borderSide: BorderSide(style: BorderStyle.none)),
+                    ),
+                  ),
+          ),
+          _stepButton(
+            icon: Icons.add,
+            enabled: !plusDisabled,
+            onPressed: onPlus,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _episodesWidget() {
+    final count = _episodeCount();
+    final total = _totalEpisodeCount;
+    return _stepper(
+      controller: episodeController,
+      modify: modifyEpisodes,
+      minusDisabled: modifyEpisodes || count <= 0,
+      plusDisabled: modifyEpisodes || (total != null && count >= total),
+      onMinus: () => updateEpisodeCount(add: -1),
+      onPlus: () => updateEpisodeCount(add: 1),
+      onSubmit: (value) =>
+          updateEpisodeCount(episodes: int.tryParse(value ?? '')),
     );
   }
 
   Widget volumesWidget() {
-    return Container(
-      // width: 150,
-      height: 50,
-      child: ShadowButton(
-        onPressed: () {},
-        padding: EdgeInsets.symmetric(horizontal: 3.0),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            IconButton(
-              padding: EdgeInsets.zero,
-              onPressed: () {
-                if (!modifyVolumes) updateVolumeCount(add: -1);
-              },
-              icon: Icon(Icons.remove),
-            ),
-            Flexible(
-              child: SizedBox(
-                child: modifyVolumes
-                    ? Center(
-                        child: loadingCenter(),
-                      )
-                    : TextFormField(
-                        keyboardType: TextInputType.number,
-                        onFieldSubmitted: (value) {
-                          updateVolumeCount(volumes: int.tryParse(value));
-                        },
-                        controller: volumesController,
-                        textAlign: TextAlign.center,
-                        decoration: InputDecoration(
-                            contentPadding: EdgeInsets.zero,
-                            enabledBorder: OutlineInputBorder(
-                                borderSide: BorderSide(
-                              style: BorderStyle.none,
-                            )),
-                            focusedBorder: OutlineInputBorder(
-                                borderSide: BorderSide(
-                              style: BorderStyle.none,
-                            )),
-                            border: OutlineInputBorder(
-                                borderSide: BorderSide(
-                              style: BorderStyle.none,
-                            ))),
-                      ),
-              ),
-            ),
-            IconButton(
-              padding: EdgeInsets.zero,
-              onPressed: () {
-                if (!modifyVolumes) updateVolumeCount(add: 1);
-              },
-              icon: Icon(Icons.add),
-            ),
-          ],
-        ),
-      ),
+    final count = int.tryParse(volumesController.text) ?? 0;
+    final total = (contentDetailed is MangaDetailed &&
+            contentDetailed?.numVolumes != null &&
+            contentDetailed.numVolumes != 0)
+        ? contentDetailed.numVolumes as int
+        : null;
+    return _stepper(
+      controller: volumesController,
+      modify: modifyVolumes,
+      minusDisabled: modifyVolumes || count <= 0,
+      plusDisabled: modifyVolumes || (total != null && count >= total),
+      onMinus: () => updateVolumeCount(add: -1),
+      onPlus: () => updateVolumeCount(add: 1),
+      onSubmit: (value) =>
+          updateVolumeCount(volumes: int.tryParse(value ?? '')),
     );
   }
 
   Widget chaptersWidget() {
-    return Container(
-      // width: 150,
-      height: 50,
-      child: ShadowButton(
-        onPressed: () {},
-        padding: EdgeInsets.symmetric(horizontal: 3.0),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            IconButton(
-              padding: EdgeInsets.zero,
-              onPressed: () {
-                if (!modifyChapters) updateChapterCount(add: -1);
-              },
-              icon: Icon(Icons.remove),
-            ),
-            Flexible(
-              child: SizedBox(
-                child: modifyChapters
-                    ? Center(
-                        child: loadingCenter(),
-                      )
-                    : TextFormField(
-                        keyboardType: TextInputType.number,
-                        onFieldSubmitted: (value) {
-                          updateChapterCount(chapters: int.tryParse(value));
-                        },
-                        controller: chapterController,
-                        textAlign: TextAlign.center,
-                        decoration: InputDecoration(
-                            contentPadding: EdgeInsets.zero,
-                            enabledBorder: OutlineInputBorder(
-                                borderSide: BorderSide(
-                              style: BorderStyle.none,
-                            )),
-                            focusedBorder: OutlineInputBorder(
-                                borderSide: BorderSide(
-                              style: BorderStyle.none,
-                            )),
-                            border: OutlineInputBorder(
-                                borderSide: BorderSide(
-                              style: BorderStyle.none,
-                            ))),
-                      ),
-              ),
-            ),
-            IconButton(
-              padding: EdgeInsets.zero,
-              onPressed: () {
-                if (!modifyChapters) updateChapterCount(add: 1);
-              },
-              icon: Icon(Icons.add),
-            ),
-          ],
-        ),
-      ),
+    final count = int.tryParse(chapterController.text) ?? 0;
+    final total = (contentDetailed is MangaDetailed &&
+            contentDetailed?.numChapters != null &&
+            contentDetailed.numChapters != 0)
+        ? contentDetailed.numChapters as int
+        : null;
+    return _stepper(
+      controller: chapterController,
+      modify: modifyChapters,
+      minusDisabled: modifyChapters || count <= 0,
+      plusDisabled: modifyChapters || (total != null && count >= total),
+      onMinus: () => updateChapterCount(add: -1),
+      onPlus: () => updateChapterCount(add: 1),
+      onSubmit: (value) =>
+          updateChapterCount(chapters: int.tryParse(value ?? '')),
     );
   }
 
   Widget statusWidget() {
-    final Widget child;
-    Map<String, String> myStatusMap =
+    if (modifyStatus) {
+      return SizedBox(
+        height: 54,
+        child: Center(child: loadingCenter()),
+      );
+    }
+    final myStatusMap =
         widget.category.equals("anime") ? myAnimeStatusMap : myMangaStatusMap;
-    if (modifyStatus)
-      child = Center(
-        child: loadingCenter(),
-      );
-    else
-      child = SelectButton(
-        options: myStatusMap.keys.toList(),
-        displayValues: myStatusMap.values.toList(),
-        selectedOption: statusValue,
-        useShadowChild: true,
-        popupText: S.current.Status,
-        onChanged: (value) => updateWatchingStatus(value),
-      );
-    return SizedBox(
-      height: 50,
-      child: child,
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final entry in myStatusMap.entries)
+          _selectorPill(
+            context: context,
+            selected: entry.key == statusValue,
+            label: entry.value,
+            onPressed: () => updateWatchingStatus(entry.key),
+          ),
+      ],
     );
   }
 

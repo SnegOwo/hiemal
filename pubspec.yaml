@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # Read more about iOS versioning at
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 
-version: 0.1.0-alpha+1
+version: 0.1.1-alpha+2
 
 environment:
   sdk: '>=3.2.6 <4.0.0'
@@ -125,6 +125,7 @@ flutter:
     - assets/images/user-unknown.jpg
     - assets/images/youtube.png
     - assets/images/error_image.png
+    - assets/animations/
     - assets/n8TN5qDG22PAuP50Il
     # Directory asset (not the file): a listed file must exist at build
     # time, so the optional gitignored override lives in here.

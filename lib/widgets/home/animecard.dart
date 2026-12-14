@@ -1,6 +1,8 @@
 import 'dart:math';
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
+
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:hiemal/api/malapi.dart';
@@ -79,21 +81,111 @@ Widget posterHero(String tag, String url, Widget child) {
       var image = (card.widget as Hero).child;
       // The resting poster may sit inside a tilt wrapper; unwrap one layer.
       if (image is HiemalPressScale) image = (image as HiemalPressScale).child;
-      return ClipRRect(
+      final shuttle = ClipRRect(
         borderRadius: HiemalShape.poster,
         child: CachedNetworkImage(
           imageUrl: image is CachedNetworkImage ? image.imageUrl : url,
-          memCacheWidth:
-              image is CachedNetworkImage ? image.memCacheWidth : null,
+          memCacheWidth: image is CachedNetworkImage
+              ? image.memCacheWidth
+              // Dest size unknown mid-flight; full screen width (clamped
+              // by the helper) can never undersize the flight.
+              : decodeWidthFor(context,
+                  width: MediaQuery.sizeOf(context).width),
           fit: BoxFit.cover,
           fadeInDuration: Duration.zero,
           fadeOutDuration: Duration.zero,
           errorWidget: (_, __, ___) => const SizedBox.shrink(),
         ),
       );
+      // Landing on the detail frost sheet settles 0.98 → 1.0 (B1); a pop
+      // flight or reduced motion keeps the plain shuttle.
+      if (direction != HeroFlightDirection.push ||
+          HiemalMotion.reduceMotion(context)) {
+        return shuttle;
+      }
+      return ScaleTransition(
+        scale: animation.drive(Tween<double>(begin: 0.98, end: 1)
+            .chain(CurveTween(curve: HiemalMotion.enter))),
+        child: shuttle,
+      );
     },
     child: child,
   );
+}
+
+/// B1 frost-collapse artwork: sharp [child] with one pre-blurred copy of
+/// [url] crossfaded over it by [collapse] (0 expanded → 1 collapsed).
+///
+/// Perf: the blur sigma is fixed (18, the SettingsViewport value) inside its
+/// own [RepaintBoundary, so it is rasterised once and cached; per-frame
+/// collapse changes only the Opacity above the boundary, never re-blurring.
+/// The blurred copy is pre-decoded at display width via [decodeWidthFor].
+/// Reduced motion snaps straight to frost (opacity 1) instead of fading.
+class FrostCollapseArtwork extends StatelessWidget {
+  const FrostCollapseArtwork({
+    super.key,
+    required this.url,
+    required this.child,
+    required this.collapse,
+  });
+
+  final String url;
+  final Widget child;
+  final ValueListenable<double> collapse;
+
+  static const double blurSigma = 18;
+
+  @override
+  Widget build(BuildContext context) {
+    if (url.isEmpty) return child;
+    final palette = HiemalPalette.of(context);
+    final reduced = HiemalMotion.reduceMotion(context);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        child,
+        ValueListenableBuilder<double>(
+          valueListenable: collapse,
+          builder: (context, value, _) {
+            final f = value.clamp(0.0, 1.0);
+            final opacity = reduced ? (f <= 0 ? 0.0 : 1.0) : f;
+            if (opacity <= 0) return const SizedBox.shrink();
+            return Positioned.fill(
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: opacity,
+                  child: RepaintBoundary(
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ImageFiltered(
+                          imageFilter: ImageFilter.blur(
+                              sigmaX: blurSigma, sigmaY: blurSigma),
+                          child: CachedNetworkImage(
+                            imageUrl: url,
+                            memCacheWidth: decodeWidthFor(context,
+                                width: MediaQuery.sizeOf(context).width),
+                            fit: BoxFit.cover,
+                            fadeInDuration: Duration.zero,
+                            fadeOutDuration: Duration.zero,
+                            placeholder: (_, __) => const SizedBox.shrink(),
+                            errorWidget: (_, __, ___) =>
+                                const SizedBox.shrink(),
+                          ),
+                        ),
+                        ColoredBox(
+                            color: palette.frost.withValues(alpha: 0.45)),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
 }
 
 class AnimeGridCard extends StatelessWidget {
@@ -408,7 +500,7 @@ class AnimeGridCard extends StatelessWidget {
                       return posterSkeleton(context,
                           radius: borderRadius, height: height, width: width);
                     },
-                    errorWidget: (context, url, error) => loadingError(),
+                    errorWidget: (context, url, error) => loadingError(context),
                     // A custom imageBuilder gets the unresized provider, so
                     // memCacheWidth would be ignored; resize it here.
                     imageBuilder: (context, imageProvider) => loadedImage(
@@ -485,7 +577,7 @@ class AnimeGridCard extends StatelessWidget {
           _dubStatusIcon(),
           if (time != null) _timeCard(time),
           if (addtionalWidget != null && !_coverOnly) addtionalWidget!,
-          _favoriteCountWidget(),
+          _favoriteCountWidget(context),
         ],
       ),
     );
@@ -649,32 +741,34 @@ class AnimeGridCard extends StatelessWidget {
     return EpisodeWatchProgressBar(fraction: watchProgress);
   }
 
-  Widget _favoriteCountWidget() {
+  Widget _favoriteCountWidget(BuildContext context) {
     if (node is AnimeDetailed || node is MangaDetailed) return SB.z;
     final dynamic detailed = node;
     final int? favorites = detailed.favorites;
     if (favorites == null) return SB.z;
 
+    final palette = HiemalPalette.of(context);
     return Positioned(
       bottom: 5,
       left: 5,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
         decoration: BoxDecoration(
-          color: Colors.black.withOpacity(0.6),
+          color: palette.drift,
           borderRadius: BorderRadius.circular(8),
         ),
         child: Row(
           children: [
             Icon(
               Icons.favorite,
-              color: Colors.redAccent,
+              color: palette.glacier,
               size: 12,
+              semanticLabel: '${userCountFormat.format(favorites)} favorites',
             ),
             SizedBox(width: 4),
             Text(
               userCountFormat.format(favorites),
-              style: TextStyle(color: Colors.white, fontSize: 10),
+              style: TextStyle(color: palette.glacier, fontSize: 10),
             ),
           ],
         ),

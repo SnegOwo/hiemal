@@ -844,8 +844,11 @@ class _UserPageState extends State<UserPage> with TickerProviderStateMixin {
                   onTap: () => launchURLWithConfirmation(
                       '${CredMal.htmlEnd}profile/$actualUsername',
                       context: context),
-                  child:
-                      Icon(Icons.open_in_new, size: 16, color: palette.flurry)),
+                  child: SizedBox.square(
+                      dimension: 48,
+                      child: Center(
+                          child: Icon(Icons.open_in_new,
+                              size: 16, color: palette.flurry)))),
           ]),
           const SizedBox(height: 16),
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -858,7 +861,7 @@ class _UserPageState extends State<UserPage> with TickerProviderStateMixin {
                     child: Center(
                         child: FittedBox(
                             fit: BoxFit.scaleDown,
-                            child: Text(value,
+                            child: _ProfileStatValue(value,
                                 style: TextStyle(
                                     fontFamily: 'Geist',
                                     fontSize: 28,
@@ -979,7 +982,8 @@ class _UserPageState extends State<UserPage> with TickerProviderStateMixin {
       child: HiemalFadeStrip(
         child: ListView.builder(
           shrinkWrap: true,
-          padding: EdgeInsets.symmetric(horizontal: 17, vertical: 5),
+          padding:
+              EdgeInsets.symmetric(horizontal: HiemalShape.padScreen, vertical: 5),
           scrollDirection: Axis.horizontal,
           itemCount: pageHeadersMap.length,
           controller: pageController,
@@ -1000,6 +1004,32 @@ class _UserPageState extends State<UserPage> with TickerProviderStateMixin {
 
   void jumpToContent({required ContentDetailedScreen page}) {
     navigateTo(context, page);
+  }
+}
+
+/// Profile stat numeral: counts 0 -> value once on mount (420ms, air
+/// curve); static under reduced motion. Formatting (decimals, no commas)
+/// matches the pre-formatted [raw] exactly at end state; non-numeric raw
+/// ('?') renders as-is.
+class _ProfileStatValue extends StatelessWidget {
+  const _ProfileStatValue(this.raw, {required this.style});
+  final String raw;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = double.tryParse(raw);
+    if (value == null || HiemalMotion.reduceMotion(context)) {
+      return Text(raw, style: style);
+    }
+    final decimals = raw.contains('.') ? raw.split('.').last.length : 0;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: value),
+      duration: HiemalMotion.large,
+      curve: HiemalMotion.air,
+      builder: (_, v, __) =>
+          Text(v.toStringAsFixed(decimals), style: style),
+    );
   }
 }
 

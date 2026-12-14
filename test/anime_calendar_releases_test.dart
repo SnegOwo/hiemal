@@ -1,8 +1,11 @@
 import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/main.dart';
+import 'package:hiemal/theme/design_system.dart';
+import 'package:hiemal/widgets/hiemal/stagger.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:hiemal/util/episode_alert_planner.dart';
 import 'package:hiemal/util/upcoming_releases.dart';
+import 'package:hiemal/pages/animedetailed/synopsiswidget.dart';
 import 'package:hiemal/widgets/home/anime_calendar.dart';
 import 'package:dal_commons/commons.dart';
 import 'package:flutter/material.dart';
@@ -160,15 +163,24 @@ void main() {
           episode: ep,
         );
 
-    Future<void> pumpCalendar(WidgetTester tester,
-        Future<List<UpcomingRelease>> Function() loader) async {
-      tester.view.physicalSize = const Size(1600, 2600);
+    Future<void> pumpCalendar(
+        WidgetTester tester, Future<List<UpcomingRelease>> Function() loader,
+        {Size size = const Size(1600, 2600), bool reduceMotion = false}) async {
+      tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
       await http.runWithClient(() async {
         await tester.pumpWidget(MaterialApp(
           localizationsDelegates: const [S.delegate],
-          home: AnimeCalendarWidget(releasesLoader: loader),
+          home: reduceMotion
+              ? Builder(
+                  builder: (context) => MediaQuery(
+                    data: MediaQuery.of(context)
+                        .copyWith(disableAnimations: true),
+                    child: AnimeCalendarWidget(releasesLoader: loader),
+                  ),
+                )
+              : AnimeCalendarWidget(releasesLoader: loader),
         ));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
@@ -201,6 +213,90 @@ void main() {
       tester.takeException();
     });
 
+    testWidgets('omits episode segment and fits pill on narrow screen',
+        (tester) async {
+      final tomorrow = DateTime.now().add(const Duration(days: 1));
+      await pumpCalendar(
+        tester,
+        () async => [
+          release(3, 'Show C',
+              DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 15), null),
+        ],
+        size: const Size(360, 800),
+      );
+      expect(find.text('Show C'), findsOneWidget);
+      // Broadcast-fallback releases have no episode: never 'Episode ?'.
+      expect(find.textContaining('Episode'), findsNothing);
+      expect(find.textContaining('?'), findsNothing);
+      expect(tester.takeException(), isNull);
+      // Every countdown text stays inside the CountDownWidget (the pill).
+      final pill = tester.getRect(find.byType(CountDownWidget));
+      for (final t in find
+          .descendant(
+              of: find.byType(CountDownWidget), matching: find.byType(Text))
+          .evaluate()) {
+        // getRect accounts for the FittedBox transform (raw size does not).
+        final r =
+            tester.getRect(find.byElementPredicate((e) => identical(e, t)));
+        expect(r.left, greaterThanOrEqualTo(pill.left - 0.5));
+        expect(r.right, lessThanOrEqualTo(pill.right + 0.5));
+      }
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+      tester.takeException();
+    });
+
+    testWidgets('today header is inverted ice/frost pill', (tester) async {
+      final today = DateTime.now();
+      final tomorrow = today.add(const Duration(days: 1));
+      await pumpCalendar(
+        tester,
+        () async => [
+          release(1, 'Today Show',
+              DateTime(today.year, today.month, today.day, 20), 2),
+          release(2, 'Tomorrow Show',
+              DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 20), 1),
+        ],
+      );
+      final pill = find.byKey(const ValueKey('animeCalendarTodayPill'));
+      expect(pill, findsOneWidget);
+      final palette = HiemalPalette.of(tester.element(pill));
+      final container = tester.widget<Container>(pill);
+      expect((container.decoration as BoxDecoration?)?.color, palette.ice);
+      final text = tester.widget<Text>(
+          find.descendant(of: pill, matching: find.byType(Text)).first);
+      expect(text.style?.color, palette.frost);
+      expect(find.text('Today Show'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+      tester.takeException();
+    });
+
+    testWidgets('reduced motion renders release rows statically',
+        (tester) async {
+      final tomorrow = DateTime.now().add(const Duration(days: 1));
+      await pumpCalendar(
+        tester,
+        () async => [
+          release(3, 'Calm Show',
+              DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 15), 4),
+        ],
+        reduceMotion: true,
+      );
+      expect(find.text('Calm Show'), findsOneWidget);
+      expect(find.byType(HiemalStagger), findsWidgets);
+      // Static: the stagger wrapper renders its child directly, with no
+      // fade/slide animation around the row.
+      expect(
+          find.descendant(
+              of: find.byType(HiemalStagger).first,
+              matching: find.byType(FadeTransition)),
+          findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+      tester.takeException();
+    });
+
     testWidgets('empty state only when there are no releases', (tester) async {
       await pumpCalendar(tester, () async => []);
       expect(find.text(S.current.No_Scheduled_Notificatons), findsOneWidget);
@@ -213,6 +309,72 @@ void main() {
       await pumpCalendar(tester, () async => throw StateError('boom'));
       expect(find.text(S.current.Error_Loading_Content), findsOneWidget);
       expect(find.text(S.current.refresh), findsWidgets);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+      tester.takeException();
+    });
+  });
+
+  group('CountDownWidget.expandedCountdownWidget episode label', () {
+    Future<void> pumpExpanded(WidgetTester tester, int? episode) async {
+      final future = DateTime.now().add(const Duration(days: 1));
+      await tester.pumpWidget(MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: CountDownWidget.expandedCountdownWidget(
+              ScheduleData(
+                  timestamp: future.millisecondsSinceEpoch ~/ 1000,
+                  episode: episode),
+              context: context,
+            ),
+          ),
+        ),
+      ));
+      await tester.pump();
+    }
+
+    Finder richTextContaining(String needle) => find.byWidgetPredicate(
+        (w) => w is RichText && w.text.toPlainText().contains(needle));
+
+    testWidgets('shows Ep number when known', (tester) async {
+      await pumpExpanded(tester, 7);
+      expect(richTextContaining('Ep 7'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+      tester.takeException();
+    });
+
+    testWidgets('omits Ep segment when episode unknown', (tester) async {
+      await pumpExpanded(tester, null);
+      expect(richTextContaining('Ep '), findsNothing);
+      expect(richTextContaining('?'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+      tester.takeException();
+    });
+  });
+
+  group('CountDownWidget timer lifecycle', () {
+    testWidgets('past timestamp closes once and stops ticking', (tester) async {
+      var closes = 0;
+      final past = DateTime.now()
+              .subtract(const Duration(hours: 2))
+              .millisecondsSinceEpoch ~/
+          1000;
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: CountDownWidget(
+            timestamp: past,
+            onClose: () => closes++,
+          ),
+        ),
+      ));
+      await tester.pump();
+      expect(closes, 1);
+      // Timer cancelled on timerOver: advancing fake time must not
+      // re-fire onClose (and leaves no pending periodic timer behind).
+      await tester.pump(const Duration(seconds: 3));
+      expect(closes, 1);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));
       tester.takeException();

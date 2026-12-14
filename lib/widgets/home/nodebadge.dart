@@ -1,5 +1,6 @@
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/user/hompagepref.dart';
+import 'package:hiemal/widgets/hiemal/pressable.dart';
 import 'package:hiemal/widgets/home/animecard.dart';
 import 'package:dal_commons/dal_commons.dart';
 import 'package:flutter/material.dart';
@@ -130,7 +131,9 @@ class AnimeCardBar extends StatelessWidget {
       bottomLeft: Radius.circular(radius),
     );
 
-    final materialWidget = Material(
+    // Listener scale only: the InkWell keeps its tap (no double trigger).
+    final materialWidget = HiemalPressScale(
+        child: Material(
       elevation: 0,
       borderRadius: borderRadius,
       child: InkWell(
@@ -149,7 +152,7 @@ class AnimeCardBar extends StatelessWidget {
           ],
         ),
       ),
-    );
+    ));
 
     return Container(
       width: smallWidth,

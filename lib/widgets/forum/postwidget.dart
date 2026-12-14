@@ -262,7 +262,10 @@ class _PostWidgetState extends State<PostWidget>
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       child: Material(
           color: p.snowbank,
-          borderRadius: HiemalShape.tile,
+          shape: RoundedRectangleBorder(
+            borderRadius: HiemalShape.card,
+            side: BorderSide(color: p.rime),
+          ),
           child: InkWell(
             onTap: widget.isSelected
                 ? () => onUnSelected()
@@ -270,7 +273,7 @@ class _PostWidgetState extends State<PostWidget>
                     ? () => onSelected()
                     : null,
             onLongPress: widget.isSelected ? null : () => onSelected(),
-            borderRadius: HiemalShape.tile,
+            borderRadius: HiemalShape.card,
             child: Padding(padding: const EdgeInsets.all(16), child: Column(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
@@ -466,7 +469,7 @@ class _PostWidgetState extends State<PostWidget>
           Container(
             width: 3,
             height: 40,
-            child: Material(borderRadius: BorderRadius.circular(12)),
+            child: Material(borderRadius: HiemalShape.pill),
           ),
           SB.w10,
           Column(

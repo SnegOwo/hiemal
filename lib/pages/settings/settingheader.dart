@@ -2,6 +2,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:hiemal/main.dart';
 import 'package:hiemal/widgets/background.dart';
 import 'package:hiemal/widgets/hiemal/fade_strip.dart';
+import 'package:hiemal/widgets/hiemal/frost_crystallisation.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/widgets/will_pop_widget.dart';
 import 'package:flutter/material.dart';
@@ -32,7 +33,7 @@ class SettingsViewport extends StatelessWidget {
             ),
           ),
         ),
-      child,
+      FrostIdleOverlay(child: child),
     ],
   );
 }
@@ -56,13 +57,11 @@ class SettingsSliverHeader extends StatelessWidget {
   final String? title;
   final PreferredSizeWidget? bottom;
   final bool showBackButton;
-  final double height;
   const SettingsSliverHeader({
     Key? key,
     this.title,
     this.showBackButton = true,
     this.bottom,
-    this.height = 160,
     this.onPressed,
   }) : super(key: key);
 
@@ -77,10 +76,24 @@ class SettingsSliverHeader extends StatelessWidget {
       },
       child: SliverAppBar(
         automaticallyImplyLeading: showBackButton,
-        expandedHeight: height,
         pinned: true,
-        // Transparent: SettingsViewport's frost canvas backs the title and
-        // the bottom strip's gradient fades content scrolling under it.
+        // Static pinned (no expandedHeight/collapse), like the other
+        // tabs. Backdrop spans the FULL pinned bar height and ends flush
+        // with the first content sliver (no seam, no dead gap).
+        // Title lives in the toolbar slot, NOT FlexibleSpaceBar.title:
+        // that title is anchored 16dp above the bar's bottom edge, i.e.
+        // inside the bottom fade strip, and AppBar paints `bottom`
+        // AFTER the flexible space, so the frost fade painted over the
+        // glyphs below the toolbar bottom (only the strip above it was
+        // visible on device). The toolbar slot ends at the toolbar
+        // bottom, above the fade, so no glyph can be covered by it.
+        title: Text(
+          title ?? '',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontFamily: 'Geist', fontSize: 22,
+              fontWeight: FontWeight.w700, color: HiemalPalette.of(context).glacier),
+        ),
+        centerTitle: true,
         backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         shadowColor: Colors.transparent,
@@ -100,14 +113,16 @@ class SettingsSliverHeader extends StatelessWidget {
                 ),
               ),
         flexibleSpace: FlexibleSpaceBar(
-          title: Text(
-            title ?? '',
-            textAlign: TextAlign.center,
-            style: TextStyle(fontFamily: 'Geist', fontSize: 22,
-                fontWeight: FontWeight.w700, color: HiemalPalette.of(context).glacier),
-          ),
-          centerTitle: true,
-          titlePadding: EdgeInsetsDirectional.only(start: 0, bottom: 16),
+          background: Stack(children: [
+            HiemalTitleRowBackdrop(
+              height: MediaQuery.paddingOf(context).top +
+                  kToolbarHeight +
+                  (bottom == null
+                      ? HiemalFadeStrip.defaultTail
+                      : bottom!.preferredSize.height +
+                          HiemalFadeStrip.defaultTail),
+            ),
+          ]),
         ),
       ),
     );

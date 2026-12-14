@@ -79,6 +79,7 @@ void main() async {
     }
     Environment.i.malClientId = CredMal.clientId;
     WidgetsFlutterBinding.ensureInitialized();
+    PaintingBinding.instance.imageCache.maximumSizeBytes = 128 * 1024 * 1024;
     ErrorReporting.init();
     await StreamUtils.i.init();
     await LocalProfileService.i.load();

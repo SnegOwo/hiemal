@@ -17,6 +17,7 @@ import 'package:hiemal/util/insight_service.dart';
 import 'package:hiemal/widgets/avatarwidget.dart';
 import 'package:hiemal/widgets/barchart.dart';
 import 'package:hiemal/widgets/customfuture.dart';
+import 'package:hiemal/widgets/hiemal/fade_strip.dart';
 import 'package:hiemal/widgets/hiemal/pressable.dart';
 import 'package:hiemal/widgets/hiemal/stagger.dart';
 import 'package:hiemal/widgets/home/accordion.dart';
@@ -236,7 +237,14 @@ class _UserStatsScreenState extends State<UserStatsScreen> {
     return CustomScrollView(
       controller: widget.scrollController,
       slivers: [
-        SB.lh10,
+        // When identity lives in the host header the toggle is the first
+        // row; it must start below the host's below-bar fade tail at rest,
+        // or the gradient eats its top edge (see userpop_collapse_test).
+        if (widget.showIdentity)
+          SB.lh10
+        else
+          const SliverWrapper(
+              SizedBox(height: HiemalFadeStrip.profileTail)),
         if (widget.showIdentity) ...[
           SliverWrapper(ProfileIdentity(userProf)),
           SB.lh10,
@@ -601,9 +609,10 @@ class _UserStatsScreenState extends State<UserStatsScreen> {
             ]),
             Divider(height: 28, color: p.rime),
             Wrap(spacing: 16, runSpacing: 8, children: [
-              _key(p.glacier, '${_entries(userProf)} ${S.current.Entries}', p),
-              _key(p.flurry, '${_meanScore(userProf)}${S.current.Mean_Score}', p),
-              _key(p.rimeStrong, '${_days(userProf)} ${S.current.Days}', p),
+              _key(p.glacier, _entries(userProf), S.current.Entries, p),
+              _key(p.flurry, _meanScore(userProf).trim(),
+                  S.current.Mean_Score, p),
+              _key(p.rimeStrong, _days(userProf), S.current.Days, p),
             ]),
           ],
         ), rows: [
@@ -712,90 +721,56 @@ void _startWhenVisible(
       (_) => _startWhenVisible(context, isMounted, start, attempt: attempt + 1));
 }
 
-/// Hero number: counts 0 -> value on first appear (300ms easeInOut,
+/// Hero number: counts 0 -> value once on mount (420ms, air curve,
 /// integer steps, thousands-formatted); instant under reduce-motion.
-/// The count starts only once visible; a late data change re-animates
-/// from the current value instead of restarting at 0.
-class _CountUpNumber extends StatefulWidget {
+/// A late data change (same key) re-tweens from the displayed value.
+class _CountUpNumber extends StatelessWidget {
   const _CountUpNumber(this.raw, {super.key, required this.style});
   final String raw;
   final TextStyle style;
 
   @override
-  State<_CountUpNumber> createState() => _CountUpNumberState();
-}
-
-class _CountUpNumberState extends State<_CountUpNumber>
-    with SingleTickerProviderStateMixin {
-  // Own controller (created at mount) rather than TweenAnimationBuilder:
-  // the visible-start fires from a post-frame callback, and a controller
-  // created in initState accumulates elapsed time from that frame,
-  // whereas one created by a later build would start a frame late.
-  late final AnimationController _c = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 300));
-  late final CurvedAnimation _curve =
-      CurvedAnimation(parent: _c, curve: Curves.easeInOut);
-  int _begin = 0;
-  int _end = 0;
-  late Animation<int> _anim =
-      IntTween(begin: _begin, end: _end).animate(_curve);
-  bool _started = false;
-
-  int? get _value => int.tryParse(widget.raw.replaceAll(',', ''));
-
-  @override
-  void initState() {
-    super.initState();
-    _end = _value ?? 0;
-    _anim = IntTween(begin: _begin, end: _end).animate(_curve);
-    WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _startWhenVisible(context, () => mounted, () {
-              _started = true;
-              _c.forward();
-            }));
-  }
-
-  @override
-  void didUpdateWidget(covariant _CountUpNumber oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    final newEnd = _value;
-    if (newEnd != null && newEnd != _end) {
-      // Late-arriving data: animate from the displayed value, not 0.
-      _begin = _anim.value;
-      _end = newEnd;
-      _anim = IntTween(begin: _begin, end: _end).animate(_curve);
-      if (_started) _c.forward(from: 0);
-    }
-  }
-
-  @override
-  void dispose() {
-    _curve.dispose();
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final value = _value;
-    if (value == null) return Text(widget.raw, style: widget.style);
+    final value = int.tryParse(raw.replaceAll(',', ''));
+    if (value == null) return Text(raw, style: style);
     final format = NumberFormat.decimalPattern();
     if (HiemalMotion.reduceMotion(context)) {
-      return Text(format.format(value), style: widget.style);
+      return Text(format.format(value), style: style);
     }
-    return AnimatedBuilder(
-      animation: _anim,
-      builder: (_, __) =>
-          Text(format.format(_anim.value), style: widget.style),
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: value.toDouble()),
+      duration: HiemalMotion.large,
+      curve: HiemalMotion.air,
+      builder: (_, v, __) => Text(format.format(v.round()), style: style),
     );
   }
 }
 
-Widget _key(Color color, String text, HiemalPalette p) => Row(
+/// Stat chip: number counts 0 -> value once on mount (420ms, air curve),
+/// label follows in the same text run; static under reduced motion.
+/// End-state formatting (fraction digits, no commas) matches [number].
+Widget _key(Color color, String number, String label, HiemalPalette p) => Row(
     mainAxisSize: MainAxisSize.min, spacing: 6, children: [
       ColoredBox(color: color, child: const SizedBox.square(dimension: 9)),
-      Flexible(child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: _caption(p).copyWith(color: p.glacier))),
+      Flexible(child: Builder(builder: (context) {
+        final style = _caption(p).copyWith(color: p.glacier);
+        Widget text(String n) => Text('$n $label',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: style);
+        final value = double.tryParse(number);
+        if (value == null || HiemalMotion.reduceMotion(context)) {
+          return text(number);
+        }
+        final decimals =
+            number.contains('.') ? number.split('.').last.length : 0;
+        return TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0, end: value),
+          duration: HiemalMotion.large,
+          curve: HiemalMotion.air,
+          builder: (_, v, __) => text(v.toStringAsFixed(decimals)),
+        );
+      })),
     ]);
 
 class ProfileIdentity extends StatelessWidget {
@@ -1182,17 +1157,17 @@ class FormatSummary extends StatefulWidget {
   State<FormatSummary> createState() => _FormatSummaryState();
 }
 
-/// Donut arcs sweep in on appear and restart on data switch (300ms
-/// easeInOut); the center % counts up in sync. Legend rows stagger-fade
+/// Donut arcs sweep in on appear and restart on data switch (420ms,
+/// air curve); the center % counts up in sync. Legend rows stagger-fade
 /// via [HiemalStagger].
 class _FormatSummaryState extends State<FormatSummary>
     with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 300),
+    duration: HiemalMotion.large,
   );
   late final Animation<double> _progress =
-      CurvedAnimation(parent: _c, curve: Curves.easeInOut);
+      CurvedAnimation(parent: _c, curve: HiemalMotion.air);
 
   bool _animStarted = false;
 

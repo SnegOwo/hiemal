@@ -157,7 +157,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData(brightness: Brightness.light),
       home: CustomScrollView(
-        slivers: [SettingsSliverHeader(title: 'settings', height: 112)],
+        slivers: [SettingsSliverHeader(title: 'settings')],
       ),
     ));
     final bar = tester.widget<SliverAppBar>(find.byType(SliverAppBar));

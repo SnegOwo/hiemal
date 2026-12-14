@@ -42,7 +42,7 @@ import 'package:hiemal/widgets/hiemal/fade_strip.dart';
 import 'package:hiemal/widgets/hiemal/pressable.dart';
 import 'package:hiemal/widgets/hiemal/stagger.dart';
 import 'package:hiemal/widgets/home/animecard.dart'
-    show posterHero, posterSkeleton;
+    show FrostCollapseArtwork, posterHero, posterSkeleton;
 import 'package:hiemal/widgets/home/bookmarks_widget.dart';
 import 'package:hiemal/widgets/loading/expandedwidget.dart';
 import 'package:hiemal/widgets/loading/skeleton.dart';
@@ -125,6 +125,9 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
   late Stream<bool> fabIsVisible;
   TabController? _tabController;
   AutoScrollController? _autoScrollController;
+  // B1: 0 = header expanded → 1 = art reveal scrolled away under the pinned
+  // toolbar. Drives only the artwork crossfade (see FrostCollapseArtwork).
+  final ValueNotifier<double> _headerCollapse = ValueNotifier(0);
   NumberFormat userCountFormat =
       NumberFormat.currency(decimalDigits: 0, name: "");
   NumberFormat ratingFormat = NumberFormat.currency(name: "");
@@ -185,10 +188,21 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     titleLang = user.pref.preferredAnimeTitle;
     _autoScrollController = AutoScrollController();
     _autoScrollController?.addListener(_syncTabWithScroll);
+    _autoScrollController?.addListener(_syncHeaderCollapse);
     _addFabListener();
     Future.delayed(Duration.zero).then((_) {
       getPageContent();
     });
+  }
+
+  void _syncHeaderCollapse() {
+    final position = _autoScrollController?.position;
+    if (position == null || !position.hasContentDimensions) return;
+    final f = (position.pixels / _phoneArtReveal).clamp(0.0, 1.0);
+    // Quantised to 50 steps so a scroll frame rebuilds the (cheap, cached)
+    // artwork opacity at most 50 times across the whole collapse.
+    final q = (f * 50).round() / 50;
+    if (q != _headerCollapse.value) _headerCollapse.value = q;
   }
 
   void _addFabListener() {
@@ -349,6 +363,8 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
   void dispose() {
     super.dispose();
     _autoScrollController?.removeListener(_syncTabWithScroll);
+    _autoScrollController?.removeListener(_syncHeaderCollapse);
+    _headerCollapse.dispose();
     _autoScrollController?.dispose();
     _tabController?.dispose();
     bodyHeaderController.dispose();
@@ -1025,6 +1041,12 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
               contentDetailed: contentDetailed,
               isCacheRefreshed: isCacheRefreshed,
               applyPopScope: true,
+              onClose: () {
+                if (mounted)
+                  setState(() {
+                    showContentEdit = false;
+                  });
+              },
               onListStatusChange: (myListStatus) {
                 if (mounted)
                   setState(() {
@@ -1188,6 +1210,12 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
                         contentDetailed: contentDetailed,
                         isCacheRefreshed: isCacheRefreshed,
                         applyPopScope: true,
+                        onClose: () {
+                          if (mounted)
+                            setState(() {
+                              showContentEdit = false;
+                            });
+                        },
                         onListStatusChange: (myListStatus) {
                           if (mounted)
                             setState(() {
@@ -1246,12 +1274,30 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     }
   }
 
+  String? get _headerArtUrl =>
+      widget.node?.mainPicture?.large ?? contentDetailed?.mainPicture?.large;
+
   Widget get _headerArt => Background(
         context: context,
         forceBg: user.pref.showAnimeMangaBg,
-        url: widget.node?.mainPicture?.large ??
-            contentDetailed?.mainPicture?.large,
+        url: _headerArtUrl,
       );
+
+  // The blurred copy only makes sense where Background actually paints the
+  // artwork (same pref gate Background uses); otherwise frost stays frost.
+  Widget get _phoneHeaderArt {
+    final url = _headerArtUrl;
+    if (url == null ||
+        url.isEmpty ||
+        !(user.pref.showBg || user.pref.showAnimeMangaBg)) {
+      return _headerArt;
+    }
+    return FrostCollapseArtwork(
+      url: url,
+      collapse: _headerCollapse,
+      child: _headerArt,
+    );
+  }
 
   /// Static pinned toolbar on solid frost (discovery pattern): the poster
   /// header and the tab strip are separate slivers below it, all on the same
@@ -1297,7 +1343,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
             right: 0,
             top: 0,
             bottom: sheetHeight - HiemalShape.radiusCard,
-            child: _headerArt,
+            child: _phoneHeaderArt,
           ),
           Positioned(
             left: 0,
@@ -1367,6 +1413,8 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
   }
 
   Widget _floatingActionBtn() {
+    // The panel carries its own ghost close; no competing disc below it.
+    if (showContentEdit) return const SizedBox.shrink();
     if (contentDetailed == null && cacheRefreshFailed) {
       return _actionPill(
         onTap: _retryLoad,
@@ -1379,8 +1427,8 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
         child: loadingCenter(),
       );
     } else {
-      final editIcon = Icon(showContentEdit ? Icons.close : Icons.edit);
-      if (showContentEdit || contentDetailed.myListStatus?.status == null) {
+      final editIcon = Icon(Icons.edit);
+      if (contentDetailed.myListStatus?.status == null) {
         return _actionPill(onTap: _onButtonPressed, child: editIcon);
       } else {
         // The primary action reads status + the edit affordance, never colour alone.
@@ -2384,7 +2432,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
                   imageUrl: urlList.first,
                   placeholder: (context, url) =>
                       posterSkeleton(context, radius: HiemalShape.radiusPoster),
-                  errorWidget: (context, url, error) => loadingError(),
+                  errorWidget: (context, url, error) => loadingError(context),
                   imageBuilder: (context, imageProvider) => Ink(
                     decoration: BoxDecoration(
                         borderRadius: HiemalShape.poster,

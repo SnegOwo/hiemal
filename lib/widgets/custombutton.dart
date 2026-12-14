@@ -74,7 +74,7 @@ class BorderButton extends StatelessWidget {
     this.buttonColor,
     this.padding,
     this.borderWidth = 2.0,
-    this.borderRadius = 12,
+    this.borderRadius = HiemalShape.radiusTile,
     this.borderColor,
   }) : super(key: key);
 
@@ -201,7 +201,7 @@ class GradientButton extends StatelessWidget {
       decoration: BoxDecoration(
           color: HiemalPalette.of(context).snowbank,
           border: Border.all(color: HiemalPalette.of(context).rime),
-          borderRadius: borderRadius ?? BorderRadius.circular(12)),
+          borderRadius: borderRadius ?? HiemalShape.tile),
       child: ShadowButton(
         onPressed: onPressed,
         backgroundColor: Colors.transparent,
@@ -214,7 +214,7 @@ class GradientButton extends StatelessWidget {
         onLongPress: onLongPress,
         overlayColor: overlayColor,
         shape: RoundedRectangleBorder(
-            borderRadius: borderRadius ?? BorderRadius.circular(12)),
+            borderRadius: borderRadius ?? HiemalShape.tile),
       ),
     );
   }
@@ -271,7 +271,7 @@ class ToolTipButton extends StatelessWidget {
           ? InkWell(
               onLongPress: onLongPress,
               onTap: onButtonTap,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: HiemalShape.tile,
               child: buttonChild,
             )
           : GestureDetector(

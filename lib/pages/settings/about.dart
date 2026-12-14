@@ -4,6 +4,7 @@ import 'package:hiemal/pages/settings/settingheader.dart';
 import 'package:hiemal/pages/settings/optiontile.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/widgets/avatarwidget.dart';
+import 'package:hiemal/widgets/hiemal/frost_horse_background.dart';
 import 'package:dio/dio.dart';
 import 'dart:math' as math;
 
@@ -12,7 +13,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 String _malAgreement = 'https://myanimelist.net/static/apiagreement.html';
 
-const appVersion = '0.1.0-alpha';
+const appVersion = '0.1.1-alpha';
 
 class AppBadge extends StatelessWidget {
   const AppBadge({super.key, required this.size});
@@ -322,67 +323,96 @@ class _AboutPageState extends State<AboutPage> {
       );
     }
 
-    return SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text('special thanks',
-                style: TextStyle(
-                    fontFamily: 'Poppins',
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    color: p.glacier)),
-            for (final credit in credits.entries) ...[
-              const SizedBox(height: 16),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    // p.frost is black in dark and white in light, so the same gradient
+    // scrim keeps the theme's credit text readable in both themes while
+    // the horse stays visible behind it. Stronger at the bottom, where
+    // the densest text sits.
+    return ClipRRect(
+      borderRadius:
+          BorderRadius.vertical(top: Radius.circular(HiemalShape.radiusSheet)),
+      child: Stack(
+        children: [
+          const Positioned.fill(child: FrostHorseBackground()),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    p.frost.withValues(alpha: 0.72),
+                    p.frost.withValues(alpha: 0.88),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const Positioned.fill(child: FrostSnowStarsOverlay()),
+          SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  avatarFor(credit.key),
-                  const SizedBox(width: 12),
-                  Expanded(
+                  Text('special thanks',
+                      style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color: p.glacier)),
+                  for (final credit in credits.entries) ...[
+                    const SizedBox(height: 16),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        avatarFor(credit.key),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(credit.key,
+                                  style: body.copyWith(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                      color: p.glacier)),
+                              Text(credit.value, style: body),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  Container(
+                    margin: const EdgeInsets.only(top: 24),
+                    padding: const EdgeInsets.all(20),
+                    decoration: BoxDecoration(
+                      color: p.snowbank,
+                      borderRadius: HiemalShape.poster,
+                    ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(credit.key,
-                            style: body.copyWith(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w700,
-                                color: p.glacier)),
-                        Text(credit.value, style: body),
+                        Text('a note from me',
+                            style: body.copyWith(fontSize: 12)),
+                        const SizedBox(height: 8),
+                        Text(
+                          "thanks to the one reading this. I hope you're enjoying the app. "
+                          "Anime is a heavy part in my life, and I'll try to do everything possible for this community. "
+                          "Wherever you're in your life, know that this moment is perfect as it is. "
+                          "Sometimes we feel low but we're always low type shit. "
+                          "I don't know how to write motivation but briefly, keep up, you'll succeed and when you feel low go watch some anime 💫",
+                          style: body.copyWith(color: p.glacier),
+                        ),
                       ],
                     ),
                   ),
                 ],
               ),
-            ],
-            Container(
-              margin: const EdgeInsets.only(top: 24),
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: p.snowbank,
-                borderRadius: HiemalShape.poster,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('a note from me', style: body.copyWith(fontSize: 12)),
-                  const SizedBox(height: 8),
-                  Text(
-                    "thanks to the one reading this. I hope you're enjoying the app. "
-                    "Anime is a heavy part in my life, and I'll try to do everything possible for this community. "
-                    "Wherever you're in your life, know that this moment is perfect as it is. "
-                    "Sometimes we feel low but we're always low type shit. "
-                    "I don't know how to write motivation but briefly, keep up, you'll succeed and when you feel low go watch some anime 💫",
-                    style: body.copyWith(color: p.glacier),
-                  ),
-                ],
-              ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

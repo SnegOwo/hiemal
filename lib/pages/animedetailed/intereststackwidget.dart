@@ -20,6 +20,8 @@ import 'package:hiemal/widgets/home/animecard.dart';
 import 'package:hiemal/widgets/home/bookmarks_widget.dart';
 import 'package:hiemal/widgets/slivers.dart';
 import 'package:hiemal/widgets/translator.dart';
+import 'package:hiemal/main.dart';
+import 'package:hiemal/user/user.dart';
 import 'package:hiemal/widgets/user/contentlistwidget.dart';
 import 'package:dal_commons/commons.dart';
 import 'package:flutter/material.dart';
@@ -521,26 +523,40 @@ class InterestStackDetailedWidget extends StatelessWidget {
       alignment: Alignment.topLeft,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 18.0, vertical: 40.0),
-        child: FloatingActionButton.extended(
-          elevation: 0,
-          onPressed: () {},
-          icon: _buildIconBtn(() => Navigator.pop(context), Icons.arrow_back),
-          extendedPadding: EdgeInsets.zero,
-          label: HiemalPressScale(
-              child: PopupMenuBuilder(
-            menuItems: [
-              shareMenuItem()
-                ..onTap = () => openShareBuilder(
-                    context,
-                    buildShareInputs(detailed?.node ?? stack,
-                        _buildDalNode(stack)?.toUrl() ?? ''),
-                    S.current.Interest_Stack),
-              browserMenuItem()
-                ..onTap = () => launchURLWithConfirmation(
-                    _buildDalNode(stack)?.toUrl() ?? '',
-                    context: context),
+        // Soft shadow (same values as the bottom pill) so the black pill
+        // reads as floating over bright poster art behind it.
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: HiemalShape.pill,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .35),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
+              ),
             ],
-          )),
+          ),
+          child: FloatingActionButton.extended(
+            elevation: 0,
+            onPressed: () {},
+            icon: _buildIconBtn(() => Navigator.pop(context), Icons.arrow_back),
+            extendedPadding: EdgeInsets.zero,
+            label: HiemalPressScale(
+                child: PopupMenuBuilder(
+              menuItems: [
+                shareMenuItem()
+                  ..onTap = () => openShareBuilder(
+                      context,
+                      buildShareInputs(detailed?.node ?? stack,
+                          _buildDalNode(stack)?.toUrl() ?? ''),
+                      S.current.Interest_Stack),
+                browserMenuItem()
+                  ..onTap = () => launchURLWithConfirmation(
+                      _buildDalNode(stack)?.toUrl() ?? '',
+                      context: context),
+              ],
+            )),
+          ),
         ),
       ),
     );
@@ -694,7 +710,7 @@ class SpaciousContentWidget extends StatelessWidget {
           children: [
             _starMemberWidget(item, context, category),
             SB.h15,
-            title(nodeTitle ?? getNodeTitle(item), fontSize: 18, opacity: 1),
+            _titleBlock(context),
             SB.h15,
             if (item.status != null ||
                 item.additonalInfo != null ||
@@ -713,6 +729,55 @@ class SpaciousContentWidget extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+
+  // Same title block as the comfortable tile: main title left-aligned,
+  // glacier 16sp, at most 2 lines with ellipsis; romaji alt below in
+  // flurry 12sp on the same left edge. The old title() call had no
+  // maxLines or overflow, so long titles wrapped past the tile edge.
+  Widget _titleBlock(BuildContext context) {
+    final palette = HiemalPalette.of(context);
+    final mainTitle = nodeTitle ?? getNodeTitle(item);
+    String? altTitle;
+    try {
+      final romaji = item.title as String?;
+      altTitle = user.pref.preferredAnimeTitle != TitleLang.ro &&
+              romaji != null &&
+              romaji.isNotBlank &&
+              romaji != mainTitle
+          ? romaji
+          : null;
+    } catch (e) {}
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(mainTitle,
+            textAlign: TextAlign.left,
+            overflow: TextOverflow.ellipsis,
+            maxLines: 2,
+            textScaler: const TextScaler.linear(1.0),
+            style: TextStyle(
+              fontSize: 16,
+              height: 1.15,
+              color: palette.glacier,
+            )),
+        if (altTitle != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(altTitle,
+                textAlign: TextAlign.left,
+                overflow: TextOverflow.ellipsis,
+                maxLines: 1,
+                textScaler: const TextScaler.linear(1.0),
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.15,
+                  color: palette.flurry,
+                )),
+          ),
+      ],
     );
   }
 

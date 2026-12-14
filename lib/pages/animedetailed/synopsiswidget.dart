@@ -411,15 +411,19 @@ class CountDownWidget extends StatefulWidget {
                 padding: padding ?? const EdgeInsets.only(top: 2, bottom: 6.0),
                 child: RichText(
                   text: TextSpan(
-                    text: 'Ep ',
+                    // Omit the segment entirely when episode is unknown
+                    // (e.g. MAL broadcast fallback) instead of 'Ep ?'.
+                    text: scheduleData.episode == null ? '' : 'Ep ',
                     style: Theme.of(context).textTheme.labelSmall,
                     children: [
-                      TextSpan(
-                        text: scheduleData.episode?.toString() ?? '?',
-                      ),
-                      TextSpan(
-                        text: ' · ',
-                      ),
+                      if (scheduleData.episode != null) ...[
+                        TextSpan(
+                          text: scheduleData.episode.toString(),
+                        ),
+                        TextSpan(
+                          text: ' · ',
+                        ),
+                      ],
                       if (hasDays) ...[
                         TextSpan(
                           text: t.days.toString(),
@@ -467,6 +471,8 @@ class _CountDownWidgetState extends State<CountDownWidget> {
   Timer? timer;
   bool showExtra = false;
   bool timerOver = false;
+  // Bumped each tick so only the countdown subtree rebuilds.
+  final ValueNotifier<int> _tick = ValueNotifier<int>(0);
 
   @override
   void initState() {
@@ -475,9 +481,18 @@ class _CountDownWidgetState extends State<CountDownWidget> {
     final localDate =
         DateTime.fromMillisecondsSinceEpoch(widget.timestamp * 1000);
     _setTimeUnits(localDate);
+    if (timerOver) return;
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      final wasOver = timerOver;
       _setTimeUnits(localDate);
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      // Outer rebuild only for the one-way switch to the extra widget /
+      // onClose state; ordinary ticks rebuild just the countdown text.
+      if (timerOver && !wasOver) {
+        setState(() {});
+      } else {
+        _tick.value++;
+      }
     });
   }
 
@@ -486,6 +501,8 @@ class _CountDownWidgetState extends State<CountDownWidget> {
     final diff = localDate.difference(nowDate);
     if (diff.isNegative) {
       timerOver = true;
+      timer?.cancel();
+      timer = null;
       if (diff.inMinutes.abs() < 30) {
         showExtra = true;
       } else {
@@ -502,20 +519,24 @@ class _CountDownWidgetState extends State<CountDownWidget> {
 
   @override
   void dispose() {
-    super.dispose();
     timer?.cancel();
+    _tick.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     if (widget.customTimer != null) {
-      return widget.customTimer!(
-        CWTime(
-          days: days,
-          hours: hours,
-          minutes: minutes,
-          seconds: seconds,
-          timerOver: timerOver,
+      return ValueListenableBuilder<int>(
+        valueListenable: _tick,
+        builder: (_, __, ___) => widget.customTimer!(
+          CWTime(
+            days: days,
+            hours: hours,
+            minutes: minutes,
+            seconds: seconds,
+            timerOver: timerOver,
+          ),
         ),
       );
     }
@@ -525,19 +546,28 @@ class _CountDownWidgetState extends State<CountDownWidget> {
           elevation: 0,
           child: Padding(
             padding: const EdgeInsets.all(12.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (showExtra && widget.extraWidget != null)
-                  widget.extraWidget!
-                else ...[
-                  if (widget.prefix != null) ...[
-                    widget.prefix!,
-                    SB.w5,
-                  ],
-                  _countDownWidget(),
-                ]
-              ],
+            // On narrow tiles prefix+countdown exceed the Card width;
+            // scaleDown keeps all text inside the pill (never over siblings).
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (showExtra && widget.extraWidget != null)
+                    widget.extraWidget!
+                  else ...[
+                    if (widget.prefix != null) ...[
+                      widget.prefix!,
+                      SB.w5,
+                    ],
+                    ValueListenableBuilder<int>(
+                      valueListenable: _tick,
+                      builder: (_, __, ___) => _countDownWidget(),
+                    ),
+                  ]
+                ],
+              ),
             ),
           ),
         ),

@@ -139,7 +139,7 @@ class GenreSheet extends StatelessWidget {
       width: double.infinity,
       child: Material(
         child: Padding(
-          padding: const EdgeInsets.all(16.0),
+          padding: const EdgeInsets.all(HiemalShape.padScreen),
           child: CustomScrollView(
             slivers: [
               SB.lh30,
@@ -159,7 +159,8 @@ class GenreSheet extends StatelessWidget {
                   crossAxisCount: 2,
                   mainAxisSpacing: 12,
                   crossAxisSpacing: 12,
-                  mainAxisExtent: 104,
+                  // 128 (was 104): room for the 48dp info hit area in tiles.
+                  mainAxisExtent: 128,
                 ),
                 delegate: SliverChildBuilderDelegate(
                   (context, i) {
@@ -266,17 +267,21 @@ class GenreTile extends StatelessWidget {
                 child: GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => _showDescription(context, name, desc),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Flexible(child: countText),
-                        const SizedBox(width: 4),
-                        Icon(Icons.info_outline,
-                            size: 12, color: palette.flurry),
-                      ],
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(child: countText),
+                      const SizedBox(width: 4),
+                      // A7: 48dp transparent hit area, glyph stays 12dp.
+                      SizedBox(
+                        width: 48,
+                        height: 48,
+                        child: Center(
+                          child: Icon(Icons.info_outline,
+                              size: 12, color: palette.flurry),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

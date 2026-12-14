@@ -217,7 +217,7 @@ class _SettingsPageState extends State<SettingsPage> {
     return Scaffold(
       body: SettingsViewport(
         child: CustomScrollView(slivers: [
-          SettingsSliverHeader(title: S.current.Settings, height: 112),
+          SettingsSliverHeader(title: S.current.Settings),
           SliverPadding(
             padding: const EdgeInsets.all(16),
             sliver: SliverList.list(children: _buildCompactSettingOptions(context)),
@@ -265,10 +265,23 @@ class _SettingsPageState extends State<SettingsPage> {
                             fontWeight: FontWeight.w700,
                             height: 1.0,
                             color: HiemalPalette.of(context).glacier)),
-                    // Transparent: viewport frost canvas backs the title;
-                    // bottom fade dissolves the menu scrolling under it.
+                    // Transparent: the frost backdrop in the flexible
+                    // space spans the FULL pinned bar height (status
+                    // inset + 72dp toolbar + fade tail), same as the
+                    // compact SettingsSliverHeader, so the title row is
+                    // on solid frost at any scroll offset and the band
+                    // ends flush with the first menu sliver (no seam).
                     backgroundColor: Colors.transparent,
                     shadowColor: Colors.transparent,
+                    flexibleSpace: FlexibleSpaceBar(
+                      background: Stack(children: [
+                        HiemalTitleRowBackdrop(
+                          height: MediaQuery.paddingOf(context).top +
+                              72 +
+                              HiemalFadeStrip.defaultTail,
+                        ),
+                      ]),
+                    ),
                     bottom: HiemalFadeStrip.bottomFade(),
                   ),
                   SliverToBoxAdapter(child: Padding(

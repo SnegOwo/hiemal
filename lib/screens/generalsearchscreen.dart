@@ -30,7 +30,6 @@ import 'package:hiemal/widgets/custombutton.dart';
 import 'package:hiemal/widgets/customfuture.dart';
 import 'package:hiemal/widgets/forum/forumtopicwidget.dart';
 import 'package:hiemal/widgets/listsortfilter.dart';
-import 'package:hiemal/widgets/loading/expandedwidget.dart';
 import 'package:hiemal/widgets/loading/skeleton.dart';
 import 'package:hiemal/widgets/search/filtermodal.dart';
 import 'package:hiemal/widgets/search/sliderwidget.dart';
@@ -138,6 +137,9 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
   late TabController tabController;
   late StreamListener<String> _searchTextListener;
   late SortFilterDisplay _sortFilterDisplay;
+
+  /// Whole turns for the one-shot 400ms spin of the filter toggle icon.
+  double _filterSpinTurns = 0;
 
   bool _initDone = false;
 
@@ -597,6 +599,23 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
     if (mounted) setState(() {});
   }
 
+  /// Open/close the filter panel (B7 morph) and, on apply/clear paths, spin
+  /// the filter toggle icon once. Transform/opacity only: the panel is a
+  /// Stack overlay, so the results list never resizes and focus is untouched.
+  void _setFilterOpen(bool open) {
+    if (!mounted) return;
+    setState(() {
+      showFilter = open;
+    });
+  }
+
+  void _spinFilterIcon() {
+    if (!mounted || HiemalMotion.reduceMotion(context)) return;
+    setState(() {
+      _filterSpinTurns += 1;
+    });
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -650,7 +669,8 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
   }
 
   void _onFilterChange(SortFilterDisplay option) {
-    showFilter = false;
+    _spinFilterIcon();
+    _setFilterOpen(false);
     if (_sortFilterDisplay.hasOnlyDisplayTypeChanged(option)) {
       _sortFilterDisplay = option.clone();
       _setFiltersInCache();
@@ -681,8 +701,8 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
         body: Stack(
           children: [
             _onSearchBuild(context, AsyncSnapshot.nothing()),
-            const HiemalBelowBarFade(top: 0),
             _filterSection(),
+            const HiemalBelowBarFade(top: 0),
           ],
         ),
       );
@@ -701,8 +721,8 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
                     stream: StreamUtils.i.getStream(StreamType.search_page),
                     builder: _onSearchBuild,
                   ),
-                  const HiemalBelowBarFade(top: 0),
                   _filterSection(),
+                  const HiemalBelowBarFade(top: 0),
                 ],
               ),
             ),
@@ -763,7 +783,7 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
     }
     return Padding(
       padding: stage == SearchStage.loaded
-          ? const EdgeInsets.symmetric(horizontal: 16)
+          ? const EdgeInsets.symmetric(horizontal: HiemalShape.padScreen)
           : EdgeInsets.zero,
       child: HiemalLoadSwap(
         loading: loading,
@@ -779,7 +799,7 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
       ListView.builder(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.symmetric(horizontal: HiemalShape.padScreen),
         itemCount: 8,
         itemBuilder: (context, index) => const Padding(
           padding: EdgeInsets.symmetric(vertical: 10),
@@ -847,10 +867,7 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
 
   Future<bool> _onWillScope() async {
     if (showFilter) {
-      if (mounted)
-        setState(() {
-          showFilter = false;
-        });
+      _setFilterOpen(false);
       return false;
     }
     if (widget.onClose != null) {
@@ -1127,11 +1144,11 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
         )
       else ...[
         if (_searchNodes.isNotEmpty) ...[
-          SB.lh30,
+          const SliverWrapper(SizedBox(height: HiemalShape.gapSection)),
           _buildNodeSearch(_searchNodes),
         ],
         if (queryHistory.isNotEmpty) ...[
-          SB.lh30,
+          const SliverWrapper(SizedBox(height: HiemalShape.gapSection)),
           _historyHeader(
             text: S.current.History,
             onClear: () => HistoryData.setHistory(
@@ -1145,7 +1162,7 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
             _sliverText(S.current.Nothing_yet),
         ],
         if (recentAnime.isNotEmpty) ...[
-          SB.lh30,
+          const SliverWrapper(SizedBox(height: HiemalShape.gapSection)),
           _historyHeader(
             text: S.current.Recent_Anime,
             onClear: () => HistoryData.setHistory(
@@ -1159,7 +1176,7 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
             _sliverText(S.current.Nothing_yet),
         ],
         if (recentManga.isNotEmpty) ...[
-          SB.lh30,
+          const SliverWrapper(SizedBox(height: HiemalShape.gapSection)),
           _historyHeader(
             text: S.current.Recent_Manga,
             onClear: () => HistoryData.setHistory(
@@ -1173,7 +1190,7 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
             _sliverText(S.current.Nothing_yet),
         ]
       ],
-      SB.lh30,
+      const SliverWrapper(SizedBox(height: HiemalShape.gapSection)),
       _historyHeader(
         text: S.current.Search_By_Season,
         onClear: () {},
@@ -1183,7 +1200,7 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
       SeasonalWidget(
         useSlivers: true,
       ),
-      SB.lh30,
+      const SliverWrapper(SizedBox(height: HiemalShape.gapSection)),
       _historyHeader(
         text: 'Anime Categories',
         showClear: false,
@@ -1660,7 +1677,7 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
             if (value.isBlank) {
               return;
             }
-            showFilter = false;
+            _setFilterOpen(false);
             // Drop the stage lock but keep the previous results on screen
             // until the new ones arrive.
             if (mounted)
@@ -1783,39 +1800,38 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
     );
   }
 
+  /// B7 morph: the panel (previously an inline ExpandedSection height
+  /// animation in this Stack) now slides up by the fade's 36dp tail and
+  /// fades in under [HiemalBelowBarFade] — transform/opacity only, so the
+  /// results list underneath never changes size and focus is untouched.
+  /// Chips inside [SortFilterPopup] enter as one staggered unit (their rows
+  /// live in that widget, outside this file). Reduced motion: instant.
   Widget _filterSection() {
     try {
-      return ExpandedSection(
-        expand: showFilter,
-        child: Container(
-          width: double.infinity,
-          child: SortFilterPopup(
-            sortFilterDisplay: _sortFilterDisplay,
-            onSortFilterChange: _onFilterChange,
-            showText: category.equals("featured"),
-            additional: S.current.Tags_unApplied,
-            independent: false,
-            sortFilterOptions: SortFilterOptions(
-              sortOptions: [],
-              filterOptions: isSpecialQuery
-                  ? []
-                  : _removeExclusiveFilters(getFilterOptions()),
-              displayOptions: _getDisplayOptions(),
-              categories:
-                  (widget.exclusiveScreen || isSpecialQuery) ? [] : searchTypes,
-            ),
-            onCategoryChange: (value) {
-              _onCategorySelect(value);
-            },
-            onClose: () {
-              if (mounted)
-                setState(() {
-                  showFilter = false;
-                });
-            },
+      final child = Container(
+        width: double.infinity,
+        child: SortFilterPopup(
+          sortFilterDisplay: _sortFilterDisplay,
+          onSortFilterChange: _onFilterChange,
+          showText: category.equals("featured"),
+          additional: S.current.Tags_unApplied,
+          independent: false,
+          sortFilterOptions: SortFilterOptions(
+            sortOptions: [],
+            filterOptions: isSpecialQuery
+                ? []
+                : _removeExclusiveFilters(getFilterOptions()),
+            displayOptions: _getDisplayOptions(),
+            categories:
+                (widget.exclusiveScreen || isSpecialQuery) ? [] : searchTypes,
           ),
+          onCategoryChange: (value) {
+            _onCategorySelect(value);
+          },
+          onClose: () => _setFilterOpen(false),
         ),
       );
+      return FilterMorphPanel(open: showFilter, child: child);
     } catch (e) {
       return SB.z;
     }
@@ -1838,16 +1854,24 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
         tooltip: S.current.Filter,
         iconSize: 22,
         color: HiemalPalette.of(context).flurry,
-        icon: Icon(getFilterIcon(_filterOutputs.keys)),
+        // One 400ms snowflake-style rotation on tap (see
+        // SnowflakeRefreshIndicator in homepage.dart), never looping.
+        // Glyph kept: getFilterIcon encodes the active-filter count.
+        icon: AnimatedRotation(
+          turns: _filterSpinTurns,
+          duration: HiemalMotion.reduceMotion(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 400),
+          curve: HiemalMotion.air,
+          child: Icon(getFilterIcon(_filterOutputs.keys)),
+        ),
       ),
     );
   }
 
   void _flipFliter() {
-    if (mounted)
-      setState(() {
-        showFilter = !showFilter;
-      });
+    _spinFilterIcon();
+    _setFilterOpen(!showFilter);
   }
 
   List<FilterOption> _removeExclusiveFilters(List<FilterOption> filters) {
@@ -1890,6 +1914,84 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
     if (searchResult is UserResult && (searchResult.isUser ?? false)) {
       showUserPage(context: context, username: _query.trim());
     }
+  }
+}
+
+/// B7 filter morph: slides up by the fade's 36dp tail and fades in under
+/// [HiemalBelowBarFade] — transform/opacity only, never layout size, so the
+/// content underneath never resizes and focus is untouched. The child
+/// enters as one staggered unit ([HiemalStagger] index 0); chip rows inside
+/// the child keep their own layout. Reduced motion: instant show/hide.
+class FilterMorphPanel extends StatefulWidget {
+  const FilterMorphPanel({super.key, required this.open, required this.child});
+
+  final bool open;
+  final Widget child;
+
+  @override
+  State<FilterMorphPanel> createState() => _FilterMorphPanelState();
+}
+
+class _FilterMorphPanelState extends State<FilterMorphPanel>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final CurvedAnimation _anim;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: HiemalMotion.sheetSettle,
+      value: widget.open ? 1 : 0,
+    );
+    _anim = CurvedAnimation(
+      parent: _controller,
+      curve: HiemalMotion.enter,
+      reverseCurve: HiemalMotion.air,
+    );
+  }
+
+  @override
+  void didUpdateWidget(FilterMorphPanel oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.open == widget.open) return;
+    if (HiemalMotion.reduceMotion(context)) {
+      _controller.value = widget.open ? 1 : 0;
+    } else if (widget.open) {
+      _controller.forward();
+    } else {
+      _controller.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _anim,
+      child: widget.child,
+      builder: (context, child) {
+        final t = _anim.value;
+        if (t <= 0) return const SizedBox.shrink();
+        return IgnorePointer(
+          ignoring: !widget.open,
+          child: Opacity(
+            opacity: t,
+            child: Transform.translate(
+              offset: Offset(0, HiemalFadeStrip.defaultTail * (1 - t)),
+              child: HiemalStagger(index: 0, child: child!),
+            ),
+          ),
+        );
+      },
+    );
   }
 }
 

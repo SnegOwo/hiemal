@@ -63,25 +63,28 @@ class _HarnessState extends State<_Harness> {
   }
 }
 
-// During the outgoing phase two slots exist (hidden incoming first,
-// visible outgoing last); the visible animation values are the last ones.
-double _dx(WidgetTester tester) {
-  final t = tester
-      .widgetList<Transform>(find.descendant(
-          of: find.byType(TabSwitchTransition),
-          matching: find.byType(Transform)))
-      .last;
-  return t.transform.getTranslation().x;
-}
+const _incomingKey = ValueKey('tabSwitchIncoming');
+const _outgoingKey = ValueKey('tabSwitchOutgoing');
 
-double _opacity(WidgetTester tester) {
-  return tester
-      .widgetList<Opacity>(find.descendant(
-          of: find.byType(TabSwitchTransition),
-          matching: find.byType(Opacity)))
-      .last
-      .opacity;
-}
+/// Layer wrappers are keyed [Opacity]s; the first descendant Transform is
+/// the translate, the second the scale (about center).
+double _dxOf(WidgetTester tester, Key key) => tester
+    .widgetList<Transform>(
+        find.descendant(of: find.byKey(key), matching: find.byType(Transform)))
+    .first
+    .transform
+    .getTranslation()
+    .x;
+
+double _scaleOf(WidgetTester tester, Key key) => tester
+    .widgetList<Transform>(
+        find.descendant(of: find.byKey(key), matching: find.byType(Transform)))
+    .last
+    .transform
+    .storage[0];
+
+double _opacityOf(WidgetTester tester, Key key) =>
+    tester.widget<Opacity>(find.byKey(key)).opacity;
 
 List<int> _stackIndices(WidgetTester tester) => tester
     .widgetList<IndexedStack>(find.byType(IndexedStack))
@@ -94,72 +97,161 @@ void main() {
     await tester.pumpWidget(const _Harness());
     expect(find.byType(TabSwitchTransition), findsOneWidget);
     expect(find.byType(IndexedStack), findsOneWidget);
-    expect(_dx(tester), 0);
+    expect(_dxOf(tester, _incomingKey), 0);
+    expect(_opacityOf(tester, _incomingKey), 1);
+    expect(_scaleOf(tester, _incomingKey), 1);
 
-    // 0 -> 4. Outgoing phase (~90ms): old tab still shown, fading out
-    // while swishing opposite the travel direction (-x for dir +1).
+    // 0 -> 4: overlapping crossfade from the first tick — incoming is
+    // already moving/fading (no dead phase, no phase swap), outgoing
+    // beneath fades faster than it slides away, toward -x for dir +1.
     await tester.tap(find.byKey(const ValueKey('nav4')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
-    var transition =
+    final transition =
         tester.widget<TabSwitchTransition>(find.byType(TabSwitchTransition));
     expect(transition.direction, 1);
-    expect(_stackIndices(tester), containsAllInOrder([4, 0]));
-    expect(_dx(tester), lessThan(0));
-    expect(_dx(tester), greaterThanOrEqualTo(-12));
-    expect(_opacity(tester), lessThan(1));
-    expect(_opacity(tester), greaterThan(0));
+    expect(_stackIndices(tester), [0, 4]);
+    final inDx40 = _dxOf(tester, _incomingKey);
+    expect(inDx40, greaterThan(0));
+    expect(inDx40, lessThanOrEqualTo(20));
+    expect(_opacityOf(tester, _incomingKey), greaterThan(0));
+    expect(_opacityOf(tester, _incomingKey), lessThan(1));
+    expect(_scaleOf(tester, _incomingKey), lessThan(1));
+    expect(_scaleOf(tester, _incomingKey), greaterThanOrEqualTo(0.985));
+    expect(_dxOf(tester, _outgoingKey), lessThan(0));
+    expect(_dxOf(tester, _outgoingKey), greaterThanOrEqualTo(-12));
+    expect(_opacityOf(tester, _outgoingKey), lessThan(1));
+    expect(_opacityOf(tester, _outgoingKey), greaterThan(0));
+    expect(_scaleOf(tester, _outgoingKey), lessThanOrEqualTo(1));
+    // Outgoing layer must not eat taps or leak into semantics.
+    expect(
+        tester
+            .widgetList<IgnorePointer>(find.ancestor(
+                of: find.byKey(_outgoingKey),
+                matching: find.byType(IgnorePointer)))
+            .first
+            .ignoring,
+        isTrue);
+    expect(
+        tester
+            .widgetList<ExcludeSemantics>(find.ancestor(
+                of: find.byKey(_outgoingKey),
+                matching: find.byType(ExcludeSemantics)))
+            .first
+            .excluding,
+        isTrue);
 
-    // Incoming phase: new tab slides in from the right (+x), fading in.
+    // Still overlapping at 100ms (the old code had swapped phases at 90ms):
+    // incoming has travelled further in and faded further.
     await tester.pump(const Duration(milliseconds: 60));
-    expect(_stackIndices(tester), [4]);
-    expect(find.text('Tab 4'), findsOneWidget);
-    expect(_dx(tester), greaterThan(0));
-    expect(_dx(tester), lessThanOrEqualTo(24));
-    expect(_opacity(tester), lessThan(1));
+    expect(_stackIndices(tester), [0, 4]);
+    expect(_dxOf(tester, _incomingKey), lessThan(inDx40));
+    expect(_opacityOf(tester, _incomingKey), greaterThan(0));
 
+    // Settles exactly on the new tab by ~300ms.
     await tester.pump(const Duration(milliseconds: 210));
-    expect(_dx(tester), 0);
-    expect(_opacity(tester), 1);
+    expect(_stackIndices(tester), [4]);
+    expect(_dxOf(tester, _incomingKey), 0);
+    expect(_opacityOf(tester, _incomingKey), 1);
+    expect(_scaleOf(tester, _incomingKey), 1);
     // IndexedStack was never unmounted, so tab state survives the switch.
     expect(find.byType(IndexedStack), findsOneWidget);
 
-    // 4 -> 0: reverse. Outgoing swishes right (+x), incoming from left.
+    // 4 -> 0: reverse. Incoming from the left (-x), outgoing toward +x.
     await tester.tap(find.byKey(const ValueKey('nav0')));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 40));
-    transition =
+    final t2 =
         tester.widget<TabSwitchTransition>(find.byType(TabSwitchTransition));
-    expect(transition.direction, -1);
-    expect(_stackIndices(tester), containsAllInOrder([0, 4]));
-    expect(_dx(tester), greaterThan(0));
-    expect(_dx(tester), lessThanOrEqualTo(12));
-    expect(_opacity(tester), lessThan(1));
+    expect(t2.direction, -1);
+    expect(_stackIndices(tester), [4, 0]);
+    expect(_dxOf(tester, _incomingKey), lessThan(0));
+    expect(_dxOf(tester, _incomingKey), greaterThanOrEqualTo(-20));
+    expect(_opacityOf(tester, _incomingKey), greaterThan(0));
+    expect(_dxOf(tester, _outgoingKey), greaterThan(0));
+    expect(_dxOf(tester, _outgoingKey), lessThanOrEqualTo(12));
+    expect(_opacityOf(tester, _outgoingKey), lessThan(1));
 
-    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pump(const Duration(milliseconds: 270));
     expect(_stackIndices(tester), [0]);
-    expect(find.text('Tab 0'), findsOneWidget);
-    expect(_dx(tester), lessThan(0));
-    expect(_dx(tester), greaterThanOrEqualTo(-24));
-    expect(_opacity(tester), lessThan(1));
-
-    await tester.pump(const Duration(milliseconds: 210));
-    expect(_dx(tester), 0);
-    expect(_opacity(tester), 1);
+    expect(_dxOf(tester, _incomingKey), 0);
+    expect(_opacityOf(tester, _incomingKey), 1);
+    expect(_scaleOf(tester, _incomingKey), 1);
   });
 
-  testWidgets('reduce motion is a plain 120ms fade with no slide',
+  testWidgets('mid-transition tap redirects from the visible state',
+      (tester) async {
+    await tester.pumpWidget(const _Harness());
+    await tester.tap(find.byKey(const ValueKey('nav2')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+
+    // Redirect to a third tab: the visible composite (tab 0 ghost under
+    // the half-entered tab 2) must survive intact at the tap instant —
+    // neither layer resets to opacity 1 / offset 0, and the new incoming
+    // tab starts fresh from its +20dp entry offset on top.
+    await tester.tap(find.byKey(const ValueKey('nav4')));
+    await tester.pump();
+    expect(_stackIndices(tester), [0, 2, 4]);
+    final primaryOpacity = _opacityOf(tester, _outgoingKey);
+    expect(primaryOpacity, greaterThan(0.3));
+    expect(primaryOpacity, lessThan(1));
+    expect(_dxOf(tester, _outgoingKey), greaterThan(0));
+    expect(_dxOf(tester, _outgoingKey), lessThan(20));
+    final ghostOpacity = _opacityOf(tester, const ValueKey('tabSwitchGhost0'));
+    expect(ghostOpacity, greaterThan(0));
+    expect(ghostOpacity, lessThan(primaryOpacity));
+    expect(_dxOf(tester, _incomingKey), closeTo(20, 0.01));
+    expect(_scaleOf(tester, _incomingKey), closeTo(0.985, 0.001));
+
+    // Settles exactly on the last tapped tab.
+    await tester.pump(const Duration(milliseconds: 320));
+    expect(_stackIndices(tester), [4]);
+    expect(find.text('Tab 4'), findsOneWidget);
+    expect(_dxOf(tester, _incomingKey), 0);
+    expect(_opacityOf(tester, _incomingKey), 1);
+    expect(_scaleOf(tester, _incomingKey), 1);
+  });
+
+  testWidgets('tap-back mid-transition settles on the original tab',
+      (tester) async {
+    await tester.pumpWidget(const _Harness());
+    await tester.tap(find.byKey(const ValueKey('nav3')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
+    await tester.tap(find.byKey(const ValueKey('nav0')));
+    await tester.pump();
+    expect(_stackIndices(tester), containsAllInOrder([0, 3, 0]));
+
+    await tester.pump(const Duration(milliseconds: 320));
+    expect(_stackIndices(tester), [0]);
+    expect(_dxOf(tester, _incomingKey), 0);
+    expect(_opacityOf(tester, _incomingKey), 1);
+    expect(_scaleOf(tester, _incomingKey), 1);
+  });
+
+  testWidgets('reduce motion is a plain 120ms fade with no slide/scale',
       (tester) async {
     await tester.pumpWidget(const _Harness(reduceMotion: true));
     await tester.tap(find.byKey(const ValueKey('nav4')));
     await tester.pump();
     // Instant swap, plain fade: no outgoing hold, no translation ever.
     expect(_stackIndices(tester), [4]);
-    expect(_dx(tester), 0);
-    expect(_opacity(tester), lessThan(1));
+    expect(_dxOf(tester, _incomingKey), 0);
+    expect(_scaleOf(tester, _incomingKey), 1);
+    expect(_opacityOf(tester, _incomingKey), lessThan(1));
+
+    // Mid-fade redirect resumes from the current opacity, not 0.
+    await tester.pump(const Duration(milliseconds: 60));
+    final midOpacity = _opacityOf(tester, _incomingKey);
+    await tester.tap(find.byKey(const ValueKey('nav1')));
+    await tester.pump();
+    expect(_stackIndices(tester), [1]);
+    expect(_opacityOf(tester, _incomingKey), closeTo(midOpacity, 0.05));
 
     await tester.pump(const Duration(milliseconds: 120));
-    expect(_dx(tester), 0);
-    expect(_opacity(tester), 1);
+    expect(_dxOf(tester, _incomingKey), 0);
+    expect(_scaleOf(tester, _incomingKey), 1);
+    expect(_opacityOf(tester, _incomingKey), 1);
   });
 }

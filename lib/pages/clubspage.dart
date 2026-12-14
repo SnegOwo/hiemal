@@ -5,7 +5,9 @@ import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/main.dart';
 import 'package:hiemal/util/responsive_helper.dart';
 import 'package:hiemal/widgets/club/clublistwidget.dart';
+import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/widgets/hiemal/fade_strip.dart';
+import 'package:hiemal/widgets/hiemal/pressable.dart';
 import 'package:hiemal/widgets/homeappbar.dart';
 import 'package:hiemal/widgets/loading/shimmerwidget.dart';
 import 'package:dal_commons/dal_commons.dart';
@@ -81,11 +83,22 @@ class _ClubsPageState extends State<ClubsPage> {
         Positioned(
           bottom: fabBottomPosition,
           right: fabRightPosition,
-          child: FloatingActionButton(
-            onPressed: () => launchURLWithConfirmation(
-                '${CredMal.htmlEnd}clubs.php?action=create',
-                context: context),
-            child: Icon(Icons.add),
+          // Press-scale pill (same treatment as the forum FAB): Listener
+          // scale only, the FAB keeps its own tap.
+          child: HiemalPressScale(
+            child: FloatingActionButton(
+              elevation: 0, highlightElevation: 0, disabledElevation: 0,
+              hoverElevation: 0, focusElevation: 0,
+              shape: StadiumBorder(
+                  side: BorderSide(
+                      color: HiemalPalette.of(context).rimeStrong)),
+              backgroundColor: HiemalPalette.of(context).drift,
+              foregroundColor: HiemalPalette.of(context).glacier,
+              onPressed: () => launchURLWithConfirmation(
+                  '${CredMal.htmlEnd}clubs.php?action=create',
+                  context: context),
+              child: Icon(Icons.add),
+            ),
           ),
         ),
       ],

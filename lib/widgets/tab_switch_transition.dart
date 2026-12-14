@@ -1,33 +1,43 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:hiemal/theme/design_system.dart';
 
-/// Layered tab-switch swish (320ms total, eased), wrapping the child
-/// (usually an [IndexedStack]) without ever unmounting the live stack,
-/// so each tab keeps its scroll/state:
+/// Overlapping tab-switch transition (300ms, `HiemalMotion.standard`),
+/// wrapping the child (usually an [IndexedStack]) without ever unmounting
+/// the live stack, so each tab keeps its scroll/state:
 ///
-/// - Phase A (~90ms), outgoing swish-out: the previous child (already
-///   built) fades 1→0 while sliding 0→−24dp·direction on top; the
-///   incoming child is mounted invisibly beneath it, so it initializes
-///   at switch time and its element survives the phase swap.
-/// - Phase B (to 310ms), incoming swish-in: the outgoing snapshot is
-///   dropped and only the already-built incoming layer animates
-///   (fade 0→1, +24dp·direction→0), so the expensive double-layer
-///   repaint lasts ~90ms instead of the whole transition.
+/// - The incoming layer starts immediately (no dead phase): it fades in
+///   on `HiemalMotion.enter`, slides in on `HiemalMotion.air` from
+///   +20dp·direction, and scales 0.985→1.0 with its fade, riding on top
+///   of the outgoing layer.
+/// - The outgoing layer beneath fades out faster than it slides away
+///   (gone by 55% of the run: opacity on `air` over that window, slide
+///   only −12dp·direction, scale →0.99), so the expensive double-layer
+///   repaint lasts ~165ms instead of the whole transition. While leaving
+///   it is [IgnorePointer]d and semantics-hidden.
 ///
-/// Per tick only the layer wrappers (opacity/transform) and the veil
-/// change: the incoming child travels through the [AnimatedBuilder]
-/// `child:` slot and the outgoing instance is cached at switch time,
-/// so no page subtree rebuilds or lays out mid-flight. The scaffold
-/// background sits behind both layers, and a frost-black veil
-/// (sin curve, 15% alpha at mid-transition, gone at both ends) covers
-/// the phase boundary — never a black flash.
+/// No veil: the overlap means the scaffold background never shows through
+/// mid-switch — the incoming layer is opaque enough before the outgoing
+/// one finishes fading beneath it.
+///
+/// Interruption: a tap mid-transition captures the exact visual state of
+/// every layer (opacity/offset/scale of the incoming and any leaving
+/// layers) before restarting. The captured layers stay mounted as fading
+/// ghosts on top of each other in their original stacking order while the
+/// new incoming layer fades in over them, so the composite at the tap
+/// instant is unchanged — no jump-cut to a stale layer, no double flash.
+/// The run always settles exactly on the last tapped tab (opacity 1,
+/// scale 1, offset 0).
+///
+/// Per tick only the layer wrappers (opacity/transform) change: the
+/// incoming child travels through the [AnimatedBuilder] `child:` slot and
+/// leaving instances are cached at switch time, so no page subtree
+/// rebuilds or lays out mid-flight, in both keep-pages-in-memory modes.
 ///
 /// `direction` is +1 when switching to a higher tab index (content
 /// enters from the right, pans left), -1 for a lower index (from the
-/// left, pans right), 0 for none. Reduce-motion collapses this to a
-/// plain 120ms fade, no slide.
+/// left, pans right), 0 for none. Reduced motion collapses this to a
+/// plain 120ms fade, no slide/scale; a mid-fade tap resumes the fade from
+/// the current opacity instead of restarting at 0.
 class TabSwitchTransition extends StatefulWidget {
   const TabSwitchTransition({
     Key? key,
@@ -44,42 +54,136 @@ class TabSwitchTransition extends StatefulWidget {
   State<TabSwitchTransition> createState() => _TabSwitchTransitionState();
 }
 
+/// One layer's look at an instant: opacity / horizontal offset / scale.
+class _Visual {
+  const _Visual(this.opacity, this.dx, this.scale);
+  final double opacity;
+  final double dx;
+  final double scale;
+}
+
+/// A leaving layer: its widget plus the captured look it starts from, the
+/// look it fades/slides to, and the fraction of the run its fade spans.
+class _Leaving {
+  const _Leaving({
+    required this.child,
+    required this.start,
+    required this.endDx,
+    required this.endScale,
+    required this.fadeFraction,
+  });
+
+  final Widget child;
+  final _Visual start;
+  final double endDx;
+  final double endScale;
+  final double fadeFraction;
+}
+
 class _TabSwitchTransitionState extends State<TabSwitchTransition>
     with SingleTickerProviderStateMixin {
-  static const _duration = Duration(milliseconds: 320);
-  static const _slide = 24.0;
-  static const _outgoingMs = 90.0;
-  static const _incomingEndMs = 310.0;
-  static const _veilPeak = 0.15;
+  static const _slide = 20.0;
+  static const _outgoingSlide = 12.0;
+  static const _incomingScaleFrom = 0.985;
+  static const _outgoingFadeFraction = 0.55;
+  static const _ghostFadeFraction = 0.45;
   static const _incomingKey = ValueKey('tabSwitchIncoming');
   static const _outgoingKey = ValueKey('tabSwitchOutgoing');
-  static const _veilKey = ValueKey('tabSwitchVeil');
 
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: _duration,
+    duration: HiemalMotion.standard,
     value: 1.0,
   );
 
   int _direction = 0;
 
-  /// Child as of the previous tab, cached at switch time and shown
-  /// (on top) only during the outgoing phase.
-  Widget? _outgoing;
+  /// Layers on their way out, bottom→top; the last one is the primary
+  /// outgoing layer (slides/scales away), earlier ones are frozen ghosts
+  /// kept only so an interrupted composite survives the redirect.
+  List<_Leaving> _leaving = const [];
+
+  /// Reduced-motion fade start opacity (resume point after a mid-fade tap).
+  double _fadeStartOpacity = 0;
+
+  static double _lerp(double a, double b, double t) => a + (b - a) * t;
+
+  _Visual _incomingVisual(double v) {
+    final tAir = HiemalMotion.air.transform(v);
+    return _Visual(
+      HiemalMotion.enter.transform(v),
+      _slide * _direction * (1 - tAir),
+      _incomingScaleFrom + (1 - _incomingScaleFrom) * tAir,
+    );
+  }
+
+  _Visual _leavingVisual(_Leaving layer, double v) {
+    final t =
+        HiemalMotion.air.transform((v / layer.fadeFraction).clamp(0.0, 1.0));
+    return _Visual(
+      layer.start.opacity * (1 - t),
+      _lerp(layer.start.dx, layer.endDx, t),
+      _lerp(layer.start.scale, layer.endScale, t),
+    );
+  }
 
   @override
   void didUpdateWidget(TabSwitchTransition oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.tabIndex != widget.tabIndex) {
-      _direction = widget.direction != 0
-          ? widget.direction
-          : (widget.tabIndex > oldWidget.tabIndex ? 1 : -1);
-      _outgoing = oldWidget.child;
-      _controller.duration = HiemalMotion.reduceMotion(context)
-          ? const Duration(milliseconds: 120)
-          : _duration;
-      _controller.forward(from: 0);
+    if (oldWidget.tabIndex == widget.tabIndex) return;
+
+    final dir = widget.direction != 0
+        ? widget.direction
+        : (widget.tabIndex > oldWidget.tabIndex ? 1 : -1);
+    final v = _controller.value.clamp(0.0, 1.0);
+    final reduce = HiemalMotion.reduceMotion(context);
+
+    if (reduce) {
+      _fadeStartOpacity = _controller.isAnimating
+          ? _lerp(_fadeStartOpacity, 1, HiemalMotion.enter.transform(v))
+          : 0;
+      _leaving = const [];
+    } else {
+      // Capture every visible layer exactly as it looks right now (with
+      // the OLD direction still in effect), then swap roles: existing
+      // leaving layers freeze as ghosts, the current incoming becomes
+      // the primary outgoing (sliding out against the new travel
+      // direction), and the new child fades in on top.
+      final current =
+          _controller.value >= 1 ? const _Visual(1, 0, 1) : _incomingVisual(v);
+      final ghosts = <_Leaving>[];
+      for (final layer in _leaving) {
+        final visual = _leavingVisual(layer, v);
+        if (visual.opacity > 0.02) {
+          ghosts.add(_Leaving(
+            child: layer.child,
+            start: visual,
+            endDx: visual.dx,
+            endScale: visual.scale,
+            fadeFraction: _ghostFadeFraction,
+          ));
+        }
+      }
+      // Cap ghosts: each rapid tap adds one, but the oldest have faded
+      // furthest — keeping the newest two bounds the extra layers.
+      if (ghosts.length > 2) ghosts.removeRange(0, ghosts.length - 2);
+      _direction = dir;
+      _leaving = [
+        ...ghosts,
+        _Leaving(
+          child: oldWidget.child,
+          start: current,
+          endDx: current.dx - _outgoingSlide * dir,
+          endScale: (current.scale * 0.99).clamp(0.0, 1.0),
+          fadeFraction: _outgoingFadeFraction,
+        ),
+      ];
     }
+
+    _direction = dir;
+    _controller.duration =
+        reduce ? const Duration(milliseconds: 120) : HiemalMotion.standard;
+    _controller.forward(from: 0);
   }
 
   @override
@@ -88,12 +192,29 @@ class _TabSwitchTransitionState extends State<TabSwitchTransition>
     super.dispose();
   }
 
-  Widget _layer(Key key, double opacity, double dx, Widget child) => Opacity(
-        key: key,
-        opacity: opacity.clamp(0.0, 1.0),
-        child:
-            Transform.translate(offset: Offset(dx, 0), child: child),
-      );
+  Widget _layer({
+    required Key layerKey,
+    required _Visual visual,
+    required Widget child,
+    bool leaving = false,
+  }) {
+    final layer = Opacity(
+      key: layerKey,
+      opacity: visual.opacity.clamp(0.0, 1.0),
+      child: Transform.translate(
+        offset: Offset(visual.dx, 0),
+        child: Transform.scale(
+          scale: visual.scale,
+          alignment: Alignment.center,
+          child: child,
+        ),
+      ),
+    );
+    if (!leaving) return layer;
+    return IgnorePointer(
+      child: ExcludeSemantics(child: layer),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -108,73 +229,60 @@ class _TabSwitchTransitionState extends State<TabSwitchTransition>
       child: widget.child,
       builder: (context, child) {
         final v = _controller.value.clamp(0.0, 1.0);
-        final veilAlpha =
-            (v > 0 && v < 1) ? _veilPeak * math.sin(math.pi * v) : 0.0;
-        final veil = veilAlpha > 0.001
-            ? IgnorePointer(
-                child: ColoredBox(
-                  key: _veilKey,
-                  color: Colors.black.withValues(alpha: veilAlpha),
-                ),
-              )
-            : null;
 
         if (reduce) {
           return Stack(
             fit: StackFit.expand,
             children: [
               background,
-              _layer(_incomingKey, HiemalMotion.enter.transform(v), 0, child!),
-              if (veil != null) veil,
-            ],
-          );
-        }
-
-        final elapsedMs = v * _duration.inMilliseconds;
-        if (_outgoing == null || elapsedMs >= _incomingEndMs) {
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              background,
-              _layer(_incomingKey, 1, 0, child!),
-              if (veil != null) veil,
-            ],
-          );
-        }
-
-        if (elapsedMs < _outgoingMs) {
-          final t = Curves.easeInOut.transform(elapsedMs / _outgoingMs);
-          return Stack(
-            fit: StackFit.expand,
-            children: [
-              background,
-              // Incoming already mounted (hidden) so its pages build
-              // now and its element/state carries into phase B.
-              _layer(_incomingKey, 0, _slide * _direction, child!),
               _layer(
-                _outgoingKey,
-                1 - t,
-                -_slide * _direction * t,
-                _outgoing!,
+                layerKey: _incomingKey,
+                visual: _Visual(
+                    _lerp(
+                        _fadeStartOpacity, 1, HiemalMotion.enter.transform(v)),
+                    0,
+                    1),
+                child: child!,
               ),
-              if (veil != null) veil,
             ],
           );
         }
 
-        final t = Curves.easeInOut.transform(
-            (elapsedMs - _outgoingMs) / (_incomingEndMs - _outgoingMs));
+        if (v >= 1 || _leaving.isEmpty) {
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              background,
+              _layer(
+                  layerKey: _incomingKey,
+                  visual: const _Visual(1, 0, 1),
+                  child: child!),
+            ],
+          );
+        }
+
+        final visuals = [
+          for (final layer in _leaving) _leavingVisual(layer, v),
+        ];
         return Stack(
           fit: StackFit.expand,
           children: [
             background,
+            for (var i = 0; i < _leaving.length; i++)
+              if (visuals[i].opacity > 0.001)
+                _layer(
+                  layerKey: i == _leaving.length - 1
+                      ? _outgoingKey
+                      : ValueKey('tabSwitchGhost$i'),
+                  visual: visuals[i],
+                  child: _leaving[i].child,
+                  leaving: true,
+                ),
             _layer(
-              _incomingKey,
-              t,
-              _slide * _direction * (1 - t),
-              child!,
+              layerKey: _incomingKey,
+              visual: _incomingVisual(v),
+              child: child!,
             ),
-            if (veil != null) veil,
           ],
         );
       },

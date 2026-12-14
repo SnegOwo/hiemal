@@ -1,5 +1,6 @@
 import 'package:hiemal/constant.dart';
 import 'package:hiemal/pages/settings/optiontile.dart';
+import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/util/responsive_helper.dart';
 import 'package:hiemal/widgets/custombutton.dart';
 import 'package:hiemal/widgets/headerwidget.dart';
@@ -394,17 +395,19 @@ class SelectBar extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _selectBarWidget(listOne),
+          _selectBarWidget(context, listOne),
           const SizedBox(height: 15),
-          _selectBarWidget(listTwo, listPadEnd: 20)
+          _selectBarWidget(context, listTwo, listPadEnd: 20)
         ],
       );
     } else {
-      return _selectBarWidget(options);
+      return _selectBarWidget(context, options);
     }
   }
 
-  Widget _selectBarWidget(List<String> list, {double listPadEnd = 0}) {
+  Widget _selectBarWidget(BuildContext context, List<String> list,
+      {double listPadEnd = 0}) {
+    final palette = HiemalPalette.of(context);
     return HeaderWidget(
       header: list,
       contentPadding: EdgeInsets.symmetric(horizontal: 3),
@@ -414,6 +417,10 @@ class SelectBar extends StatelessWidget {
       formatText: true,
       tapToDisable: true,
       height: 55.0,
+      selectedBgColor: palette.glacier,
+      selectedColor: palette.frost,
+      unselectedColor: palette.flurry,
+      unSelectedOpacity: 1,
       listPadding:
           listPadding ?? EdgeInsets.only(left: 15 + listPadEnd, right: 45),
       selectedIndex: list.indexOf(selectedOption ?? ''),
@@ -448,17 +455,18 @@ class MutiSelectBar extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _multiSelectBar(listOne),
+          _multiSelectBar(context, listOne),
           const SizedBox(height: 15),
-          _multiSelectBar(listTwo, listPadding: 20.0)
+          _multiSelectBar(context, listTwo, listPadding: 20.0)
         ],
       );
     } else {
-      return _multiSelectBar(options);
+      return _multiSelectBar(context, options);
     }
   }
 
-  Widget _multiSelectBar(list, {double listPadding = 0}) {
+  Widget _multiSelectBar(BuildContext context, list, {double listPadding = 0}) {
+    final palette = HiemalPalette.of(context);
     return IncludeExcludeWidget(
       header: list,
       include: includedOptions ?? [],
@@ -470,8 +478,9 @@ class MutiSelectBar extends StatelessWidget {
       formatText: true,
       tapToDisable: true,
       listPadding: EdgeInsets.only(left: 15 + listPadding, right: 45),
-      includeBgColor: Colors.green.shade900,
-      excludeBgColor: Colors.red.shade900,
+      includeBgColor: palette.glacier,
+      excludeBgColor: palette.rose,
+      selectedColor: palette.frost,
       onPressed: (include, exclude) => include.isEmpty && exclude.isEmpty
           ? onClear()
           : onChanged(include, exclude),
@@ -552,14 +561,15 @@ class ThreeStateSelectBar extends StatelessWidget {
   }
 
   Widget _buildThreeStateButton(BuildContext context, String displayValue, String apiValue) {
+    final palette = HiemalPalette.of(context);
     Color? bgColor;
     String displayText = displayValue;
 
     if (selectedOption == 'not_in_list') {
-      bgColor = Colors.red.shade300;
+      bgColor = palette.rose;
       displayText = 'Not in List';
     } else if (selectedOption == 'in_list') {
-      bgColor = Colors.green.shade300;
+      bgColor = palette.glacier;
       displayText = 'In List';
     }
 
@@ -572,9 +582,11 @@ class ThreeStateSelectBar extends StatelessWidget {
                 onPressed: () => _handleThreeStateClick(),
                 padding: EdgeInsets.symmetric(horizontal: 14.0, vertical: 2.0),
                 backgroundColor: bgColor,
+                // glacier/rose fills pair with frost text in both
+                // brightnesses (dark fill on light, light fill on dark).
                 child: Text(
                   displayText,
-                  style: TextStyle(fontSize: 15),
+                  style: TextStyle(fontSize: 15, color: palette.frost),
                 ),
               ),
             )
@@ -598,10 +610,10 @@ class ThreeStateSelectBar extends StatelessWidget {
 
   void _handleThreeStateClick() {
     if (selectedOption == null || (selectedOption != 'not_in_list' && selectedOption != 'in_list')) {
-      // State 1 → State 2: Unselected → Not in List (red)
+      // State 1 → State 2: Unselected → Not in List (rose fill)
       onChanged('not_in_list');
     } else if (selectedOption == 'not_in_list') {
-      // State 2 → State 3: Not in List → In List (green)
+      // State 2 → State 3: Not in List → In List (glacier fill)
       onChanged('in_list');
     } else {
       // State 3 → State 1: In List → Unselected
@@ -670,7 +682,8 @@ class MultiSelectDropdown extends StatelessWidget {
     required this.onClear,
   });
 
-  Widget _selectedOption(String value, bool included) {
+  Widget _selectedOption(BuildContext context, String value, bool included) {
+    final palette = HiemalPalette.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 5.0, vertical: 5.0),
       child: ShadowButton(
@@ -685,18 +698,18 @@ class MultiSelectDropdown extends StatelessWidget {
           onChanged(includedOptions ?? [], excludedOptions ?? []);
         },
         overlayColor: Colors.transparent,
-        backgroundColor: included ? Colors.green.shade900 : Colors.red.shade900,
+        backgroundColor: included ? palette.glacier : palette.rose,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               value.standardize()!,
-              style: TextStyle(color: Colors.white),
+              style: TextStyle(color: palette.frost),
             ),
             IconButton(
               icon: Icon(
                 Icons.close,
-                color: Colors.white,
+                color: palette.frost,
               ),
               onPressed: () {
                 if (included) {
@@ -750,9 +763,9 @@ class MultiSelectDropdown extends StatelessWidget {
           child: Wrap(
             children: [
               for (var option in includedOptions ?? [])
-                _selectedOption(option, true),
+                _selectedOption(context, option, true),
               for (var option in excludedOptions ?? [])
-                _selectedOption(option, false),
+                _selectedOption(context, option, false),
               _dropdown()
             ],
           ),

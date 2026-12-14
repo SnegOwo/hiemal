@@ -19,6 +19,7 @@ import 'package:hiemal/widgets/home/animecard.dart';
 import 'package:hiemal/widgets/home/bookmarks_widget.dart';
 import 'package:hiemal/widgets/shimmecolor.dart';
 import 'package:hiemal/widgets/translator.dart';
+import 'package:hiemal/util/image_decode.dart';
 import 'package:hiemal/util/responsive_helper.dart';
 import 'package:dal_commons/dal_commons.dart';
 import 'package:flutter/material.dart';
@@ -336,7 +337,13 @@ class _CharacterScreenState extends State<CharacterScreen> {
                         child: AspectRatio(
                           aspectRatio: 1.5,
                           child: CachedNetworkImage(
-                              imageUrl: e, fit: BoxFit.cover),
+                              imageUrl: e,
+                              fit: BoxFit.cover,
+                              // Screen width overestimates the padded
+                              // carousel box, so this never undersizes.
+                              memCacheWidth: decodeWidthFor(context,
+                                  width: MediaQuery.sizeOf(context).width *
+                                      viewportFraction)),
                         ),
                       ))
                   .toList(),

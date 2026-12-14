@@ -456,7 +456,7 @@ class _ContentHomeWidgetState extends State<ContentHomeWidget>
   Widget get _forumTopics {
     return Column(
       children: [
-        const SizedBox(height: 24),
+        const SizedBox(height: HiemalShape.gapSection),
         HomePageTitleWidget(content, apiPref),
         ForumTopicsList(
           topics: content?.data,
@@ -471,7 +471,7 @@ class _ContentHomeWidgetState extends State<ContentHomeWidget>
   Widget get _buildNewsWidget {
     return Column(
       children: [
-        const SizedBox(height: 24),
+        const SizedBox(height: HiemalShape.gapSection),
         HomePageTitleWidget(content, apiPref),
         if (content?.data == null || content.data.isEmpty)
           HomePageNewsWidget(List.generate(6, (index) => FeaturedBaseNode()))
@@ -491,7 +491,7 @@ class _ContentHomeWidgetState extends State<ContentHomeWidget>
     var height = tile.containerHeight;
 
     return Column(children: [
-      const SizedBox(height: 24),
+      const SizedBox(height: HiemalShape.gapSection),
       HomePageTitleWidget(content, apiPref),
       (content?.data != null && content.data.isNotEmpty)
           ? horizontalList(
