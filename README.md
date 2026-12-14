@@ -13,9 +13,9 @@ zero accent hues — the artwork brings every colour, hiemal keeps the room quie
 [![Flutter](https://img.shields.io/badge/built%20with-flutter-02569B?style=flat-square&logo=flutter&logoColor=white)](#)
 [![License: MIT](https://img.shields.io/badge/license-MIT-black?style=flat-square)](/LICENSE)
 [![Platform](https://img.shields.io/badge/platform-android-111111?style=flat-square)](#getting-started)
-[![Version](https://img.shields.io/badge/version-0.1.0--alpha-2A2A2A?style=flat-square)](#getting-started)
+[![Version](https://img.shields.io/badge/version-0.1.1--alpha-2A2A2A?style=flat-square)](#getting-started)
 
-🌐 **[hiemal.vercel.app](https://hiemal.vercel.app/)**
+🌐 **[hiemal.vercel.app](https://hiemal.vercel.app/)** · 📖 **[docs](https://hiemal.vercel.app/docs)**
 
 <img src="store-assets/feature-graphic.png" alt="Hiemal — anime & manga, without the noise" width="640"/>
 
@@ -46,14 +46,16 @@ MyAnimeList, and it does not use their logo.
 
 ## features
 
-- **seasonal, ranked, discovered** — seasonal anime with a pick-year-and-season flow, top rankings, news, animated genre boards, studios and recommendations.
-- **rich detail pages** — big poster, synopsis, episodes, characters & voice actors, videos, stats and forums. poster hero flights from the rails, with a tilt toward your thumb.
-- **your lists, your way** — inline episode/score editing, real sorting (popularity = actual member counts, asc/desc are true reverses), filters, custom home sections and bottom navigation.
+- **seasonal, ranked, discovered** — seasonal anime with a pick-year-and-season flow, top rankings, news, animated genre boards, studios and recommendations. calendar keeps it quiet: time only when the episode number is unknown, countdown tucked inside its pill.
+- **rich detail pages** — big poster, synopsis, episodes, characters & voice actors, videos, stats and forums. poster hero flights from the rails, with a tilt toward your thumb; edit panel tidied up.
+- **your lists, your way** — inline episode/score editing, real sorting (popularity = actual member counts, asc/desc are true reverses), filters, custom home sections — reorder by drag handle or long press in settings, order persists — and bottom navigation.
 - **new-episode alerts** — “Episode 12 of … is out” for your watching list: grouped digests, daily cap, quiet hours 23:00–08:00. never spammy.
-- **random button** — slot-machine shuffle through your list, snowflake loading and all.
+- **random button** — slot-machine shuffle through your list.
+- **search results that wrap** — titles wrap cleanly and sit right, nothing spills or clips.
 - **no account needed** — local profile on your device, exportable anytime. MyAnimeList sync is optional.
 - **friends, clubs & forums** — the MAL community, inside the app, with animated profile stats.
-- **monochrome by design** — frost/black/greys only; depth is one grey step plus a hairline. springs, staggers and crossfades everywhere, reduced motion respected.
+- **monochrome by design** — frost/black/greys only; depth is one grey step plus a hairline. springs, staggers and crossfades everywhere, smoother section transitions and rapid taps handled, reduced motion respected.
+- **quiet frost touches** — a frost horse drifts behind Settings → About → Special Thanks, snowfall and stars and all. leave Settings untouched for 8 seconds and frost crystallisation creeps in; touch anything and it thaws.
 - **android only (for now)** — built and tested on Android. the ios/desktop/web shells in the tree are untested and unsupported.
 
 ## getting started
