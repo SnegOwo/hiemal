@@ -1,5 +1,5 @@
-import 'package:dal_commons/commons.dart';
-import 'package:dal_commons/dal_commons.dart';
+import 'package:hiemal_commons/commons.dart';
+import 'package:hiemal_commons/hiemal_commons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';

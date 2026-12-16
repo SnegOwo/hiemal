@@ -19,13 +19,14 @@ flutter run -d <device>     # or: flutter emulators --launch <avd>
 ```
 
 No account or API key is needed to browse or use a local profile.
-For MyAnimeList sync/search you need your own MAL panel app credentials:
+MyAnimeList sync/search works out of the box — the app ships a public
+(secretless) MAL client id. Optionally override it with your own MAL panel app:
 
 ```text
-# create these gitignored files with your own keys
-# (copy assets/env.example):
-# assets/n8TN5qDG22PAuP50Il   (bundled env, listed in pubspec assets)
-# assets/local/env.local      (optional override, takes precedence)
+# gitignored, optional (copy assets/env.example); leave MAL_CLIENT_SECRET empty
+# unless you registered a confidential `web` app:
+# assets/n8TN5qDG22PAuP50Il   (bundled env, gitignored — not in pubspec assets)
+# assets/local/env.local      (local override, takes precedence)
 MAL_CLIENT_ID=<yours>
 MAL_CLIENT_SECRET=<yours>
 ```

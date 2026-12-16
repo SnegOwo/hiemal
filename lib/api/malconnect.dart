@@ -8,9 +8,9 @@ import 'package:hiemal/constant.dart';
 import 'package:hiemal/main.dart';
 import 'package:hiemal/cache/cachemanager.dart';
 import 'package:hiemal/user/user.dart';
-import 'package:dal_api/handlers/handler_core.dart';
-import 'package:dal_commons/dal_commons.dart';
-import 'package:dal_commons/dal_commons.dart' as commons;
+import 'package:hiemal_api/handlers/handler_core.dart';
+import 'package:hiemal_commons/hiemal_commons.dart';
+import 'package:hiemal_commons/hiemal_commons.dart' as commons;
 import 'package:html/dom.dart';
 import 'package:html/parser.dart';
 import 'package:http/http.dart' as http;
@@ -24,11 +24,11 @@ class MalConnect {
     String url,
     Map<String, String> headers,
   ) async {
-    final isDalLocal = url.startsWith('http://localhost:8080');
+    final isHiemalLocal = url.startsWith('http://localhost:8080');
     final response = await _options.retry(
       // Make a GET request
       () async {
-        if (isDalLocal) {
+        if (isHiemalLocal) {
           var value = await HandlerCore()
               .handleRequestAsString(Uri.parse(url))
               .timeout(_retryDuration);
@@ -40,7 +40,7 @@ class MalConnect {
       },
       // Retry on SocketException or TimeoutException
       retryIf: (e) {
-        logDal('retrying... on $e');
+        logHiemal('retrying... on $e');
         return e is SocketException || e is TimeoutException;
       },
     );
@@ -64,7 +64,7 @@ class MalConnect {
             await MalAuth.refreshToken();
           }
         } catch (e) {
-          logDal(e);
+          logHiemal(e);
         }
         headers["Authorization"] = user.authResponse!.tokenType! +
             " " +
@@ -81,6 +81,7 @@ class MalConnect {
     Map<String, String>? headers,
     bool withNoHeaders = false,
     bool includeNsfw = true,
+    bool forceNsfw = false,
     bool fromCache = true,
     bool retryOnFail = true,
     bool useTimeout = false,
@@ -88,8 +89,14 @@ class MalConnect {
     int? timeinHours,
   }) async {
     if (user?.pref?.nsfw != null && includeNsfw) {
+      // forceNsfw: the user's own list must be complete — MAL drops entries
+      // flagged grey/black when nsfw=0, so a show the user is watching
+      // disappears from their list (Fool Night). Discovery keeps the pref.
+      final nsfw = forceNsfw || user.pref.nsfw;
+      // paging.next URLs echo the original nsfw=…, so drop it before adding ours.
+      url = url.replaceAll(RegExp(r'[?&]nsfw=\d+'), '');
       String op = Uri.dataFromString(url).queryParameters.isEmpty ? "?" : "&";
-      url = "$url${op}nsfw=${user.pref.nsfw ? '1' : '0'}&fromCache=$fromCache";
+      url = "$url${op}nsfw=${nsfw ? '1' : '0'}&fromCache=$fromCache";
     }
     final cacheKey = url.replaceFirst(RegExp(r'&fromCache=(true|false)$'), '');
 
@@ -97,7 +104,7 @@ class MalConnect {
     dynamic cachedResult;
 
     if (fromCache) {
-      logDal("Cache ->> $url");
+      logHiemal("Cache ->> $url");
       Map<String, dynamic>? _result =
           await CacheManager.instance.getCachedContent(cacheKey);
       if (_result != null) {
@@ -112,7 +119,7 @@ class MalConnect {
         }
       }
     }
-    logDal("API ->> $url");
+    logHiemal("API ->> $url");
     if (headers == null) {
       headers = new Map();
     }
@@ -128,7 +135,7 @@ class MalConnect {
               " " +
               user.authResponse!.accessToken!;
         } catch (e) {
-          logDal(e);
+          logHiemal(e);
         }
       }
     }
@@ -146,7 +153,7 @@ class MalConnect {
       );
       if (response.statusCode == 200) {
         if (timeoutCache) {
-          logDal('from timeoutCache --> $url');
+          logHiemal('from timeoutCache --> $url');
           return cachedResult;
         } else {
           Map<String, dynamic> result =
@@ -162,7 +169,7 @@ class MalConnect {
         return null;
       }
     } catch (e) {
-      logDal(e);
+      logHiemal(e);
       return null;
     }
   }
@@ -175,10 +182,10 @@ class MalConnect {
     Duration? timeoutDuration,
     required Function() onTimeout,
   }) async {
-    final isDalLocal = url.startsWith('http://0.0.0.0:8080');
+    final isHiemalLocal = url.startsWith('http://0.0.0.0:8080');
     if (retryOnFail) {
       return retryGet(url, headers);
-    } else if (isDalLocal) {
+    } else if (isHiemalLocal) {
       var value = await HandlerCore()
           .handleRequestAsString(Uri.parse(url))
           .timeout(_retryDuration);
@@ -223,7 +230,7 @@ class MalConnect {
           await MalAuth.refreshToken();
         }
       } catch (e) {
-        logDal(e);
+        logHiemal(e);
       }
       headers["Authorization"] =
           user.authResponse!.tokenType! + " " + user.authResponse!.accessToken!;
@@ -248,7 +255,7 @@ class MalConnect {
           await MalAuth.refreshToken();
         }
       } catch (e) {
-        logDal(e);
+        logHiemal(e);
       }
       headers["Authorization"] =
           user.authResponse!.tokenType! + " " + user.authResponse!.accessToken!;
@@ -268,10 +275,10 @@ class MalConnect {
     List<int> validCodes = const [200],
   }) async {
     SearchResult? result;
-    logDal('Html --> $url');
+    logHiemal('Html --> $url');
     var response = await retryGet(url, Map());
     if (response == null || !validCodes.contains(response.statusCode)) {
-      logDal(response.body);
+      logHiemal(response.body);
     } else {
       result = fromHtml(parse(response.body));
       result!.fromCache = false;
@@ -289,10 +296,10 @@ class MalConnect {
       String url, commons.Node Function(Document) fromHtml,
       {bool fromCache = false}) async {
     commons.Node? result;
-    logDal(url);
+    logHiemal(url);
     var response = await retryGet(url, Map());
     if (response.statusCode != 200) {
-      logDal(response.body);
+      logHiemal(response.body);
     } else {
       result = fromHtml(parse(response.body));
       result.fromCache = false;
@@ -317,17 +324,17 @@ class MalConnect {
           result: _result,
           timeinHours: timeinHours ?? user.pref.cacheUpdateFrequency[homeIndex],
         )) {
-          logDal("Cache ->> $url");
+          logHiemal("Cache ->> $url");
           _result["url"] = url;
           _result["fromCache"] = true;
           return fromJson(_result);
         }
       }
     }
-    logDal("Hitting ->> $url");
+    logHiemal("Hitting ->> $url");
     var response = await retryGet(url, Map());
     if (response == null || response.statusCode != 200) {
-      logDal(response.body);
+      logHiemal(response.body);
     } else {
       result = fromHtml(parse(response.body));
     }

@@ -25,7 +25,7 @@ import 'package:hiemal/widgets/slivers.dart';
 import 'package:hiemal/widgets/user/charts/distributed_chart.dart';
 import 'package:hiemal/widgets/user/charts/stats_chart.dart';
 import 'package:hiemal/widgets/user/contentlistwidget.dart';
-import 'package:dal_commons/dal_commons.dart';
+import 'package:hiemal_commons/hiemal_commons.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -101,7 +101,7 @@ class _UserStatsScreenState extends State<UserStatsScreen> {
       externalUser =
           await MalUser.fetchExternalUserProfile(widget.username);
     } catch (e) {
-      logDal(e);
+      logHiemal(e);
     }
     if (mounted) setState(() {});
   }

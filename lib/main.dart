@@ -18,8 +18,8 @@ import 'package:hiemal/util/linux_desktop_helper.dart';
 import 'package:hiemal/util/local_profile_service.dart';
 import 'package:hiemal/util/streamutils.dart';
 import 'package:hiemal/widgets/customfuture.dart';
-import 'package:dal_api/dal_local_api.dart';
-import 'package:dal_commons/dal_commons.dart';
+import 'package:hiemal_api/hiemal_local_api.dart';
+import 'package:hiemal_commons/hiemal_commons.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -59,12 +59,13 @@ void restoreBundledEnvKeys(Map<String, String> bundled) {
 void main() async {
   try {
     // Universal Log Config for Hiemal
-    dalLogConfig.debugMode = kDebugMode;
-    await dotenv.load(fileName: 'assets/n8TN5qDG22PAuP50Il');
-    // Own MAL app registration wins over the bundled upstream one (whose
-    // consent screen says "DailyAL"): put MAL_CLIENT_ID /
-    // MAL_CLIENT_SECRET from your own MAL panel app into the gitignored
-    // assets/local/env.local. Absent file = bundled fallback, unchanged.
+    hiemalLogConfig.debugMode = kDebugMode;
+    await dotenv.load(
+        fileName: 'assets/n8TN5qDG22PAuP50Il', isOptional: true);
+    // An own MAL app registration overrides the bundled public client id:
+    // put MAL_CLIENT_ID (and MAL_CLIENT_SECRET only for a BYO `web` app)
+    // into the gitignored assets/local/env.local. Absent file = bundled
+    // public client, unchanged.
     try {
       final bundled = Map<String, String>.from(dotenv.env);
       await dotenv.load(
@@ -75,7 +76,8 @@ void main() async {
     } catch (_) {
       // Empty/unreadable override: load() cleared env before failing,
       // so restore the bundled values.
-      await dotenv.load(fileName: 'assets/n8TN5qDG22PAuP50Il');
+      await dotenv.load(
+          fileName: 'assets/n8TN5qDG22PAuP50Il', isOptional: true);
     }
     Environment.i.malClientId = CredMal.clientId;
     WidgetsFlutterBinding.ensureInitialized();
@@ -96,10 +98,10 @@ void main() async {
   // Run the API inside the app: no server hosting is needed.
   try {
     if (!kIsWeb) {
-      await DalLocalApi.i.runApp();
+      await HiemalLocalApi.i.runApp();
     }
   } catch (e) {
-    logDal('Local API could not start: $e');
+    logHiemal('Local API could not start: $e');
   }
 
   Node? node;
@@ -230,7 +232,7 @@ class MyApp extends StatelessWidget {
                 } catch (e) {}
                 return MaterialPageRoute(
                   builder: (context) => CFutureBuilder<Widget>(
-                    future: DalPathUtils.resolveRoute(
+                    future: HiemalPathUtils.resolveRoute(
                       route.name,
                       fromExistingScreen: fromExistingScreen,
                     ),

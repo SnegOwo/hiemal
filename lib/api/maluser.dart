@@ -7,7 +7,7 @@ import 'package:hiemal/constant.dart';
 import 'package:hiemal/main.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:hiemal/widgets/search/filtermodal.dart';
-import 'package:dal_commons/dal_commons.dart';
+import 'package:hiemal_commons/hiemal_commons.dart';
 
 class MalUser {
   static Future<UserProf> getUserInfo(
@@ -165,7 +165,7 @@ class MalUser {
         return MyAnimeListStatus.fromJson(jsonDecode(response.body));
       }
     } catch (e) {
-      logDal(e);
+      logHiemal(e);
     }
     return null;
   }
@@ -207,7 +207,7 @@ class MalUser {
     if (response.statusCode == 200 && response.body != null) {
       return MyMangaListStatus.fromJson(jsonDecode(response.body));
     } else {
-      logDal(response.body);
+      logHiemal(response.body);
     }
     return null;
   }
@@ -267,7 +267,7 @@ class MalUser {
     }
 
     return SearchResult.fromJson(
-      await MalConnect.getContent(url, fromCache: fromCache),
+      await MalConnect.getContent(url, fromCache: fromCache, forceNsfw: true),
       category: category,
     );
   }
@@ -314,7 +314,7 @@ class MalUser {
         return true;
       }
     } catch (e) {
-      logDal(e);
+      logHiemal(e);
     }
     return false;
   }
@@ -351,7 +351,7 @@ class MalUser {
     List<BaseNode> allNodes = [];
     final firstResult = SearchResult.fromJson(
         await MalConnect.getContent(url,
-            retryOnFail: false, fromCache: fromCache),
+            retryOnFail: false, fromCache: fromCache, forceNsfw: true),
         category: category);
     if (!nullOrEmpty(firstResult.data)) {
       allNodes.addAll(firstResult.data?.toList() ?? []);
@@ -362,7 +362,7 @@ class MalUser {
     while (nextUrl != null && nextUrl.isNotBlank) {
       final nextResult = SearchResult.fromJson(
           await MalConnect.getContent(nextUrl,
-              retryOnFail: false, fromCache: fromCache),
+              retryOnFail: false, fromCache: fromCache, forceNsfw: true),
           category: category);
       nextUrl = nextResult.paging?.next;
       final list = nextResult.data?.toList() ?? [];

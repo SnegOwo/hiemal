@@ -63,23 +63,22 @@ Third-party data sources kept on purpose:
 
 Everything else talks only to MyAnimeList or your own `dal-rust-api` server.
 
-## MAL app registration (login shows "DailyAL")
+## MAL app registration (login shows "Hiemal")
 
-The bundled MAL client_id is the upstream DailyAL registration, so MAL's
-consent screen asks to connect "DailyAL", not Hiemal. Code cannot rename
-someone else's MAL registration. To use your own:
+The bundled MAL client id is Hiemal's own **public** app (App Type `other`), so
+MAL's consent screen asks to connect "Hiemal" and no client secret exists
+anywhere. To use your own registration instead:
 
 1. On myanimelist.net, open your API panel (`panel.php?go=api`) and create
-   an application named **Hiemal** with TWO redirect URIs (one per line,
-   keep the existing localhost line):
+   an application named **Hiemal**, App Type `other` (public — no secret), with
+   TWO redirect URIs (one per line, keep the existing localhost line):
    `http://localhost:8585/callback` (desktop/web, `CredMal.registeredRedirectUri`)
    and `com.sneg.hiemal://login-callback` (mobile, `CredMal.mobileRedirectUri`).
-2. Copy the new client_id and client_secret into a local file
+2. Copy the new client_id into a local file
    `assets/local/env.local` (gitignored, never commit it):
 
    ```
    MAL_CLIENT_ID=<yours>
-   MAL_CLIENT_SECRET=<yours>
    ```
 
 3. Rebuild/reinstall the app (`flutter run` or a new APK): `main.dart`

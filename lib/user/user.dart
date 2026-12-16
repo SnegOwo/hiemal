@@ -8,8 +8,8 @@ import 'package:hiemal/theme/themedata.dart';
 import 'package:hiemal/user/hompagepref.dart';
 import 'package:hiemal/user/userpref.dart';
 import 'package:hiemal/util/homepageutils.dart';
-import 'package:dal_api/dal_local_api.dart';
-import 'package:dal_commons/dal_commons.dart';
+import 'package:hiemal_api/hiemal_local_api.dart';
+import 'package:hiemal_commons/hiemal_commons.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -43,8 +43,16 @@ class User with ChangeNotifier {
 
   static Future<User> getInstance() async {
     var sharedPref = await SharedPreferences.getInstance();
-    User newUser =
-        User.fromJson(jsonDecode(sharedPref.getString("user") ?? "{}"));
+    final raw = sharedPref.getString("user");
+    User newUser;
+    try {
+      newUser = User.fromJson(raw == null ? null : jsonDecode(raw));
+    } catch (e) {
+      // A payload saved by an older build can hold values this one no longer
+      // parses; never let it blank the app (keys survive, next save rewrites).
+      logHiemal('stored user unreadable, starting from defaults: $e');
+      newUser = User.fromJson(null);
+    }
     if (!kIsWeb) {
       newUser.authResponse = await _getAuthResponse();
     }
@@ -53,8 +61,13 @@ class User with ChangeNotifier {
 
   static Future<AuthResponse> _getAuthResponse() async {
     var ss = FlutterSecureStorage();
-    return AuthResponse.fromJson(
-        jsonDecode(await ss.read(key: "authResponse") ?? "{}"));
+    try {
+      return AuthResponse.fromJson(
+          jsonDecode(await ss.read(key: "authResponse") ?? "{}"));
+    } catch (e) {
+      logHiemal('stored auth response unreadable: $e');
+      return AuthResponse.fromJson({});
+    }
   }
 
   Future<User> runPostInitialization() async {
@@ -93,7 +106,7 @@ class User with ChangeNotifier {
     if (!kIsWeb && updateAuth) {
       await ss.write(key: "authResponse", value: jsonEncode(this.authResponse));
     }
-    if (kDebugMode) logDal("Updated User Instance -> ${this.toJson()}");
+    if (kDebugMode) logHiemal("Updated User Instance -> ${this.toJson()}");
     if (shouldNotify) {
       notifyListeners();
     }
@@ -140,6 +153,9 @@ class User with ChangeNotifier {
   }
 
   static AuthStatus getAuthStatus(int index) {
+    if (index < 0 || index >= AuthStatus.values.length) {
+      return AuthStatus.UNAUTHENTICATED;
+    }
     final status = AuthStatus.values.elementAt(index);
     return status == AuthStatus.INPROGRESS
         ? AuthStatus.UNAUTHENTICATED

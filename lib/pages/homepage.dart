@@ -23,8 +23,8 @@ import 'package:hiemal/widgets/hiemal/section_header.dart';
 import 'package:hiemal/widgets/homeappbar.dart';
 import 'package:hiemal/widgets/loading/skeleton.dart';
 import 'package:hiemal/widgets/user/contentlistwidget.dart';
-import 'package:dal_commons/commons.dart';
-import 'package:dal_commons/dal_commons.dart';
+import 'package:hiemal_commons/commons.dart';
+import 'package:hiemal_commons/hiemal_commons.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
@@ -389,7 +389,7 @@ class _ContentHomeWidgetState extends State<ContentHomeWidget>
         });
       }
     } catch (e) {
-      logDal(e);
+      logHiemal(e);
       if (mounted && content == null) setState(() => _failed = true);
     }
   }

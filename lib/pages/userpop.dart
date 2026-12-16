@@ -21,7 +21,7 @@ import 'package:hiemal/widgets/avatarwidget.dart';
 import 'package:hiemal/widgets/customfuture.dart';
 import 'package:hiemal/widgets/hiemal/fade_strip.dart';
 import 'package:hiemal/widgets/shimmecolor.dart';
-import 'package:dal_commons/commons.dart';
+import 'package:hiemal_commons/commons.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:flutter/material.dart';
 
@@ -960,7 +960,7 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
       await UserProfService.i.removeImage(id);
       return true;
     } catch (e) {
-      logDal(e);
+      logHiemal(e);
     }
 
     return false;
@@ -986,7 +986,7 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
       await UserProfService.i.saveImage(id, bytes, extension);
       return true;
     } catch (e) {
-      logDal(e);
+      logHiemal(e);
     }
 
     return false;

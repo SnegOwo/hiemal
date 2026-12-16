@@ -1,1 +1,1 @@
-web: ./target/release/dal-rust-api
+web: ./target/release/hiemal-rust-api

@@ -4,8 +4,15 @@ import 'package:hiemal/screens/contentdetailedscreen.dart';
 import 'package:hiemal/screens/generalsearchscreen.dart';
 import 'package:hiemal/user/anime_manga_pref.dart';
 import 'package:hiemal/user/hompagepref.dart';
-import 'package:dal_commons/commons.dart';
+import 'package:hiemal_commons/commons.dart';
 import 'package:flutter/services.dart';
+
+/// Index into [values] from persisted json, clamped to a valid entry: an
+/// enum that shrank between builds must not crash startup.
+T enumAt<T>(List<T> values, dynamic index, T fallback) {
+  final i = index is int ? index : int.tryParse('$index') ?? 0;
+  return (i >= 0 && i < values.length) ? values[i] : fallback;
+}
 
 class UserPreferences {
   List<int> cacheUpdateFrequency;
@@ -209,7 +216,7 @@ class UserPreferences {
           _animeMangaPagePreferences = AnimeMangaPagePreferences.fromJson(
               json['animeMangaPagePreferences']);
         } catch (e) {
-          logDal(e);
+          logHiemal(e);
         }
       }
     }
@@ -247,13 +254,14 @@ class UserPreferences {
             userPageMangaSortType:
                 json['userPageMangaSortType'] ?? 'list_updated_at',
             defaultDisplayType:
-                DisplayType.values.elementAt(json['defaultDisplayType'] ?? 0),
+                enumAt(DisplayType.values, json['defaultDisplayType'], DisplayType.list_vert),
             homePageTileSize: json['homePageTileSize'] != null
-                ? HomePageTileSize.values.elementAt(json['homePageTileSize'])
+                ? enumAt(HomePageTileSize.values, json['homePageTileSize'],
+                    HomePageTileSize.l)
                 : HomePageTileSize.l,
             firstTimePref: FirstTimePref.fromJson(json['firstTimePref']),
-            preferredAnimeTitle: TitleLang.values
-                .elementAt(json['preferredAnimeTitle'] ?? TitleLang.ro.index),
+            preferredAnimeTitle: enumAt(TitleLang.values,
+                json['preferredAnimeTitle'], TitleLang.ro),
             startUpPage: min(json['startUpPage'] ?? 0, 7),
             // Migrate from old startUpPage if new fields don't exist.
             // Unset means a fresh install: open on the list tab (2).

@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:hiemal/api/dalapi.dart';
+import 'package:hiemal/api/hiemalapi.dart';
 import 'package:hiemal/api/malapi.dart';
 import 'package:hiemal/api/maluser.dart';
 import 'package:hiemal/cache/dubinfomanager.dart';
@@ -31,8 +31,8 @@ import 'package:hiemal/widgets/home/animecard.dart';
 import 'package:hiemal/widgets/listsortfilter.dart';
 import 'package:hiemal/widgets/user/customizedlist.dart';
 import 'package:hiemal/widgets/web/c_webview.dart';
-import 'package:dal_commons/commons.dart';
-import 'package:dal_commons/dal_commons.dart';
+import 'package:hiemal_commons/commons.dart';
+import 'package:hiemal_commons/hiemal_commons.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
@@ -680,7 +680,7 @@ class _ContentAllWidgetState extends State<ContentAllWidget>
             (contentTypes.contains(widget.category) ||
                 widget.category.equals('news')))
         ? CFutureBuilder(
-            future: DalApi.i.scheduleForMalIds,
+            future: HiemalApi.i.scheduleForMalIds,
             loadingChild: _buildAnimeGridCard(null, nsv, context),
             done: (AsyncSnapshot<Map<int, ScheduleData>> data) =>
                 _buildAnimeGridCard(data.data, nsv, context),
@@ -1711,7 +1711,7 @@ Widget countdownWidget({
 
 Widget usingScheduler(int id, Widget Function(ScheduleData) widget) {
   return CFutureBuilder<Map<int, ScheduleData>>(
-    future: DalApi.i.scheduleForMalIds,
+    future: HiemalApi.i.scheduleForMalIds,
     loadingChild: SB.z,
     done: (sn) {
       ScheduleData? data;
@@ -1725,7 +1725,7 @@ Widget usingScheduler(int id, Widget Function(ScheduleData) widget) {
 }
 
 Widget usingSyncScheduler(int id, Widget Function(ScheduleData) widget) {
-  final data = DalApi.i.scheduleForMalIdsSync[id];
+  final data = HiemalApi.i.scheduleForMalIdsSync[id];
   return data == null ? SB.z : widget(data);
 }
 
