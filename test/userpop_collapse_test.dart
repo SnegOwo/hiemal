@@ -103,8 +103,7 @@ void main() {
                           isSelf: true, isFullScreen: true),
                     ),
                   )
-                : const UserPopSlideOpenPage(
-                    isSelf: true, isFullScreen: true),
+                : const UserPopSlideOpenPage(isSelf: true, isFullScreen: true),
           ));
           for (var i = 0; i < 30; i++) {
             await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -131,11 +130,7 @@ void main() {
     expect(_appBarHeight(tester), 226);
     // Single name inside the header at offset 0 (no duplicate).
     expect(_inAppBar(find.text('tester')), findsOneWidget);
-    expect(
-        tester
-            .widget<Text>(_inAppBar(find.text('tester')))
-            .style!
-            .fontSize,
+    expect(tester.widget<Text>(_inAppBar(find.text('tester'))).style!.fontSize,
         24);
     expect(_inAppBar(find.textContaining('USR 7')), findsOneWidget);
     // Expanded name sits in the banner area (above the 146dp tab top),
@@ -149,8 +144,8 @@ void main() {
     final pill = find.byKey(const ValueKey('userpop-settings-pill'));
     expect(pill, findsOneWidget);
     expect(_ancestorOpacity(tester, pill), 1.0);
-    expect(find.byKey(const ValueKey('userpop-collapsed-avatar')),
-        findsNothing);
+    expect(
+        find.byKey(const ValueKey('userpop-collapsed-avatar')), findsNothing);
     // Single identity page-wide at expanded offset: exactly one visible
     // avatar (header) and one visible name; no stats identity card.
     expect(find.byType(ProfileIdentity), findsNothing);
@@ -184,8 +179,8 @@ void main() {
     expect(widths.reduce((a, b) => a < b ? a : b), lessThan(40.5),
         reason: 'pulse should return near 40dp (samples $widths)');
     // Mini avatar stays static-sized when it appears.
-    expect(find.byKey(const ValueKey('userpop-collapsed-avatar')),
-        findsNothing);
+    expect(
+        find.byKey(const ValueKey('userpop-collapsed-avatar')), findsNothing);
     expect(_headerExceptions(tester), isEmpty);
   });
 
@@ -208,7 +203,8 @@ void main() {
       (tester) async {
     await _pumpProfile(tester, 400);
 
-    await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -400));
+    await tester.drag(
+        find.byType(CustomScrollView).first, const Offset(0, -400));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
 
@@ -216,11 +212,7 @@ void main() {
     // overlays the body below the painted bar).
     expect(_appBarHeight(tester), 114);
     expect(_inAppBar(find.text('tester')), findsOneWidget);
-    expect(
-        tester
-            .widget<Text>(_inAppBar(find.text('tester')))
-            .style!
-            .fontSize,
+    expect(tester.widget<Text>(_inAppBar(find.text('tester'))).style!.fontSize,
         16);
     // Pills faded out by the collapse distance.
     expect(
@@ -252,6 +244,9 @@ void main() {
     expect(pageView.controller!.page, 1);
     while (tester.takeException() != null) {}
     expect(_headerExceptions(tester), isEmpty);
+    // Keeping the stats tab alive can start one more cached-image request
+    // while the profile is open; clear its cleanup timer before teardown.
+    await tester.pump(const Duration(seconds: 11));
   });
 
   testWidgets('name never overlaps either avatar at any collapse offset',
@@ -265,7 +260,8 @@ void main() {
         of: find.byType(PageView), matching: find.byType(Scrollable));
     Finder? innerVertical;
     for (final candidate in innerFinder.evaluate()) {
-      if (tester.widget<Scrollable>(find.byWidget(candidate.widget))
+      if (tester
+              .widget<Scrollable>(find.byWidget(candidate.widget))
               .axisDirection ==
           AxisDirection.down) {
         innerVertical = find.byWidget(candidate.widget);
@@ -315,7 +311,8 @@ void main() {
     expect(_appBarHeight(tester), 226);
     expect(_headerExceptions(tester), isEmpty);
 
-    await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -400));
+    await tester.drag(
+        find.byType(CustomScrollView).first, const Offset(0, -400));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(_inAppBar(find.text('tester')), findsOneWidget);
@@ -334,9 +331,8 @@ void main() {
     // (no extra blank band beyond it).
     final toggleText = find.text('Anime');
     expect(toggleText, findsOneWidget);
-    final toggleBox = find
-        .ancestor(of: toggleText, matching: find.byType(Container))
-        .first;
+    final toggleBox =
+        find.ancestor(of: toggleText, matching: find.byType(Container)).first;
     final toggleRect = tester.getRect(toggleBox);
     expect(toggleRect.height, 48);
     final gap = toggleRect.top - _appBarHeight(tester);
@@ -349,8 +345,7 @@ void main() {
     // Tappable at rest: tapping Manga slides the thumb.
     final thumb = find.descendant(
         of: toggleBox, matching: find.byType(AnimatedPositioned));
-    final leftBefore =
-        tester.widget<AnimatedPositioned>(thumb).left;
+    final leftBefore = tester.widget<AnimatedPositioned>(thumb).left;
     await tester.tap(find.text('Manga'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
@@ -360,17 +355,18 @@ void main() {
 
     // Collapse fully: pills fade to 0 and must not hit-test (they sit
     // over the mini bar at this state, where the name now lives).
-    await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -400));
+    await tester.drag(
+        find.byType(CustomScrollView).first, const Offset(0, -400));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
     expect(_appBarHeight(tester), 114);
     final pill = find.byKey(const ValueKey('userpop-settings-pill'));
     expect(_ancestorOpacity(tester, pill), 0.0);
-    final ignorer = find.ancestor(
-        of: pill, matching: find.byType(IgnorePointer));
+    final ignorer =
+        find.ancestor(of: pill, matching: find.byType(IgnorePointer));
     expect(tester.widget<IgnorePointer>(ignorer.first).ignoring, isTrue);
-    final pillGesture = find.ancestor(
-        of: pill, matching: find.byType(GestureDetector));
+    final pillGesture =
+        find.ancestor(of: pill, matching: find.byType(GestureDetector));
     final pillGestureRender = tester.renderObject(pillGesture.first);
     final hitTargets = tester
         .hitTestOnBinding(tester.getCenter(pill))
@@ -379,6 +375,9 @@ void main() {
     expect(hitTargets, isNot(contains(pillGestureRender)),
         reason: 'faded pill must not be hit-testable when collapsed');
     expect(_headerExceptions(tester), isEmpty);
+    await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await tester.pump(const Duration(seconds: 11));
   });
 
   testWidgets('rest: Anime/Manga toggle rect clears the below-bar fade',

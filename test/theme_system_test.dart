@@ -193,7 +193,7 @@ void main() {
     );
   });
 
-  testWidgets('bottom nav capsule is solid frosted pill with shadow',
+  testWidgets('bottom nav capsule is opaque pill with shadow',
       (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData(brightness: Brightness.light),
@@ -219,11 +219,11 @@ void main() {
       find.byWidgetPredicate(
         (w) =>
             w is Container &&
-            w.color == HiemalPalette.light.drift.withValues(alpha: .94),
+            w.color == HiemalPalette.light.drift,
       ),
       findsOneWidget,
     );
-    expect(find.byType(BackdropFilter), findsOneWidget);
+    expect(find.byType(BackdropFilter), findsNothing);
   });
 
   testWidgets('theme settings exposes bg image, dithering and glass toggles',

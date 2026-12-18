@@ -83,8 +83,7 @@ class _IntroScreenState extends State<IntroScreen>
           _isPrivate = true;
           // An old/corrupt profile may carry an empty name: treat it as
           // not created so the user must enter one before continuing.
-          _profileCreated =
-              '${profile['name'] ?? ''}'.trim().isNotEmpty;
+          _profileCreated = '${profile['name'] ?? ''}'.trim().isNotEmpty;
           _nameController.text = '${profile['name'] ?? ''}';
           _avatar = '${profile['avatar'] ?? 'person'}';
           _pickedPicture = avatar?.path;
@@ -899,7 +898,12 @@ class _IntroScreenState extends State<IntroScreen>
         _profile?.picture != null
             ? ClipOval(
                 child: Image.network(_profile!.picture!,
-                    width: 54, height: 54, fit: BoxFit.cover))
+                    width: 54,
+                    height: 54,
+                    fit: BoxFit.cover,
+                    cacheWidth: (54 * MediaQuery.devicePixelRatioOf(context))
+                        .ceil()
+                        .clamp(64, 256)))
             : CircleAvatar(
                 radius: 27,
                 backgroundColor: scheme.snowbank,
@@ -1320,8 +1324,7 @@ class _SyncSweepState extends State<_SyncSweep>
     super.didUpdateWidget(oldWidget);
     if (!widget.enabled) {
       _ctrl.stop();
-    } else if (!_ctrl.isAnimating &&
-        !HiemalMotion.reduceMotion(context)) {
+    } else if (!_ctrl.isAnimating && !HiemalMotion.reduceMotion(context)) {
       _ctrl.repeat();
     }
   }

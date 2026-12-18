@@ -15,6 +15,7 @@ import 'package:hiemal/screens/plainscreen.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:hiemal/util/local_profile_service.dart';
+import 'package:hiemal/util/image_decode.dart';
 import 'package:hiemal/util/streamutils.dart';
 import 'package:hiemal/widgets/avatarwidget.dart';
 import 'package:hiemal/widgets/common/image_preview.dart';
@@ -28,6 +29,7 @@ import 'package:hiemal/widgets/hiemal/pressable.dart';
 import 'package:hiemal/widgets/hiemal/stagger.dart';
 import 'package:hiemal/widgets/slivers.dart';
 import 'package:hiemal/widgets/user/signinpage.dart';
+import 'package:hiemal/widgets/user/profile_ticker_gate.dart';
 import 'package:hiemal/widgets/user/stats_screen.dart';
 import 'package:hiemal/widgets/user/user_header.dart';
 import 'package:hiemal/widgets/will_pop_widget.dart';
@@ -115,9 +117,7 @@ PreferredSize profileHeaderWidget({
                               profileHeaders, pageController, onTabTap)),
                   ]),
                   AnimatedPositioned(
-                    duration: reduce
-                        ? Duration.zero
-                        : const Duration(milliseconds: 320),
+                    duration: reduce ? Duration.zero : HiemalMotion.standard,
                     curve: Curves.easeInOut,
                     left: slot * (currentPage + .5) - 10,
                     bottom: 2,
@@ -138,8 +138,12 @@ PreferredSize profileHeaderWidget({
   );
 }
 
-Widget _profileTab(int i, bool active, HiemalPalette palette,
-    List<UserProfileType> headers, PageController pageController,
+Widget _profileTab(
+    int i,
+    bool active,
+    HiemalPalette palette,
+    List<UserProfileType> headers,
+    PageController pageController,
     ValueChanged<int>? onTabTap) {
   final color = active ? palette.glacier : palette.flurry;
   return HiemalStagger(
@@ -155,7 +159,7 @@ Widget _profileTab(int i, bool active, HiemalPalette palette,
               } else {
                 pageController.animateToPage(
                   i,
-                  duration: const Duration(milliseconds: 320),
+                  duration: HiemalMotion.standard,
                   curve: const Cubic(0.22, 1, 0.36, 1),
                 );
               }
@@ -212,6 +216,7 @@ class UserProfilePage extends StatefulWidget {
 class _UserProfilePageState extends State<UserProfilePage> {
   late PageController _pageController;
   late StreamListener<int> _pageListner;
+  final ValueNotifier<int> _currentPage = ValueNotifier(0);
   String category = 'anime';
   List<UserProfileType> get _profileHeaders => widget.isSelf
       ? profileHeaders
@@ -238,6 +243,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
     super.dispose();
     _pageListner.dispose();
     _pageController.dispose();
+    _currentPage.dispose();
     _controller.dispose();
   }
 
@@ -419,6 +425,10 @@ class _UserProfilePageState extends State<UserProfilePage> {
                     width: height,
                     height: height,
                     fit: BoxFit.cover,
+                    memCacheWidth:
+                        (height * MediaQuery.devicePixelRatioOf(context))
+                            .ceil()
+                            .clamp(64, 256),
                   ),
           ),
         ),
@@ -632,7 +642,11 @@ class _UserProfilePageState extends State<UserProfilePage> {
             child: Ink(
                 decoration: BoxDecoration(
               image: DecorationImage(
-                image: CachedNetworkImageProvider(url),
+                image: CachedNetworkImageProvider(
+                  url,
+                  maxWidth: decodeWidthFor(context,
+                      width: MediaQuery.sizeOf(context).width, height: 140),
+                ),
                 fit: BoxFit.cover,
               ),
             )),
@@ -644,11 +658,17 @@ class _UserProfilePageState extends State<UserProfilePage> {
 
   Widget _body(String username) {
     return PageView.builder(
-      onPageChanged: (value) => _pageListner.update(value),
+      onPageChanged: (value) {
+        _currentPage.value = value;
+        _pageListner.update(value);
+      },
       controller: _pageController,
       itemCount: _profileHeaders.length,
-      itemBuilder: (context, index) =>
-          _profileHeaders[index].widget(username, widget.isSelf, null),
+      itemBuilder: (context, index) => ProfileTickerGate(
+        currentPage: _currentPage,
+        page: index,
+        child: _profileHeaders[index].widget(username, widget.isSelf, null),
+      ),
     );
   }
 }

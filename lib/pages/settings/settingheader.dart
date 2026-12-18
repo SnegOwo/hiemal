@@ -13,29 +13,29 @@ class SettingsViewport extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      // Solid frost (+ grain) in both brightnesses: never a photo behind
-      // the glass, so light mode gets no dark band. Glass off just drops
-      // the blur layer and leaves the solid frost surface.
-      RepaintBoundary(
-        child: Background(context: context, forceFrost: true),
-      ),
-      if (user.pref.glassEnabled)
-        // The blur only frosts the static background, so keep it in its own
-        // repaint boundary below the content: inside the scrolling child it
-        // re-blurred the whole viewport every frame.
-        RepaintBoundary(
-          child: ClipRect(
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-              child: const SizedBox.expand(),
-            ),
+        fit: StackFit.expand,
+        children: [
+          // Solid frost (+ grain) in both brightnesses: never a photo behind
+          // the glass, so light mode gets no dark band. Glass off just drops
+          // the blur layer and leaves the solid frost surface.
+          RepaintBoundary(
+            child: Background(context: context, forceFrost: true),
           ),
-        ),
-      FrostIdleOverlay(child: child),
-    ],
-  );
+          if (user.pref.glassEnabled)
+            // The blur only frosts the static background, so keep it in its own
+            // repaint boundary below the content: inside the scrolling child it
+            // re-blurred the whole viewport every frame.
+            RepaintBoundary(
+              child: ClipRect(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                  child: const SizedBox.expand(),
+                ),
+              ),
+            ),
+          FrostIdleOverlay(child: child),
+        ],
+      );
 }
 
 class SettingHeader extends StatelessWidget {
@@ -45,11 +45,15 @@ class SettingHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsetsDirectional.fromSTEB(inset, 12, 0, 10),
-    child: Text(label, style: TextStyle(fontFamily: 'Geist', fontSize: 17,
-        fontWeight: FontWeight.w700, letterSpacing: .2,
-        color: HiemalPalette.of(context).flurry)),
-  );
+        padding: EdgeInsetsDirectional.fromSTEB(inset, 12, 0, 10),
+        child: Text(label,
+            style: TextStyle(
+                fontFamily: 'Geist',
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                letterSpacing: .2,
+                color: HiemalPalette.of(context).flurry)),
+      );
 }
 
 class SettingsSliverHeader extends StatelessWidget {
@@ -90,8 +94,11 @@ class SettingsSliverHeader extends StatelessWidget {
         title: Text(
           title ?? '',
           textAlign: TextAlign.center,
-          style: TextStyle(fontFamily: 'Geist', fontSize: 22,
-              fontWeight: FontWeight.w700, color: HiemalPalette.of(context).glacier),
+          style: TextStyle(
+              fontFamily: 'Geist',
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              color: HiemalPalette.of(context).glacier),
         ),
         centerTitle: true,
         backgroundColor: Colors.transparent,
@@ -103,8 +110,7 @@ class SettingsSliverHeader extends StatelessWidget {
             ? HiemalFadeStrip.bottomFade()
             : PreferredSize(
                 preferredSize: Size(double.infinity,
-                    bottom!.preferredSize.height +
-                        HiemalFadeStrip.defaultTail),
+                    bottom!.preferredSize.height + HiemalFadeStrip.defaultTail),
                 child: HiemalFadeStrip(
                   pinned: true,
                   edgeFade: false,

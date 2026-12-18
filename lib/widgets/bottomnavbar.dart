@@ -1,5 +1,4 @@
 import 'dart:math';
-import 'dart:ui' show ImageFilter;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:hiemal/api/maluser.dart';
@@ -12,6 +11,15 @@ import 'package:hiemal/widgets/customfuture.dart';
 
 import 'package:hiemal_commons/hiemal_commons.dart';
 import 'package:flutter/material.dart';
+
+/// The two states of one nav glyph: an outline when idle, the filled rounded
+/// glyph when selected. Both are mounted and crossfade, so lighting a tab
+/// never shows an empty frame while its active icon resolves.
+class _NavGlyph {
+  const _NavGlyph(this.outline, this.filled);
+  final IconData outline;
+  final IconData filled;
+}
 
 class BottomNavBar extends StatefulWidget {
   final int startIndex;
@@ -49,18 +57,15 @@ class _BottomNavBarState extends State<BottomNavBar> {
   @override
   Widget build(BuildContext context) {
     final palette = HiemalPalette.of(context);
-    // One filled rounded glyph set at a single 24dp size (see _navItem);
-    // the profile tab keeps the user's picture, not a glyph.
-    final items = <Widget>[
-      const Icon(Icons.home_rounded),
-      // Single bubble: its tail sits bottom-left, pulling the glyph's
-      // visual weight left/down; nudge so the bubble reads centered.
-      Transform.translate(
-          offset: const Offset(1.0, -0.5),
-          child: const Icon(Icons.chat_bubble_rounded)),
-      const Icon(Icons.format_list_bulleted_rounded),
-      const Icon(Icons.explore_rounded),
-      _userProfileWidget(pageIndex == 4, palette),
+    // Outline/filled pairs at one 24dp size (see _navItem); the profile tab
+    // keeps the user's picture when one is available.
+    const items = <_NavGlyph>[
+      _NavGlyph(Icons.home_outlined, Icons.home_rounded),
+      _NavGlyph(Icons.chat_bubble_outline_rounded, Icons.chat_bubble_rounded),
+      _NavGlyph(Icons.format_list_bulleted_outlined,
+          Icons.format_list_bulleted_rounded),
+      _NavGlyph(Icons.explore_outlined, Icons.explore_rounded),
+      _NavGlyph(Icons.account_circle_outlined, Icons.account_circle_rounded),
     ];
     // Solid pill: blur first, then the drift fill over it (BackdropFilter
     // under the fill, so the fill is what reads — a blur over the fill lets
@@ -68,7 +73,6 @@ class _BottomNavBarState extends State<BottomNavBar> {
     // fully opaque. Single outline: the 1px rime border (alpha .6) is the
     // foreground decoration on this exact capsule, shadow follows the
     // same bounds; the row keeps its 8dp side inset via padding below.
-    final glass = user.pref.glassEnabled;
     final grain = user.pref.grainEnabled
         ? _PillGrainPainter(Theme.of(context).colorScheme.onSurface)
         : null;
@@ -90,105 +94,141 @@ class _BottomNavBarState extends State<BottomNavBar> {
       ),
       child: ClipRRect(
         borderRadius: HiemalShape.pill,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            if (glass)
-              RepaintBoundary(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 11, sigmaY: 11),
-                  child: const SizedBox.expand(),
+        child: RepaintBoundary(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned.fill(child: Container(color: palette.drift)),
+              if (grain != null)
+                // The pill slides above this layer. Without its own boundary
+                // the ~3.7k dither rects were re-recorded on every slide frame.
+                Positioned.fill(
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      isComplex: true,
+                      willChange: false,
+                      painter: grain,
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
                 ),
-              ),
-            Positioned.fill(
-              child: Container(
-                color: palette.drift.withValues(alpha: glass ? .94 : 1),
-              ),
-            ),
-            if (grain != null)
-              CustomPaint(painter: grain, child: const SizedBox.expand()),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  // Fractions of the row width, not pixels: the row already excludes
-                  // the capsule's 8dp horizontal padding, so this holds at any width.
-                  final slot = constraints.maxWidth / items.length;
-                  return Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      // Equal-width slots: each item's center is exactly
-                      // slot * (i + .5), the same axis the indicator uses below.
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          for (var i = 0; i < items.length; i++)
-                            Expanded(child: _navItem(i, items[i], palette)),
-                        ],
-                      ),
-                      AnimatedPositioned(
-                        // Same 320ms easeInOut as TabSwitchTransition, so the
-                        // indicator slides between slot centers in sync with it.
-                        duration: HiemalMotion.reduceMotion(context)
-                            ? Duration.zero
-                            : const Duration(milliseconds: 320),
-                        curve: Curves.easeInOut,
-                        left: slot * (pageIndex + .5) - 10,
-                        bottom: 0,
-                        child: Container(
-                          width: 20,
-                          height: 3,
-                          decoration: BoxDecoration(
-                            color: palette.glacier,
-                            borderRadius: HiemalShape.pill,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    // Fractions of the row width, not pixels: the row already excludes
+                    // the capsule's 8dp horizontal padding, so this holds at any width.
+                    final slot = constraints.maxWidth / items.length;
+                    return Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        // One soft pill glides between the equal slots. It is
+                        // painted underneath the icons so the selected glyph
+                        // stays crisp while the fill travels.
+                        AnimatedPositioned(
+                          duration: HiemalMotion.reduceMotion(context)
+                              ? Duration.zero
+                              : HiemalMotion.standard,
+                          curve: HiemalMotion.inOut,
+                          left: slot * (pageIndex + .5) - 17,
+                          top: 13,
+                          child: IgnorePointer(
+                            child: Container(
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: palette.glacier.withValues(alpha: .92),
+                                borderRadius: HiemalShape.pill,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: .22),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
-                  );
-                },
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var i = 0; i < items.length; i++)
+                              Expanded(child: _navItem(i, items[i], palette)),
+                          ],
+                        ),
+                      ],
+                    );
+                  },
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
-        child: capsule,
+    return RepaintBoundary(
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+          child: capsule,
+        ),
       ),
     );
   }
 
-  Widget _navItem(int index, Widget icon, HiemalPalette palette) {
+  Widget _navItem(int index, _NavGlyph glyph, HiemalPalette palette) {
     final selected = pageIndex == index;
+    final reduce = HiemalMotion.reduceMotion(context);
+    final duration = reduce ? Duration.zero : HiemalMotion.reveal;
+    final ink =
+        selected ? palette.frost : palette.glacier.withValues(alpha: .75);
+    final showAvatar = index == 4 &&
+        user.status == AuthStatus.AUTHENTICATED &&
+        !LocalProfileService.i.useLocal;
+    final Widget visual = showAvatar
+        ? _userProfileWidget(selected, palette)
+        : Stack(alignment: Alignment.center, children: [
+            AnimatedOpacity(
+              opacity: selected ? 0 : 1,
+              duration: duration,
+              curve: HiemalMotion.air,
+              child: Icon(glyph.outline),
+            ),
+            AnimatedOpacity(
+              opacity: selected ? 1 : 0,
+              duration: duration,
+              curve: HiemalMotion.enter,
+              child: Icon(glyph.filled),
+            ),
+          ]);
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => _onPageChange(index),
       // Center keeps the icon on the slot's exact center (h+v) regardless
       // of icon size — selected glyphs and the larger profile circle alike.
       child: Center(
-        child: AnimatedContainer(
-          duration: HiemalMotion.standard,
-          curve: HiemalMotion.air,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          decoration: const BoxDecoration(
-            // No filled pill and no per-icon shadow/glow: on the solid pill
-            // the glyphs are legible bare. Selected reads by brightness
-            // (full ice) plus the sliding indicator line only.
-            color: Colors.transparent,
-            borderRadius: HiemalShape.pill,
-          ),
-          child: IconTheme(
-            data: IconThemeData(
-              color: selected
-                  ? palette.ice
-                  : palette.glacier.withValues(alpha: .75),
-              size: 24,
+        child: AnimatedScale(
+          scale: selected ? 1.08 : 1,
+          duration: duration,
+          curve: Curves.easeOutBack,
+          child: TweenAnimationBuilder<Color?>(
+            tween: ColorTween(
+              begin: palette.glacier.withValues(alpha: .75),
+              end: ink,
             ),
-            child: icon,
+            duration: duration,
+            curve: HiemalMotion.air,
+            builder: (context, color, child) => IconTheme(
+              data: IconThemeData(color: color, size: 24),
+              child: child ?? const SizedBox.shrink(),
+            ),
+            child: SizedBox(
+              width: 32,
+              height: 32,
+              child: Center(child: visual),
+            ),
           ),
         ),
       ),
@@ -207,8 +247,7 @@ class _BottomNavBarState extends State<BottomNavBar> {
     if (_avatarFuture == null || _avatarFutureKey != futureKey) {
       _avatarFutureKey = futureKey;
       _avatarFuture = MalUser.getUserInfo(
-              fields: ["anime_statistics", "manga_statistics"],
-              fromCache: true)
+              fields: ["anime_statistics", "manga_statistics"], fromCache: true)
           .then((prof) {
         // Warm the image cache once per URL so later tab switches paint
         // the picture with no placeholder frame at all.
@@ -275,8 +314,7 @@ class _BottomNavBarState extends State<BottomNavBar> {
       // Plain pill-surface circle, same 27dp bounds as the loaded avatar:
       // invisible against the pill, so the first load cannot flash a glyph.
       child: Container(
-        decoration:
-            BoxDecoration(shape: BoxShape.circle, color: palette.drift),
+        decoration: BoxDecoration(shape: BoxShape.circle, color: palette.drift),
       ),
     );
   }

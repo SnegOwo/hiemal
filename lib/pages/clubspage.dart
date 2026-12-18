@@ -27,15 +27,12 @@ class _ClubsPageState extends State<ClubsPage> {
   // Bottom strip height (63 content + fade tail); the pinned bar is static
   // (no floating/expanded shrink), so toolbar + this is its exact height
   // at every scroll offset — the below-bar fade starts flush there.
-  static const double _bottomHeight =
-      63 + HiemalFadeStrip.defaultTail;
-  bool hasOpened = false;
+  static const double _bottomHeight = 63 + HiemalFadeStrip.defaultTail;
   ClubListHtml? clubListHtml;
 
   @override
   void initState() {
     super.initState();
-    startOpeningAnimation();
     getClubsInfo();
   }
 
@@ -54,16 +51,6 @@ class _ClubsPageState extends State<ClubsPage> {
     }
   }
 
-  startOpeningAnimation() {
-    Future.delayed(Duration(milliseconds: 10)).then((value) {
-      if (mounted) {
-        setState(() {
-          hasOpened = true;
-        });
-      }
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     if (widget.hideAppBar) {
@@ -75,11 +62,7 @@ class _ClubsPageState extends State<ClubsPage> {
 
     return Stack(
       children: [
-        AnimatedOpacity(
-          opacity: hasOpened ? 1 : 0,
-          duration: Duration(milliseconds: 300),
-          child: _buildClubPage(),
-        ),
+        _buildClubPage(),
         Positioned(
           bottom: fabBottomPosition,
           right: fabRightPosition,
@@ -87,11 +70,14 @@ class _ClubsPageState extends State<ClubsPage> {
           // scale only, the FAB keeps its own tap.
           child: HiemalPressScale(
             child: FloatingActionButton(
-              elevation: 0, highlightElevation: 0, disabledElevation: 0,
-              hoverElevation: 0, focusElevation: 0,
+              elevation: 0,
+              highlightElevation: 0,
+              disabledElevation: 0,
+              hoverElevation: 0,
+              focusElevation: 0,
               shape: StadiumBorder(
-                  side: BorderSide(
-                      color: HiemalPalette.of(context).rimeStrong)),
+                  side:
+                      BorderSide(color: HiemalPalette.of(context).rimeStrong)),
               backgroundColor: HiemalPalette.of(context).drift,
               foregroundColor: HiemalPalette.of(context).glacier,
               onPressed: () => launchURLWithConfirmation(
@@ -139,9 +125,8 @@ class _ClubsPageState extends State<ClubsPage> {
   }
 
   SliverLayoutBuilder _buildAppBar() {
-    final barHeight = MediaQuery.paddingOf(context).top +
-        kToolbarHeight +
-        _bottomHeight;
+    final barHeight =
+        MediaQuery.paddingOf(context).top + kToolbarHeight + _bottomHeight;
     return SliverLayoutBuilder(
       builder: (p0, c) => SliverAppBar(
         elevation: 0,
@@ -182,23 +167,23 @@ class _ClubsPageState extends State<ClubsPage> {
       preferredSize: Size(double.infinity, _bottomHeight),
       child: HiemalFadeStrip.pinnedBar(
         child: Padding(
-        padding: EdgeInsets.only(
-          bottom: 6,
-          top: 7.0,
-          left: isTablet ? horizontalPadding : 0,
-          right: isTablet ? horizontalPadding : 0,
-        ),
-        child: Container(
-          height: 50,
-          child: Center(
-            child: Text(
-              S.current.Clubs,
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+          padding: EdgeInsets.only(
+            bottom: 6,
+            top: 7.0,
+            left: isTablet ? horizontalPadding : 0,
+            right: isTablet ? horizontalPadding : 0,
+          ),
+          child: Container(
+            height: 50,
+            child: Center(
+              child: Text(
+                S.current.Clubs,
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+              ),
             ),
           ),
-        ),
         ),
       ),
     );

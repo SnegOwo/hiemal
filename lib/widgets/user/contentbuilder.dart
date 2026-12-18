@@ -112,7 +112,8 @@ class _UserContentBuilderState extends State<UserContentBuilder>
         await SortFilterDisplay.fromCache(_cacheKey, key, _defaultObject());
     _sortFilterDisplay =
         _sortFilterDisplay!.copyWith(category: widget.category);
-    logHiemal('SortFilterDisplay: $_cacheKey ${jsonEncode(_sortFilterDisplay)}');
+    logHiemal(
+        'SortFilterDisplay: $_cacheKey ${jsonEncode(_sortFilterDisplay)}');
     if (widget.sortOption != null) {
       _sortFilterDisplay = _sortFilterDisplay!.copyWith(
         sort: widget.sortOption!,
@@ -246,59 +247,61 @@ class _UserContentBuilderState extends State<UserContentBuilder>
       child: ColoredBox(
         color: HiemalPalette.of(context).frost,
         child: Stack(
-        children: [
-          Padding(
-            padding: widget.listPadding ??
-                const EdgeInsets.only(top: _subHeaderHeight + _rowGap),
-            child: InfinitePagination(
-              scrollController: widget.controller,
-              refKey: _sortFilterDisplay?.refKey(refKey),
-              future: (offset) => getContentList(offset: offset),
-              firstPageProgressIndicatorBuilder: (_) => _loadingSkeleton(),
-              firstPageErrorIndicatorBuilder: (_) => _frostMessage(
-                  showNoContent(text: S.current.Error_Loading_Content)),
-              noItemsFoundIndicatorBuilder: (_) =>
-                  _frostMessage(showNoContent()),
-              pageSize: widget.pageSize,
-              displayType: _sortFilterDisplay!.displayOption.displayType,
-              countChange: widget.countChange,
-              customFilterKey: '${_sortFilterDisplay!.filterOutputs.isEmpty}',
-              enableCustomFilter:
-                  _enableSearch && _searchController.text.isNotBlank,
-              customFilterBuilder: (items) {
-                var list = items.expand((e) => e).toList();
-                if (_enableSearch && _searchController.text.isNotBlank) {
-                  list = searchBaseNodes(list, _searchController.text);
-                }
-                return list;
-              },
-              gridChildCount:
-                  _sortFilterDisplay!.displayOption.gridCrossAxisCount,
-              itemBuilder: (_, item, index) {
-                return buildBaseNodePageItem(
-                  widget.category,
-                  item,
-                  index,
-                  _sortFilterDisplay!.displayOption.displayType,
-                  showEdit: widget.username.equals("@me"),
-                  displaySubType:
-                      _sortFilterDisplay!.displayOption.displaySubType,
-                  gridAxisCount:
-                      _sortFilterDisplay!.displayOption.gridCrossAxisCount,
-                  gridHeight: _sortFilterDisplay!.displayOption.gridHeight,
-                  id: _sortFilterDisplay!.displayOption.id,
-                );
-              },
+          children: [
+            Padding(
+              padding: widget.listPadding ??
+                  const EdgeInsets.only(top: _subHeaderHeight + _rowGap),
+              child: InfinitePagination(
+                scrollController: widget.controller,
+                refKey: _sortFilterDisplay?.refKey(refKey),
+                future: (offset) => getContentList(offset: offset),
+                firstPageProgressIndicatorBuilder: (_) => _loadingSkeleton(),
+                firstPageErrorIndicatorBuilder: (_) => _frostMessage(
+                    showNoContent(text: S.current.Error_Loading_Content)),
+                noItemsFoundIndicatorBuilder: (_) =>
+                    _frostMessage(showNoContent()),
+                pageSize: widget.pageSize,
+                displayType: _sortFilterDisplay!.displayOption.displayType,
+                countChange: widget.countChange,
+                customFilterKey: '${_sortFilterDisplay!.filterOutputs.isEmpty}',
+                enableCustomFilter:
+                    _enableSearch && _searchController.text.isNotBlank,
+                customFilterBuilder: (items) {
+                  var list = items.expand((e) => e).toList();
+                  if (_enableSearch && _searchController.text.isNotBlank) {
+                    list = searchBaseNodes(list, _searchController.text);
+                  }
+                  return list;
+                },
+                gridChildCount:
+                    _sortFilterDisplay!.displayOption.gridCrossAxisCount,
+                itemBuilder: (_, item, index) {
+                  return RepaintBoundary(
+                    child: buildBaseNodePageItem(
+                      widget.category,
+                      item,
+                      index,
+                      _sortFilterDisplay!.displayOption.displayType,
+                      showEdit: widget.username.equals("@me"),
+                      displaySubType:
+                          _sortFilterDisplay!.displayOption.displaySubType,
+                      gridAxisCount:
+                          _sortFilterDisplay!.displayOption.gridCrossAxisCount,
+                      gridHeight: _sortFilterDisplay!.displayOption.gridHeight,
+                      id: _sortFilterDisplay!.displayOption.id,
+                    ),
+                  );
+                },
+              ),
             ),
-          ),
-          SizedBox(
-            width: MediaQuery.of(context).size.width,
-            child: Material(
-              color: HiemalPalette.of(context).frost,
-              child: _listSubHeaderWidget(),
+            SizedBox(
+              width: MediaQuery.of(context).size.width,
+              child: Material(
+                color: HiemalPalette.of(context).frost,
+                child: _listSubHeaderWidget(),
+              ),
             ),
-          ),
-        ],
+          ],
         ),
       ),
     );

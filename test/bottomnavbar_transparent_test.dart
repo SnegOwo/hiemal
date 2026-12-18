@@ -40,11 +40,11 @@ void main() {
   }
 
   testWidgets(
-      'capsule is solid frosted pill: drift fill, grain + blur inside, '
+      'capsule is a solid pill: opaque drift fill, grain inside, '
       '1px rime border + soft shadow unchanged', (tester) async {
     final capsule = await pumpNav(tester);
 
-    // Fill is a layer over the blur, inside the clip; the single rime
+    // Fill is opaque inside the clip (no live blur behind the bar); the single rime
     // border is the capsule's foreground decoration, its shadow deco
     // carries no second (outer) border.
     expect(
@@ -53,7 +53,7 @@ void main() {
         matching: find.byWidgetPredicate(
           (w) =>
               w is Container &&
-              w.color == HiemalPalette.light.drift.withValues(alpha: .94),
+              w.color == HiemalPalette.light.drift,
         ),
       ),
       findsOneWidget,
@@ -88,8 +88,8 @@ void main() {
             (c.foregroundDecoration as BoxDecoration?)?.border != null)
         .toList();
     expect(bordered, hasLength(1));
-    // One frosted blur + one grain layer, both clipped inside the pill.
-    expect(find.byType(BackdropFilter), findsOneWidget);
+    // No live backdrop blur; one grain layer clipped inside the pill.
+    expect(find.byType(BackdropFilter), findsNothing);
     final clips = find.descendant(
       of: find.byType(BottomNavBar),
       matching: find.byType(ClipRRect),
@@ -144,20 +144,19 @@ void main() {
     expect(find.byType(BackdropFilter), findsNothing);
   });
 
-  testWidgets('no item has a filled pill or shadow; brightness only',
+  testWidgets('one soft pill slides behind the selected icon',
       (tester) async {
     await pumpNav(tester);
+    await tester.pumpAndSettle();
 
-    final items = tester
-        .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
-        .map((c) => c.decoration as BoxDecoration)
-        .toList();
-    expect(items, hasLength(5));
-    for (final item in items) {
-      expect(item.color!.a, 0, reason: 'selected pill must stay unfilled');
-      expect(item.boxShadow, isNull,
-          reason: 'no per-icon drop shadow/glow behind glyphs');
-    }
+    final pill = tester.widget<Container>(find.descendant(
+      of: find.byType(AnimatedPositioned),
+      matching: find.byType(Container),
+    ));
+    final deco = pill.decoration as BoxDecoration;
+    expect(deco.color, HiemalPalette.light.glacier.withValues(alpha: .92));
+    expect(deco.boxShadow, isNotNull);
+    expect(find.byType(AnimatedContainer), findsNothing);
 
     // Clean filled rounded set, one single bubble (not double bubbles);
     // unauthenticated profile tab falls back to a rounded circle glyph.
@@ -175,8 +174,8 @@ void main() {
         .map((w) => w.data)
         .toList();
     expect(iconThemes, hasLength(5));
-    // Selected: full ice at the shared size; inactive: glacier at 75%.
-    expect(iconThemes[0].color, HiemalPalette.light.ice);
+    // Selected: frost ink on the bright pill; inactive: glacier at 75%.
+    expect(iconThemes[0].color, HiemalPalette.light.frost);
     expect(iconThemes[0].size, 24);
     expect(iconThemes[1].color,
         HiemalPalette.light.glacier.withValues(alpha: .75));

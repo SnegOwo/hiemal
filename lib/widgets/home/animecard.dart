@@ -495,6 +495,8 @@ class AnimeGridCard extends StatelessWidget {
                   final image = CachedNetworkImage(
                     imageUrl: url,
                     memCacheWidth: decodeWidth,
+                    fadeInDuration: const Duration(milliseconds: 140),
+                    fadeOutDuration: const Duration(milliseconds: 100),
                     placeholder: (context, url) {
                       if (!_comfortable) return loadingCenterColored;
                       return posterSkeleton(context,

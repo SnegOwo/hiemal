@@ -42,6 +42,7 @@ class User with ChangeNotifier {
   }
 
   static Future<User> getInstance() async {
+    final authFuture = kIsWeb ? null : _getAuthResponse();
     var sharedPref = await SharedPreferences.getInstance();
     final raw = sharedPref.getString("user");
     User newUser;
@@ -53,8 +54,8 @@ class User with ChangeNotifier {
       logHiemal('stored user unreadable, starting from defaults: $e');
       newUser = User.fromJson(null);
     }
-    if (!kIsWeb) {
-      newUser.authResponse = await _getAuthResponse();
+    if (authFuture != null) {
+      newUser.authResponse = await authFuture;
     }
     return newUser;
   }
@@ -71,8 +72,10 @@ class User with ChangeNotifier {
   }
 
   Future<User> runPostInitialization() async {
-    await setLocale(this);
-    await initializeDateFormatting(this.pref.userLanguage, null);
+    await Future.wait([
+      setLocale(this),
+      initializeDateFormatting(this.pref.userLanguage, null),
+    ]);
     await updateFirstTimePref(this);
     return this;
   }

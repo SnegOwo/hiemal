@@ -27,43 +27,82 @@ class HiemalStagger extends StatefulWidget {
 
 class _HiemalStaggerState extends State<HiemalStagger>
     with SingleTickerProviderStateMixin {
-  late final Duration _delay = HiemalMotion.staggerDelay(widget.index);
-  late final Duration _total = _delay + HiemalMotion.standard;
-  late final AnimationController _controller =
-      AnimationController(vsync: this, duration: _total)..forward();
-  late final Animation<double> _animation = CurvedAnimation(
-    parent: _controller,
-    curve: Interval(
-      _delay.inMilliseconds / _total.inMilliseconds,
-      1,
-      curve: HiemalMotion.enter,
-    ),
-  );
+  // Rows pre-build cards outside the viewport. Animating those unseen cards
+  // meant every scroll mount created controllers and opacity save-layers for
+  // a fade nobody could see. The first visible group still staggers; later
+  // items are already settled when they are scrolled into view.
+  static const int _maxAnimatedItems = 4;
+
+  AnimationController? _controller;
+  CurvedAnimation? _animation;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncAnimation();
+  }
+
+  @override
+  void didUpdateWidget(covariant HiemalStagger oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.index != widget.index) _syncAnimation();
+  }
+
+  void _syncAnimation() {
+    if (widget.index >= _maxAnimatedItems ||
+        HiemalMotion.reduceMotion(context)) {
+      _animation?.dispose();
+      _animation = null;
+      _controller?.dispose();
+      _controller = null;
+      return;
+    }
+    if (_controller != null) return;
+    final delay = HiemalMotion.staggerDelay(widget.index);
+    final total = delay + HiemalMotion.standard;
+    final controller = AnimationController(vsync: this, duration: total)
+      ..forward();
+    _controller = controller;
+    _animation = CurvedAnimation(
+      parent: controller,
+      curve: Interval(
+        delay.inMilliseconds / total.inMilliseconds,
+        1,
+        curve: HiemalMotion.enter,
+      ),
+    );
+  }
 
   @override
   void dispose() {
-    (_animation as CurvedAnimation).dispose();
-    _controller.dispose();
+    _animation?.dispose();
+    _controller?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (HiemalMotion.reduceMotion(context)) return widget.child;
+    // The child gets its own layer once, so scrolling a list only moves the
+    // cached row instead of repainting every card. The entrance still runs
+    // on the composite above this boundary.
+    final content = RepaintBoundary(child: widget.child);
+    final animation = _animation;
+    if (animation == null || HiemalMotion.reduceMotion(context)) {
+      return content;
+    }
     Widget child = FadeTransition(
-      opacity: _animation,
+      opacity: animation,
       child: SlideTransition(
         position: Tween<Offset>(
           begin: HiemalMotion.staggerDrift,
           end: Offset.zero,
-        ).animate(_animation),
-        child: widget.child,
+        ).animate(animation),
+        child: content,
       ),
     );
     if (widget.beginScale == 1) return child;
     return ScaleTransition(
-      scale: Tween<double>(begin: widget.beginScale, end: 1)
-          .animate(_animation),
+      scale: Tween<double>(begin: widget.beginScale, end: 1).animate(animation),
       child: child,
     );
   }

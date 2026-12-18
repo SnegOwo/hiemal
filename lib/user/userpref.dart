@@ -108,7 +108,7 @@ class UserPreferences {
     NotifPref _notifPref = NotifPref();
     bool _detailsExpanded = true,
         _nsfw = false,
-        _keepPagesInMemory = false,
+        _keepPagesInMemory = true,
         _showOnlyLastQuote = true,
         _autoAddStartEndDate = true,
         _showAiringInfo = false,

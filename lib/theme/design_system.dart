@@ -113,28 +113,37 @@ class HiemalShape {
   static const double padCard = 20;
   static const double gapSection = 28;
 
-  static const BorderRadius poster = BorderRadius.all(Radius.circular(radiusPoster));
-  static const BorderRadius tile = BorderRadius.all(Radius.circular(radiusTile));
-  static const BorderRadius card = BorderRadius.all(Radius.circular(radiusCard));
+  static const BorderRadius poster =
+      BorderRadius.all(Radius.circular(radiusPoster));
+  static const BorderRadius tile =
+      BorderRadius.all(Radius.circular(radiusTile));
+  static const BorderRadius card =
+      BorderRadius.all(Radius.circular(radiusCard));
   static const BorderRadius sheet =
       BorderRadius.vertical(top: Radius.circular(radiusSheet));
-  static const BorderRadius pill = BorderRadius.all(Radius.circular(radiusPill));
+  static const BorderRadius pill =
+      BorderRadius.all(Radius.circular(radiusPill));
 }
 
 /// §5 Motion. Air, not bounce.
 class HiemalMotion {
   const HiemalMotion._();
 
-  static const Duration micro = Duration(milliseconds: 120);
-  static const Duration standard = Duration(milliseconds: 300);
+  /// Snappy, modern timings: content settles before a 300ms frame budget and
+  /// repeated navigation never feels like waiting on an animation.
+  static const Duration micro = Duration(milliseconds: 90);
+  static const Duration standard = Duration(milliseconds: 220);
 
   /// Skeleton → content: short enough to read as a settle, not a wait.
-  static const Duration reveal = Duration(milliseconds: 180);
-  static const Duration large = Duration(milliseconds: 420);
-  static const Duration sheetSettle = Duration(milliseconds: 420);
+  static const Duration reveal = Duration(milliseconds: 140);
+  static const Duration large = Duration(milliseconds: 320);
+  static const Duration sheetSettle = Duration(milliseconds: 320);
 
   /// Decelerating — hovers, hovers out, everything floated.
   static const Curve air = Cubic(0.22, 0.61, 0.36, 1);
+
+  /// Ease-in-out for selection movement: slow start, fast middle, slow end.
+  static const Curve inOut = Cubic(0.65, 0, 0.35, 1);
 
   /// Fast out — entrances.
   static const Curve enter = Cubic(0.16, 1.0, 0.3, 1);
@@ -159,9 +168,8 @@ class HiemalMotion {
       MediaQuery.maybeDisableAnimationsOf(context) ?? reduceMotionGlobal;
 
   /// For route builders, where there is no widget context to ask.
-  static bool get reduceMotionGlobal =>
-      WidgetsBinding.instance.platformDispatcher.accessibilityFeatures
-          .disableAnimations;
+  static bool get reduceMotionGlobal => WidgetsBinding
+      .instance.platformDispatcher.accessibilityFeatures.disableAnimations;
 }
 
 /// §6 Haptics. Skipped where there is no motor to tick.

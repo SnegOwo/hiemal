@@ -2,9 +2,7 @@ import 'package:hiemal/widgets/common/max_content_width.dart';
 import 'package:hiemal/util/image_decode.dart';
 import 'dart:async' as async;
 import 'dart:io';
-import 'package:hiemal/api/credmal.dart';
 import 'package:hiemal/api/hiemalapi.dart';
-import 'package:hiemal/cache/cachemanager.dart';
 import 'package:hiemal/constant.dart';
 import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/notifservice.dart';
@@ -12,22 +10,20 @@ import 'package:hiemal/notifservice.dart';
 import 'package:hiemal/pages/explorepage.dart';
 import 'package:hiemal/pages/forumpage.dart';
 import 'package:hiemal/pages/homepage.dart';
-import 'package:hiemal/pages/settings/about.dart';
 import 'package:hiemal/pages/settings_page.dart';
 import 'package:hiemal/pages/side_bar.dart';
 import 'package:hiemal/pages/userpage.dart';
 import 'package:hiemal/pages/userpop.dart';
 import 'package:hiemal/screens/contentdetailedscreen.dart';
 import 'package:hiemal/screens/generalsearchscreen.dart';
+import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:hiemal/util/local_profile_service.dart';
 import 'package:hiemal/util/responsive_helper.dart';
 import 'package:hiemal/util/linux_desktop_helper.dart';
-import 'package:hiemal/widgets/avatarwidget.dart';
 import 'package:hiemal/widgets/background.dart';
 import 'package:hiemal/widgets/bottomnavbar.dart';
-import 'package:hiemal/widgets/customfuture.dart';
-import 'package:hiemal/widgets/tab_switch_transition.dart';
+import 'package:hiemal/widgets/home_tab_stack.dart';
 import 'package:hiemal/widgets/home/anime_calendar.dart';
 import 'package:hiemal/widgets/home/bookmarks_widget.dart';
 import 'package:hiemal/widgets/home/feature_first.dart';
@@ -119,6 +115,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final backImagePages = [homeIndex];
 
   Map<int, Widget> homeWidgets = {};
+  final Set<int> _warmPages = {};
   async.StreamSubscription? _traySubscription;
   bool _startUpApplied = false;
 
@@ -136,6 +133,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (widget.pageIndex != null) {
       pageIndex = widget.pageIndex!;
     }
+    _warmPages.add(pageIndex);
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await setupScheduledNotifications();
@@ -211,6 +209,8 @@ class _HomeScreenState extends State<HomeScreen> {
     if (homeWidgets.length != newWidgets.length) {
       setState(() {
         homeWidgets = newWidgets;
+        _warmPages.clear();
+        _warmPages.add(pageIndex);
       });
     }
 
@@ -228,15 +228,15 @@ class _HomeScreenState extends State<HomeScreen> {
               startUpPage > pageIndex ? 1 : (startUpPage < pageIndex ? -1 : 0);
           setState(() {
             pageIndex = startUpPage;
+            _warmPages.add(startUpPage);
           });
         }
       }
     }
   }
 
-  // Pages are mounted bare in the IndexedStack: TabSwitchTransition
-  // owns the switch fade, and a per-page Opacity layer (the old
-  // OpacityAnima at a constant 1.0) only added nested saveLayers.
+  // Warm pages are mounted bare once in HomeTabStack. It owns the switch
+  // layers, so there is no second full-page tree during a transition.
   Map<int, Widget> _getPhoneWidgets() {
     return {
       homeIndex: HomePage(),
@@ -277,6 +277,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted)
       setState(() {
         pageIndex = value;
+        _warmPages.add(value);
       });
   }
 
@@ -309,7 +310,7 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           AnimatedOpacity(
             opacity: backImagePages.contains(pageIndex) ? 1 : 0,
-            duration: Duration(milliseconds: 300),
+            duration: HiemalMotion.standard,
             child: Background(
               context: context,
               height: MediaQuery.of(context).size.height / 2,
@@ -318,15 +319,15 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           MaxContentWidth(
-            child: TabSwitchTransition(
-              tabIndex: pageIndex,
+            child: HomeTabStack(
+              index: pageIndex,
               direction: _tabDirection,
-              child: user.pref.keepPagesInMemory
-                  ? IndexedStack(
-                      children: homeWidgets.values.toList(),
-                      index: pageIndex,
-                    )
-                  : homeWidgets[pageIndex % homeWidgets.length]!,
+              // Lazy first mount, then one live element per visited page.
+              // Hidden pages are offstage with their tickers paused.
+              children: {
+                for (final entry in homeWidgets.entries)
+                  if (_warmPages.contains(entry.key)) entry.key: entry.value,
+              },
             ),
           ),
         ],

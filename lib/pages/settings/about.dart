@@ -3,6 +3,7 @@ import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/pages/settings/settingheader.dart';
 import 'package:hiemal/pages/settings/optiontile.dart';
 import 'package:hiemal/theme/design_system.dart';
+import 'package:hiemal/update/update_check.dart';
 import 'package:hiemal/widgets/avatarwidget.dart';
 import 'package:hiemal/widgets/hiemal/frost_horse_background.dart';
 import 'package:dio/dio.dart';
@@ -13,7 +14,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 String _malAgreement = 'https://myanimelist.net/static/apiagreement.html';
 
-const appVersion = '0.1.1-alpha';
+const appVersion = '0.1.2-alpha';
 
 class AppBadge extends StatelessWidget {
   const AppBadge({super.key, required this.size});
@@ -229,6 +230,10 @@ class _AboutPageState extends State<AboutPage> {
                     'hiemal is an unofficial MyAnimeList client for tracking anime and manga.',
                     style: body))),
         const SettingHeader('Actions', inset: 4),
+        OptionTile(
+            text: S.current.Check_for_updates,
+            trailing: Icon(Icons.arrow_forward_rounded, color: p.flurry),
+            onPressed: () => checkForUpdates(context, manual: true)),
         OptionTile(
             text: S.current.MAL_API_Licence,
             onPressed: () => _openMalAgreement(context)),

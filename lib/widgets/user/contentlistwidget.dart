@@ -116,13 +116,15 @@ class ContentListWidget extends StatelessWidget {
         return ListView.builder(
           shrinkWrap: shrinkWrap,
           physics: physics,
-          scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+          scrollCacheExtent: ScrollCacheExtent.pixels(
+              displayType == DisplayType.list_vert ? 600 : 320),
           scrollDirection: displayType == DisplayType.list_vert
               ? Axis.vertical
               : Axis.horizontal,
           padding: padding,
           itemCount: children.length,
-          itemBuilder: (context, index) => children[index],
+          itemBuilder: (context, index) =>
+              RepaintBoundary(child: children[index]),
         );
       }
     }
@@ -134,7 +136,7 @@ class ContentListWidget extends StatelessWidget {
       if (displayType == DisplayType.grid)
         _wrapContentList()
       else
-        ..._buildContentList,
+        ..._buildContentList.map((child) => RepaintBoundary(child: child)),
       showMoreNoAuth()
     ];
   }
@@ -142,7 +144,9 @@ class ContentListWidget extends StatelessWidget {
   Wrap _wrapContentList() {
     return Wrap(
       direction: Axis.horizontal,
-      children: _buildContentList,
+      children: _buildContentList
+          .map((child) => RepaintBoundary(child: child))
+          .toList(),
       spacing: 4.0,
       alignment: WrapAlignment.center,
       runSpacing: 15.0,
@@ -490,7 +494,7 @@ class ContentListWithDisplayType extends StatelessWidget {
           padding: padding ??
               const EdgeInsets.symmetric(horizontal: HiemalShape.padScreen),
           scrollDirection: Axis.horizontal,
-          scrollCacheExtent: const ScrollCacheExtent.pixels(600),
+          scrollCacheExtent: const ScrollCacheExtent.pixels(320),
           itemCount: pageItems.length,
           separatorBuilder: (_, __) => const SizedBox(width: 12),
           itemBuilder: (context, index) => HiemalStagger(
@@ -501,7 +505,8 @@ class ContentListWithDisplayType extends StatelessWidget {
       );
     }
     return SliverList.builder(
-      itemBuilder: (context, index) => buildItem(index, pageItems[index]),
+      itemBuilder: (context, index) =>
+          RepaintBoundary(child: buildItem(index, pageItems[index])),
       itemCount: pageItems.length,
     );
   }
@@ -823,7 +828,8 @@ class _ContentAllWidgetState extends State<ContentAllWidget>
                                                     // it threw on every manga row
                                                     // (release = grey error box).
                                                     '${myListStatus?.status}-${_anime() ? myListStatus?.numEpisodesWatched : myListStatus?.numChaptersRead}',
-                                                child: statusBadge(context, nsv),
+                                                child:
+                                                    statusBadge(context, nsv),
                                               ),
                                             if (user.pref.showPriority)
                                               priorityBadge,
@@ -974,6 +980,8 @@ class _ContentAllWidgetState extends State<ContentAllWidget>
       child: CachedNetworkImage(
         fit: BoxFit.cover,
         imageUrl: _imageUrl,
+        fadeInDuration: Duration.zero,
+        fadeOutDuration: Duration.zero,
         memCacheWidth: decorativeDecodeWidth,
         color: const Color(0x1AFFFFFF),
         colorBlendMode: BlendMode.modulate,
@@ -1256,8 +1264,8 @@ class _ContentAllWidgetState extends State<ContentAllWidget>
       child: Container(
           width: 40,
           padding: EdgeInsets.zero,
-          decoration: BoxDecoration(
-              color: color, borderRadius: HiemalShape.pill),
+          decoration:
+              BoxDecoration(color: color, borderRadius: HiemalShape.pill),
           child: Center(
             child: title(status,
                 opacity: 1, fontSize: 11, colorVal: palette.frost.toARGB32()),
@@ -1653,8 +1661,8 @@ class _PopOnChangeState extends State<_PopOnChange>
     if (oldWidget.trigger == widget.trigger) return;
     if (HiemalMotion.reduceMotion(context)) return;
     _controller.value = 0.85;
-    _controller.animateWith(
-        SpringSimulation(HiemalMotion.pressSpring, 0.85, 1, 0));
+    _controller
+        .animateWith(SpringSimulation(HiemalMotion.pressSpring, 0.85, 1, 0));
   }
 
   @override
@@ -1736,8 +1744,8 @@ Widget statusBadge(BuildContext context, NodeStatusValue nsv) {
   return Container(
       width: 40,
       padding: EdgeInsets.symmetric(horizontal: 1.0),
-      decoration: BoxDecoration(
-          color: palette.glacier, borderRadius: HiemalShape.pill),
+      decoration:
+          BoxDecoration(color: palette.glacier, borderRadius: HiemalShape.pill),
       child: Center(
         child: title(nsv.status ?? "",
             opacity: 1, fontSize: 11, colorVal: palette.frost.toARGB32()),

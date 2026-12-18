@@ -188,7 +188,6 @@ class UserPage extends StatefulWidget {
 
 class _UserPageState extends State<UserPage> with TickerProviderStateMixin {
   _UserPagePref _userPagePref = _UserPagePref(tabIndex: 0, category: "anime");
-  bool hasOpened = false;
   bool listUpdated = false;
   UserProf? userProf;
   SearchResult? contentResult;
@@ -226,7 +225,6 @@ class _UserPageState extends State<UserPage> with TickerProviderStateMixin {
     setRefKey();
     var initalIndex = 0;
     bool hasExpanded = true;
-    hasOpened = false;
     pageIndex = widget.initalPageIndex;
     username = widget.username;
     hasExpanded = user.pref.detailsExpanded;
@@ -247,8 +245,7 @@ class _UserPageState extends State<UserPage> with TickerProviderStateMixin {
     _initTabController(initalIndex);
 
     previousStatus = user.status;
-    startOpeningAnimation();
-    Future.delayed(Duration.zero).then((value) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) user.addListener(_userListener);
     });
     if (username.notEquals("@me") || user.status == AuthStatus.AUTHENTICATED)
@@ -355,16 +352,6 @@ class _UserPageState extends State<UserPage> with TickerProviderStateMixin {
     getUserProfile(refreshExternalFutures: true, fromCache: false);
   }
 
-  startOpeningAnimation() {
-    Future.delayed(Duration(milliseconds: 10)).then((value) {
-      if (mounted) {
-        setState(() {
-          hasOpened = true;
-        });
-      }
-    });
-  }
-
   getUserProfile(
       {bool fromCache = true, bool refreshExternalFutures = false}) async {
     if (!fromCache & mounted) {
@@ -428,9 +415,10 @@ class _UserPageState extends State<UserPage> with TickerProviderStateMixin {
       setState(() {
         pageIndex = index;
       });
-    Future.delayed(const Duration(milliseconds: 300)).then((value) {
-      pageController?.animateTo(pageIndex * 160.0,
-          duration: const Duration(milliseconds: 100), curve: Curves.ease);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || pageController?.hasClients != true) return;
+      pageController!.animateTo(pageIndex * 160.0,
+          duration: HiemalMotion.micro, curve: Curves.ease);
     });
   }
 
@@ -468,14 +456,10 @@ class _UserPageState extends State<UserPage> with TickerProviderStateMixin {
     if (username.equals("@me") && LocalProfileService.i.useLocal) {
       return const LocalProfileScreen(listOnly: true);
     }
-    return AnimatedOpacity(
-      opacity: hasOpened ? 1 : 0,
-      duration: Duration(milliseconds: 300),
-      child:
-          (username.notEquals("@me") || user.status == AuthStatus.AUTHENTICATED)
-              ? userPaged()
-              : _notAuthPage(),
-    );
+    return (username.notEquals("@me") ||
+            user.status == AuthStatus.AUTHENTICATED)
+        ? userPaged()
+        : _notAuthPage();
   }
 
   Widget _notAuthPage() {
@@ -982,8 +966,8 @@ class _UserPageState extends State<UserPage> with TickerProviderStateMixin {
       child: HiemalFadeStrip(
         child: ListView.builder(
           shrinkWrap: true,
-          padding:
-              EdgeInsets.symmetric(horizontal: HiemalShape.padScreen, vertical: 5),
+          padding: EdgeInsets.symmetric(
+              horizontal: HiemalShape.padScreen, vertical: 5),
           scrollDirection: Axis.horizontal,
           itemCount: pageHeadersMap.length,
           controller: pageController,
@@ -1027,8 +1011,7 @@ class _ProfileStatValue extends StatelessWidget {
       tween: Tween(begin: 0, end: value),
       duration: HiemalMotion.large,
       curve: HiemalMotion.air,
-      builder: (_, v, __) =>
-          Text(v.toStringAsFixed(decimals), style: style),
+      builder: (_, v, __) => Text(v.toStringAsFixed(decimals), style: style),
     );
   }
 }

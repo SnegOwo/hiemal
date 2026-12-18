@@ -32,7 +32,6 @@ class ForumPage extends StatefulWidget {
 }
 
 class _ForumPageState extends State<ForumPage> with TickerProviderStateMixin {
-  bool hasOpened = false;
   int discussionIndex = 0;
   ForumTopics? animeDisc, mangaDisc, suggestionsDisc, seriesDisc, newDisc;
   Categories? categories;
@@ -44,7 +43,6 @@ class _ForumPageState extends State<ForumPage> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
-    startOpeningAnimation();
     _getStuff();
   }
 
@@ -61,16 +59,6 @@ class _ForumPageState extends State<ForumPage> with TickerProviderStateMixin {
   getCategories() async {
     categories = await MalForum.getForumBoards(fromCache: true);
     if (mounted) setState(() {});
-  }
-
-  startOpeningAnimation() {
-    Future.delayed(Duration(milliseconds: 10)).then((value) {
-      if (mounted) {
-        setState(() {
-          hasOpened = true;
-        });
-      }
-    });
   }
 
   void gotoForumTopicsPage() {
@@ -153,11 +141,7 @@ class _ForumPageState extends State<ForumPage> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedOpacity(
-      opacity: hasOpened ? 1 : 0,
-      duration: Duration(milliseconds: 300),
-      child: _buildForumPage(),
-    );
+    return _buildForumPage();
   }
 
   Widget _buildForumPage() {
@@ -595,7 +579,8 @@ class _ForumPageState extends State<ForumPage> with TickerProviderStateMixin {
 
   Widget _buildCompactBoardCard(Board board) {
     final p = HiemalPalette.of(context);
-    return HiemalPressScale(child: InkWell(
+    return HiemalPressScale(
+        child: InkWell(
       onTap: () {
         gotoPage(
           context: context,
@@ -651,7 +636,9 @@ class _ForumPageState extends State<ForumPage> with TickerProviderStateMixin {
                       board.description!,
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: p.flurry,
-                            fontFamily: 'Geist', fontWeight: FontWeight.w500, fontSize: 12,
+                            fontFamily: 'Geist',
+                            fontWeight: FontWeight.w500,
+                            fontSize: 12,
                           ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -698,8 +685,10 @@ class _ForumPageState extends State<ForumPage> with TickerProviderStateMixin {
                 ),
                 if (onViewAll != null)
                   TextButton(
-                    style: TextButton.styleFrom(minimumSize: const Size.square(48),
-                      side: BorderSide(color: HiemalPalette.of(context).rimeStrong)),
+                    style: TextButton.styleFrom(
+                        minimumSize: const Size.square(48),
+                        side: BorderSide(
+                            color: HiemalPalette.of(context).rimeStrong)),
                     onPressed: onViewAll,
                     child: Text(S.current.View_All),
                   ),

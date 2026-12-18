@@ -511,8 +511,7 @@ class _ExplorePageState extends State<ExplorePage> {
         future: HiemalApi.i.getRandomFromList(category, status),
         onData: _onGetId,
         context: context,
-        loadingBuilder: (_) =>
-            RandomLoadingSheet(text: text, listName: status),
+        loadingBuilder: (_) => RandomLoadingSheet(text: text, listName: status),
         customError: '${S.current.No_Item_Found_In_Your} \'$status\' list',
       );
     } else {
@@ -699,7 +698,9 @@ class RecomBuilderWidget extends StatelessWidget {
                 child: Material(color: palette.drift, shape: shape)));
           }
           final imageProvider = (Node node) => CachedNetworkImageProvider(
-              node.mainPicture?.large ?? node.mainPicture?.medium ?? '');
+                node.mainPicture?.large ?? node.mainPicture?.medium ?? '',
+                maxWidth: 160,
+              );
           final inkwellNode = (Node node) => InkWell(
                 borderRadius: HiemalShape.tile,
                 onTap: () => gotoPage(

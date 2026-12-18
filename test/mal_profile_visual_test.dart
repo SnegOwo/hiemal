@@ -29,6 +29,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _pic = 'https://example.test/avatar.jpg';
 
+/// Let the real async request chain reach its 10s fake timeout, then expire
+/// it, so the parallel history fetch leaves no timer behind offline.
+Future<void> _flushOfflineHistory(WidgetTester tester) async {
+  await tester
+      .runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+  await tester.pump(const Duration(seconds: 11));
+  await tester.pump();
+}
+
 Finder _picFinder(String url) =>
     find.byWidgetPredicate((w) => w is CachedNetworkImage && w.imageUrl == url);
 
@@ -177,8 +186,8 @@ void main() {
     // (Container decoration, not Circle/MalCircleAvatar) + name/meta.
     // The stats tab contributes no identity (see dispatch test below);
     // that page isn't built in this harness.
-    expect(find.byKey(const ValueKey('userpop-expanded-avatar')),
-        findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('userpop-expanded-avatar')), findsOneWidget);
     expect(find.byType(CircleAvatar), findsNothing);
     expect(find.byType(MalCircleAvatar), findsNothing);
     // Banner backdrop + expanded header avatar (both CachedNetworkImage).
@@ -268,7 +277,6 @@ void main() {
     expect(find.text('345', skipOffstage: false), findsWidgets);
     expect(find.textContaining('Episodes', skipOffstage: false), findsWidgets);
     expect(find.textContaining('Oslo', skipOffstage: false), findsWidgets);
-
     // Toggle to Manga: hero refreshes from mangaStatistics, no 0/? stale.
     await tester.tap(find.text('Manga'));
     await tester.pump();
@@ -279,14 +287,15 @@ void main() {
     tester.takeException();
     expect(find.text('1,234', skipOffstage: false), findsOneWidget);
     expect(find.text('Chps - 56 Vols', skipOffstage: false), findsOneWidget);
-    expect(find.textContaining('51 entries', skipOffstage: false),
-        findsWidgets);
+    expect(
+        find.textContaining('51 entries', skipOffstage: false), findsWidgets);
     expect(find.textContaining('8.50 Mean Score', skipOffstage: false),
         findsWidgets);
-    expect(find.textContaining('42.50 Days', skipOffstage: false),
-        findsWidgets);
+    expect(
+        find.textContaining('42.50 Days', skipOffstage: false), findsWidgets);
     expect(find.textContaining('? entries', skipOffstage: false), findsNothing);
     expect(find.textContaining('? Chps', skipOffstage: false), findsNothing);
+    await _flushOfflineHistory(tester);
   });
 
   // The exact dispatch userpop uses (identityInHeader: true): stats tab
@@ -383,6 +392,7 @@ void main() {
     await tester.pump();
     expect(thumb().left, greaterThan(100));
     await tester.pump(const Duration(milliseconds: 300));
+    await _flushOfflineHistory(tester);
     expect(tester.takeException(), isNull);
   });
 

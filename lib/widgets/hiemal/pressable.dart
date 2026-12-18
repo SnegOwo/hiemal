@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/physics.dart';
 import 'package:hiemal/theme/design_system.dart';
 
@@ -29,6 +30,7 @@ class _HiemalPressScaleState extends State<HiemalPressScale>
   late final AnimationController _controller =
       AnimationController.unbounded(vsync: this, value: 1);
   Offset _touch = Offset.zero;
+  Offset? _downPosition;
 
   @override
   void dispose() {
@@ -47,6 +49,7 @@ class _HiemalPressScaleState extends State<HiemalPressScale>
 
   void _down(PointerDownEvent event) {
     if (HiemalMotion.reduceMotion(context)) return;
+    _downPosition = event.position;
     if (widget.tilt) {
       final box = context.findRenderObject() as RenderBox?;
       final size = box?.size ?? Size.zero;
@@ -58,6 +61,26 @@ class _HiemalPressScaleState extends State<HiemalPressScale>
             );
     }
     _springTo(widget.scale);
+  }
+
+  void _move(PointerMoveEvent event) {
+    final start = _downPosition;
+    if (start == null) return;
+    // A card being scrolled is not a pressed card. Cancel the press once the
+    // pointer passes the touch slop so the tilt/scale does not run through
+    // the whole drag.
+    if ((event.position - start).distance > kTouchSlop) {
+      _downPosition = null;
+      _release();
+    }
+  }
+
+  void _release() {
+    _downPosition = null;
+    if (!_controller.isAnimating && (_controller.value - 1).abs() < 0.0001) {
+      return;
+    }
+    _springTo(1);
   }
 
   Widget _tilt(BuildContext context, Widget? child) {
@@ -79,10 +102,12 @@ class _HiemalPressScaleState extends State<HiemalPressScale>
     final scaled = ScaleTransition(scale: _controller, child: widget.child);
     return Listener(
       onPointerDown: _down,
-      onPointerUp: (_) => _springTo(1),
-      onPointerCancel: (_) => _springTo(1),
+      onPointerMove: _move,
+      onPointerUp: (_) => _release(),
+      onPointerCancel: (_) => _release(),
       child: widget.tilt
-          ? AnimatedBuilder(animation: _controller, builder: _tilt, child: scaled)
+          ? AnimatedBuilder(
+              animation: _controller, builder: _tilt, child: scaled)
           : scaled,
     );
   }
@@ -152,7 +177,8 @@ class _HiemalPressableState extends State<HiemalPressable>
     if (widget.tilt) {
       final box = context.findRenderObject() as RenderBox;
       final size = box.size;
-      final delta = details.globalPosition - box.localToGlobal(size.center(Offset.zero));
+      final delta =
+          details.globalPosition - box.localToGlobal(size.center(Offset.zero));
       _touch = size.isEmpty
           ? Offset.zero
           : Offset(
@@ -220,7 +246,8 @@ class _HiemalPressableState extends State<HiemalPressable>
                 widget.onLongPress!();
               },
         child: widget.tilt
-            ? AnimatedBuilder(animation: _controller, builder: _tilt, child: scaled)
+            ? AnimatedBuilder(
+                animation: _controller, builder: _tilt, child: scaled)
             : scaled,
       ),
     );

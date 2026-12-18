@@ -10,7 +10,7 @@ class HiemalPageTransitionsBuilder extends PageTransitionsBuilder {
   @override
   Duration get transitionDuration => HiemalMotion.reduceMotionGlobal
       ? const Duration(milliseconds: 150)
-      : HiemalMotion.large;
+      : HiemalMotion.standard;
 
   @override
   Duration get reverseTransitionDuration => transitionDuration;

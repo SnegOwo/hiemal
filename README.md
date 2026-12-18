@@ -13,9 +13,9 @@ zero accent hues — the artwork brings every colour, hiemal keeps the room quie
 [![Flutter](https://img.shields.io/badge/built%20with-flutter-02569B?style=flat-square&logo=flutter&logoColor=white)](#)
 [![License: MIT](https://img.shields.io/badge/license-MIT-black?style=flat-square)](/LICENSE)
 [![Platform](https://img.shields.io/badge/platform-android-111111?style=flat-square)](#getting-started)
-[![Version](https://img.shields.io/badge/version-0.1.1--alpha-2A2A2A?style=flat-square)](#getting-started)
+[![Version](https://img.shields.io/badge/version-0.1.2--alpha-2A2A2A?style=flat-square)](#getting-started)
 
-🌐 **[hiemal.vercel.app](https://hiemal.vercel.app/)** · 📖 **[docs](https://hiemal.vercel.app/docs)**
+🌐 **[hiemal.vercel.app](https://hiemal.vercel.app/)** · 📖 **[docs](https://hiemal.vercel.app/docs)** · 📝 **[changelog](CHANGELOG.md)**
 
 <img src="store-assets/feature-graphic.png" alt="Hiemal — anime & manga, without the noise" width="640"/>
 
@@ -26,6 +26,26 @@ continued by Sneg. Unofficial — not affiliated with or endorsed by
 MyAnimeList, and it does not use their logo.
 
 ---
+
+## what's new in 0.1.2-alpha
+
+- **monthly watch timeline** — Profile → Stats now keeps the normal profile
+  stats first, with a last-12-months card underneath: month scrubber, episode
+  or chapter totals, and that month's favourite title and poster. History is
+  cached and loaded in parallel with the user list.
+- **live search suggestions** — type two or more characters and results appear
+  under the field. Tap a row to open the title, or submit for the full search.
+- **updates inside the app** — Settings → About → Check for updates checks the
+  release manifest (with a GitHub Releases fallback) and shows a What's new
+  dialog before opening the APK.
+- **faster, quieter navigation** — visited tabs stay mounted, section switches
+  are a short blur/fade/swish, and the bottom bar crossfades outline and filled
+  icons. Route transitions and the rest of the motion system are shorter too.
+- **less work in the background** — hidden tabs stop ticking, lists and cards
+  cache their own paint layers, images decode at display size, and startup
+  boots independent pieces in parallel.
+
+Full release notes are in [CHANGELOG.md](CHANGELOG.md).
 
 ## screenshots
 
@@ -46,56 +66,76 @@ MyAnimeList, and it does not use their logo.
 
 ## features
 
-- **seasonal, ranked, discovered** — seasonal anime with a pick-year-and-season flow, top rankings, news, animated genre boards, studios and recommendations. calendar keeps it quiet: time only when the episode number is unknown, countdown tucked inside its pill.
-- **rich detail pages** — big poster, synopsis, episodes, characters & voice actors, videos, stats and forums. poster hero flights from the rails, with a tilt toward your thumb; edit panel tidied up.
-- **your lists, your way** — inline episode/score editing, real sorting (popularity = actual member counts, asc/desc are true reverses), filters, custom home sections — reorder by drag handle or long press in settings, order persists — and bottom navigation.
-- **new-episode alerts** — “Episode 12 of … is out” for your watching list: grouped digests, daily cap, quiet hours 23:00–08:00. never spammy.
-- **random button** — slot-machine shuffle through your list.
-- **search results that wrap** — titles wrap cleanly and sit right, nothing spills or clips.
-- **no account needed** — local profile on your device, exportable anytime. MyAnimeList sync is optional.
-- **friends, clubs & forums** — the MAL community, inside the app, with animated profile stats.
-- **monochrome by design** — frost/black/greys only; depth is one grey step plus a hairline. springs, staggers and crossfades everywhere, smoother section transitions and rapid taps handled, reduced motion respected.
-- **quiet frost touches** — a frost horse drifts behind Settings → About → Special Thanks, snowfall and stars and all. leave Settings untouched for 8 seconds and frost crystallisation creeps in; touch anything and it thaws.
-- **android only (for now)** — built and tested on Android. the ios/desktop/web shells in the tree are untested and unsupported.
+- **seasonal, ranked, discovered** — seasonal anime with a pick-year-and-season flow, top rankings, news, animated genre boards, studios and recommendations. The calendar keeps it quiet: time only when the episode number is unknown, countdown tucked inside its pill.
+- **rich detail pages** — big poster, synopsis, episodes, characters & voice actors, videos, stats and forums. Poster hero flights from the rails, with a tilt toward your thumb.
+- **your lists, your way** — inline episode/score editing, real sorting (popularity uses actual member counts, asc/desc are true reverses), filters and custom home sections. Reorder by drag handle or long press in settings; the order persists.
+- **monthly watch timeline** — a focused current-month card with a draggable month strip, episode/chapter totals and the top title for each month. Normal stats stay above it.
+- **live search suggestions** — poster, title and category while you type; selecting a suggestion opens the detail page. The current search query is cached for the session so dismissing the keyboard doesn't flash the list.
+- **new-episode alerts** — “Episode 12 of … is out” for your watching list: grouped digests, daily cap and quiet hours 23:00–08:00. Never spammy.
+- **updates without leaving the app** — check for a newer APK from About; the dialog includes release notes. A public GitHub Releases lookup backs up the website manifest.
+- **no account needed** — use a local profile on the device, exportable at any time. MyAnimeList sync is optional.
+- **friends, clubs & forums** — the MAL community inside the app, with animated profile stats.
+- **monochrome by design** — frost, black and greys only; depth is one grey step plus a hairline. Springs, staggers and crossfades everywhere, with reduced-motion support.
+- **quiet frost touches** — the frost horse drifts behind Settings → About → Special Thanks. Leave Settings untouched for eight seconds and frost crystallisation creeps in; touch anything and it thaws.
+- **android first** — Android is the supported target. The Linux and Windows shells in this repo are kept for CI and desktop parity, but are not tested or supported as end-user builds.
 
 ## getting started
 
-Grab the latest **Android APK** from [Releases](../../releases/latest) and
-install it — no API key or account needed to start browsing. Sign in with
-MyAnimeList only if you want sync.
+Grab the latest published **Android APK** from
+[Releases](../../releases/latest) and install it — no API key or account is
+needed to browse or use a local profile. Sign in with MyAnimeList only if you
+want sync. This source tree is **0.1.2-alpha**; if that release asset has not
+been published yet, build it locally with the commands below.
 
-Build from source (Flutter SDK, pinned Android toolchain in `android/`:
-Gradle 9.5, AGP 9.3, Kotlin 2.4, compileSdk 36, Java 17):
+From source (Flutter SDK; exact toolchain recorded in `versions`):
 
 ```bash
 flutter pub get
-flutter run -d <device>     # or: flutter emulators --launch <avd>
-flutter build apk --release # release APK
-flutter analyze             # must stay at 0 errors
+flutter run -d <device>      # or: flutter emulators --launch <avd>
+flutter build apk --release  # → build/app/outputs/flutter-apk/app-release.apk
+flutter analyze              # must stay at 0 errors
 flutter test
 ```
+
+| Component | Version |
+| --- | --- |
+| Flutter | 3.38.7 (recorded in `versions`) |
+| Gradle | 9.5 |
+| Android Gradle Plugin | 9.3.1 |
+| Kotlin | 2.4.20 |
+| Java | 17 |
+| compileSdk / targetSdk | 36 |
+| minSdk | 24 |
+
+Release builds are signed with a local, gitignored keystore. Never commit
+`*.jks`, `*.keystore`, `key.properties*`, `android/local.properties` or env
+files.
 
 ## under the hood
 
 | area | where |
 | --- | --- |
 | design system | `lib/theme/design_system.dart`, `lib/widgets/hiemal/` |
-| home / explore | `lib/pages/homepage.dart`, `lib/widgets/home/` |
+| home / explore | `lib/pages/homepage.dart`, `lib/pages/explorepage.dart`, `lib/widgets/home/` |
+| section shell / tab transition | `lib/screens/homescreen.dart`, `lib/widgets/home_tab_stack.dart` |
 | detail pages | `lib/screens/contentdetailedscreen.dart`, `lib/pages/animedetailed/` |
 | local profile | `lib/util/local_profile_service.dart` |
+| monthly stats | `lib/util/monthly_stats.dart`, `lib/widgets/user/monthly_stats_card.dart` |
 | episode notifications | `lib/notifservice.dart`, `lib/util/episode_alert_planner.dart` |
-| local API | `dal-api/` (in-process by default; `dal-rust-api/` is the optional deployment) |
+| update checker | `lib/update/update_check.dart` |
+| local API | `hiemal-api/` (in-process by default; `hiemal-rust-api/` is the optional deployment) |
 
-Data sources: MyAnimeList API v2, Tenrai (`api.tenrai.org`) and LiveChart
-(airing schedule). MAL credentials belong in the gitignored
-`assets/local/env.local` — never commit secrets.
+Data sources: MyAnimeList API v2, Tenrai (`api.tenrai.org`), Jikan and
+LiveChart (airing schedule). Hiemal ships with MyAnimeList's **public** client
+id — no client secret is bundled. Developers can override it with a gitignored
+env file for testing; never commit credentials.
 
 ## contributing
 
-Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for setup
-(including your own MAL client keys), checks and house rules. Everyone
-follows the [code of conduct](CODE_OF_CONDUCT.md); security issues go
-through [SECURITY.md](SECURITY.md), privately.
+Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for setup,
+checks and house rules. Everyone follows the
+[code of conduct](CODE_OF_CONDUCT.md); security issues go through
+[SECURITY.md](SECURITY.md), privately.
 
 For any problem or question, contact me at
 **[contact@sneg.dev](mailto:contact@sneg.dev)**.

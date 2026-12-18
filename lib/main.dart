@@ -14,10 +14,12 @@ import 'package:hiemal/util/app_scroll_behavior.dart';
 import 'package:hiemal/widgets/common/desktop_shortcuts.dart';
 import 'package:hiemal/util/error/error_reporting.dart';
 import 'package:hiemal/util/pathutils.dart';
+import 'package:hiemal/update/update_check.dart';
 import 'package:hiemal/util/linux_desktop_helper.dart';
 import 'package:hiemal/util/local_profile_service.dart';
 import 'package:hiemal/util/streamutils.dart';
 import 'package:hiemal/widgets/customfuture.dart';
+import 'package:hiemal/util/frame_stats.dart';
 import 'package:hiemal_api/hiemal_local_api.dart';
 import 'package:hiemal_commons/hiemal_commons.dart';
 import 'package:device_info_plus/device_info_plus.dart';
@@ -57,11 +59,11 @@ void restoreBundledEnvKeys(Map<String, String> bundled) {
 }
 
 void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
   try {
     // Universal Log Config for Hiemal
     hiemalLogConfig.debugMode = kDebugMode;
-    await dotenv.load(
-        fileName: 'assets/n8TN5qDG22PAuP50Il', isOptional: true);
+    await dotenv.load(fileName: 'assets/n8TN5qDG22PAuP50Il', isOptional: true);
     // An own MAL app registration overrides the bundled public client id:
     // put MAL_CLIENT_ID (and MAL_CLIENT_SECRET only for a BYO `web` app)
     // into the gitignored assets/local/env.local. Absent file = bundled
@@ -80,35 +82,44 @@ void main() async {
           fileName: 'assets/n8TN5qDG22PAuP50Il', isOptional: true);
     }
     Environment.i.malClientId = CredMal.clientId;
-    WidgetsFlutterBinding.ensureInitialized();
+    FrameStats.install();
     PaintingBinding.instance.imageCache.maximumSizeBytes = 128 * 1024 * 1024;
     ErrorReporting.init();
-    await StreamUtils.i.init();
-    await LocalProfileService.i.load();
-    if (Platform.isLinux) {
-      await LinuxDesktopHelper.init();
-    }
-    if (Platform.isAndroid) {
-      final androidInfo = await DeviceInfoPlugin().androidInfo;
-      androidSDKVersion = androidInfo.version.sdkInt;
-    }
-    await FlutterDisplayMode.setHighRefreshRate();
-  } catch (e) {}
-
-  // Run the API inside the app: no server hosting is needed.
-  try {
-    if (!kIsWeb) {
-      await HiemalLocalApi.i.runApp();
-    }
   } catch (e) {
-    logHiemal('Local API could not start: $e');
+    logHiemal('startup configuration failed: $e');
   }
 
   Node? node;
-  if (!kIsWeb && (Platform.isAndroid || Platform.isLinux)) {
-    await NotificationService().init();
-    node = await NotificationService().onSelectWhileAsleep();
+  Future<void> guard(String label, Future<void> task) async {
+    try {
+      await task;
+    } catch (e) {
+      logHiemal('$label failed: $e');
+    }
   }
+
+  // These are independent plugin/file/server boots. Running them in parallel
+  // keeps cold start at roughly the slowest one instead of their sum.
+  await Future.wait([
+    guard('streams', StreamUtils.i.init()),
+    guard('local profile', LocalProfileService.i.load()),
+    if (Platform.isAndroid)
+      guard(
+          'sdk info',
+          DeviceInfoPlugin().androidInfo.then((androidInfo) {
+            androidSDKVersion = androidInfo.version.sdkInt;
+          })),
+    if (Platform.isAndroid)
+      guard('high refresh', FlutterDisplayMode.setHighRefreshRate()),
+    if (Platform.isLinux) guard('desktop helpers', LinuxDesktopHelper.init()),
+    if (!kIsWeb) guard('local API', HiemalLocalApi.i.runApp()),
+    if (!kIsWeb && (Platform.isAndroid || Platform.isLinux))
+      guard(
+          'notifications',
+          NotificationService().init().then((_) async {
+            node = await NotificationService().onSelectWhileAsleep();
+          })),
+  ]);
 
   runApp(Phoenix(child: _buildProvider(node)));
   Future.delayed(
@@ -206,8 +217,11 @@ class MyApp extends StatelessWidget {
               darkTheme: hiemalThemeData(colorScheme),
               theme: hiemalThemeData(colorScheme),
               scrollBehavior: const AppScrollBehavior(),
-              builder: (context, child) =>
-                  DesktopShortcuts(child: child ?? const SizedBox.shrink()),
+              builder: (context, child) => UpdatePrompt(
+                navigatorKey: navigatorKey,
+                child:
+                    DesktopShortcuts(child: child ?? const SizedBox.shrink()),
+              ),
               title: 'Hiemal',
               localizationsDelegates: [
                 GlobalMaterialLocalizations.delegate,

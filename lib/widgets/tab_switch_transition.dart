@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:hiemal/theme/design_system.dart';
 
@@ -44,22 +46,28 @@ class TabSwitchTransition extends StatefulWidget {
     required this.tabIndex,
     required this.direction,
     required this.child,
+    this.swish = false,
   }) : super(key: key);
 
   final int tabIndex;
   final int direction;
   final Widget child;
 
+  /// Blur + fade-out + pan transition used by the home shell: the outgoing
+  /// page softens and drifts away, the incoming page swishes in from the side.
+  final bool swish;
+
   @override
   State<TabSwitchTransition> createState() => _TabSwitchTransitionState();
 }
 
-/// One layer's look at an instant: opacity / horizontal offset / scale.
+/// One layer's look at an instant: opacity / offset / scale / blur.
 class _Visual {
-  const _Visual(this.opacity, this.dx, this.scale);
+  const _Visual(this.opacity, this.dx, this.scale, this.blur);
   final double opacity;
   final double dx;
   final double scale;
+  final double blur;
 }
 
 /// A leaving layer: its widget plus the captured look it starts from, the
@@ -70,6 +78,7 @@ class _Leaving {
     required this.start,
     required this.endDx,
     required this.endScale,
+    required this.endBlur,
     required this.fadeFraction,
   });
 
@@ -77,6 +86,7 @@ class _Leaving {
   final _Visual start;
   final double endDx;
   final double endScale;
+  final double endBlur;
   final double fadeFraction;
 }
 
@@ -85,6 +95,8 @@ class _TabSwitchTransitionState extends State<TabSwitchTransition>
   static const _slide = 20.0;
   static const _outgoingSlide = 12.0;
   static const _incomingScaleFrom = 0.985;
+  static const _incomingBlurFrom = 1.2;
+  static const _maxBlur = 3.0;
   static const _outgoingFadeFraction = 0.55;
   static const _ghostFadeFraction = 0.45;
   static const _incomingKey = ValueKey('tabSwitchIncoming');
@@ -114,6 +126,7 @@ class _TabSwitchTransitionState extends State<TabSwitchTransition>
       HiemalMotion.enter.transform(v),
       _slide * _direction * (1 - tAir),
       _incomingScaleFrom + (1 - _incomingScaleFrom) * tAir,
+      _incomingBlurFrom * (1 - HiemalMotion.enter.transform(v)),
     );
   }
 
@@ -124,6 +137,7 @@ class _TabSwitchTransitionState extends State<TabSwitchTransition>
       layer.start.opacity * (1 - t),
       _lerp(layer.start.dx, layer.endDx, t),
       _lerp(layer.start.scale, layer.endScale, t),
+      _lerp(layer.start.blur, layer.endBlur, t),
     );
   }
 
@@ -135,6 +149,24 @@ class _TabSwitchTransitionState extends State<TabSwitchTransition>
     final dir = widget.direction != 0
         ? widget.direction
         : (widget.tabIndex > oldWidget.tabIndex ? 1 : -1);
+    if (widget.swish) {
+      _direction = dir;
+      _leaving = [
+        _Leaving(
+          child: oldWidget.child,
+          start: const _Visual(1, 0, 1, 0),
+          endDx: 0,
+          endScale: 1,
+          endBlur: 0,
+          fadeFraction: 1,
+        ),
+      ];
+      _controller.duration = HiemalMotion.reduceMotion(context)
+          ? const Duration(milliseconds: 120)
+          : const Duration(milliseconds: 320);
+      _controller.forward(from: 0);
+      return;
+    }
     final v = _controller.value.clamp(0.0, 1.0);
     final reduce = HiemalMotion.reduceMotion(context);
 
@@ -150,7 +182,9 @@ class _TabSwitchTransitionState extends State<TabSwitchTransition>
       // the primary outgoing (sliding out against the new travel
       // direction), and the new child fades in on top.
       final current =
-          _controller.value >= 1 ? const _Visual(1, 0, 1) : _incomingVisual(v);
+          _controller.value >= 1
+              ? const _Visual(1, 0, 1, 0)
+              : _incomingVisual(v);
       final ghosts = <_Leaving>[];
       for (final layer in _leaving) {
         final visual = _leavingVisual(layer, v);
@@ -160,6 +194,7 @@ class _TabSwitchTransitionState extends State<TabSwitchTransition>
             start: visual,
             endDx: visual.dx,
             endScale: visual.scale,
+            endBlur: visual.blur,
             fadeFraction: _ghostFadeFraction,
           ));
         }
@@ -175,6 +210,7 @@ class _TabSwitchTransitionState extends State<TabSwitchTransition>
           start: current,
           endDx: current.dx - _outgoingSlide * dir,
           endScale: (current.scale * 0.99).clamp(0.0, 1.0),
+          endBlur: _maxBlur,
           fadeFraction: _outgoingFadeFraction,
         ),
       ];
@@ -198,16 +234,27 @@ class _TabSwitchTransitionState extends State<TabSwitchTransition>
     required Widget child,
     bool leaving = false,
   }) {
+    Widget content = visual.blur > 0
+        ? ImageFiltered(
+            imageFilter: ui.ImageFilter.blur(
+              sigmaX: visual.blur,
+              sigmaY: visual.blur,
+              tileMode: ui.TileMode.decal,
+            ),
+            child: child,
+          )
+        : child;
+    content = Transform.scale(
+      scale: visual.scale,
+      alignment: Alignment.center,
+      child: content,
+    );
     final layer = Opacity(
       key: layerKey,
       opacity: visual.opacity.clamp(0.0, 1.0),
       child: Transform.translate(
         offset: Offset(visual.dx, 0),
-        child: Transform.scale(
-          scale: visual.scale,
-          alignment: Alignment.center,
-          child: child,
-        ),
+        child: content,
       ),
     );
     if (!leaving) return layer;
@@ -219,6 +266,49 @@ class _TabSwitchTransitionState extends State<TabSwitchTransition>
   @override
   Widget build(BuildContext context) {
     final reduce = HiemalMotion.reduceMotion(context);
+    if (widget.swish) {
+      if (reduce) return widget.child;
+      return AnimatedBuilder(
+        animation: _controller,
+        child: widget.child,
+        builder: (context, child) {
+          final v = _controller.value.clamp(0.0, 1.0);
+          final incoming = HiemalMotion.enter.transform(v);
+          final outgoing = HiemalMotion.inOut.transform(v);
+          final dir = _direction == 0 ? 1 : _direction;
+          final outgoingChild = _leaving.isEmpty ? null : _leaving.last.child;
+          return ClipRect(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (outgoingChild != null)
+                  _layer(
+                    layerKey: _outgoingKey,
+                    visual: _Visual(
+                      1 - outgoing,
+                      -28.0 * dir * outgoing,
+                      1,
+                      3.2 * outgoing,
+                    ),
+                    child: outgoingChild,
+                    leaving: true,
+                  ),
+                _layer(
+                  layerKey: _incomingKey,
+                  visual: _Visual(
+                    0.55 + 0.45 * incoming,
+                    28.0 * dir * (1 - incoming),
+                    1,
+                    0,
+                  ),
+                  child: child!,
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    }
     final background =
         ColoredBox(color: Theme.of(context).scaffoldBackgroundColor);
     // Cached-child pattern: the incoming subtree is built once by the
@@ -241,7 +331,8 @@ class _TabSwitchTransitionState extends State<TabSwitchTransition>
                     _lerp(
                         _fadeStartOpacity, 1, HiemalMotion.enter.transform(v)),
                     0,
-                    1),
+                    1,
+                    0),
                 child: child!,
               ),
             ],
@@ -255,7 +346,7 @@ class _TabSwitchTransitionState extends State<TabSwitchTransition>
               background,
               _layer(
                   layerKey: _incomingKey,
-                  visual: const _Visual(1, 0, 1),
+                  visual: const _Visual(1, 0, 1, 0),
                   child: child!),
             ],
           );

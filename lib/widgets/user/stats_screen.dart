@@ -1,7 +1,9 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:collection/collection.dart';
 import 'package:hiemal/api/credmal.dart';
+import 'package:hiemal/api/hiemalapi.dart';
 import 'package:hiemal/api/maluser.dart';
+import 'package:hiemal/cache/cachemanager.dart';
 import 'package:hiemal/constant.dart';
 import 'package:hiemal/enums.dart';
 import 'package:hiemal/generated/l10n.dart';
@@ -14,10 +16,12 @@ import 'package:hiemal/screens/plainscreen.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:hiemal/util/insight_service.dart';
+import 'package:hiemal/util/monthly_stats.dart';
 import 'package:hiemal/widgets/avatarwidget.dart';
 import 'package:hiemal/widgets/barchart.dart';
 import 'package:hiemal/widgets/customfuture.dart';
 import 'package:hiemal/widgets/hiemal/fade_strip.dart';
+import 'package:hiemal/widgets/hiemal/fade_blur.dart';
 import 'package:hiemal/widgets/hiemal/pressable.dart';
 import 'package:hiemal/widgets/hiemal/stagger.dart';
 import 'package:hiemal/widgets/home/accordion.dart';
@@ -25,7 +29,9 @@ import 'package:hiemal/widgets/slivers.dart';
 import 'package:hiemal/widgets/user/charts/distributed_chart.dart';
 import 'package:hiemal/widgets/user/charts/stats_chart.dart';
 import 'package:hiemal/widgets/user/contentlistwidget.dart';
+import 'package:hiemal/widgets/user/monthly_stats_card.dart';
 import 'package:hiemal_commons/hiemal_commons.dart';
+import 'package:hiemal_commons/commons.dart' show UserHistoryData;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -37,7 +43,14 @@ List<Color> _ladder(HiemalPalette p) =>
 /// segment steps down from glacier (near-white, merges with the labels) to
 /// flurry; on light glacier is already dark ink, so it stays first.
 List<Color> _donutLadder(HiemalPalette p) {
-  final steps = [p.glacier, p.flurry, p.rimeStrong, p.rime, p.snowbank, p.drift];
+  final steps = [
+    p.glacier,
+    p.flurry,
+    p.rimeStrong,
+    p.rime,
+    p.snowbank,
+    p.drift
+  ];
   final start = p.glacier.computeLuminance() > 0.5 ? 1 : 0;
   return steps.sublist(start, start + 5);
 }
@@ -70,7 +83,8 @@ class UserStatsScreen extends StatefulWidget {
   State<UserStatsScreen> createState() => _UserStatsScreenState();
 }
 
-class _UserStatsScreenState extends State<UserStatsScreen> {
+class _UserStatsScreenState extends State<UserStatsScreen>
+    with AutomaticKeepAliveClientMixin {
   ExternalUserProfile? externalUser;
   String _category = 'anime';
   Map<String, IconData> _genderTypesMap = {
@@ -78,6 +92,11 @@ class _UserStatsScreenState extends State<UserStatsScreen> {
     "female": Icons.female
   };
   UserInsights? _insights;
+  MonthlyWatchStats? _monthlyStats;
+  bool _monthlyLoading = false;
+  UserHistoryData? _monthlyHistory;
+  int _statsRequest = 0;
+  Map<int, String?> _picturesById = {};
   late Future<UserProf?> _userProfFuture;
 
   @override
@@ -98,18 +117,127 @@ class _UserStatsScreenState extends State<UserStatsScreen> {
     // Jikan directly: ExternalApi (Tenrai) is dead and always returned
     // null, which zeroed every friend/self manga statistic here.
     try {
-      externalUser =
-          await MalUser.fetchExternalUserProfile(widget.username);
+      externalUser = await MalUser.fetchExternalUserProfile(widget.username);
     } catch (e) {
       logHiemal(e);
     }
     if (mounted) setState(() {});
   }
 
-  void _setUserInsights() async {
-    var allUserList = await MalUser.getAllUserList(widget.username, _category);
-    _insights = UserInsights(allUserList.data ?? [], _category);
-    if (mounted) setState(() {});
+  void _setUserInsights() {
+    final category = _category;
+    final request = ++_statsRequest;
+    if (mounted) {
+      setState(() {
+        _monthlyLoading = true;
+        _monthlyStats = null;
+        _monthlyHistory = null;
+        _picturesById = {};
+      });
+    }
+    // The full list and the history feed are independent MAL requests. Start
+    // both now; the old code waited for the (often larger) list before even
+    // asking for history, which is why the monthly card lagged every other
+    // stat by a whole network round trip.
+    _loadInsights(category, request);
+    _loadMonthlyStats(category, request);
+  }
+
+  Future<void> _loadInsights(String category, int request) async {
+    try {
+      final allUserList =
+          await MalUser.getAllUserList(widget.username, category);
+      if (!mounted || request != _statsRequest) return;
+      final nodes = allUserList.data ?? const [];
+      _picturesById = {
+        for (final node in nodes)
+          if (node.content?.id != null)
+            node.content!.id!: node.content?.mainPicture?.large ??
+                node.content?.mainPicture?.medium,
+      };
+      setState(() {
+        _insights = UserInsights(nodes, category);
+        // History may have landed first (it is usually the faster request).
+        // Recompute with the current posters as soon as the list arrives.
+        if (_monthlyStatisticsReady(category)) {
+          _monthlyStats = MonthlyWatchStats.fromHistory(
+            _monthlyHistory,
+            category,
+            pictureById: _picturesById,
+          );
+        }
+      });
+    } catch (e) {
+      logHiemal(e);
+      if (!mounted || request != _statsRequest) return;
+      setState(() => _insights = UserInsights(const [], category));
+    }
+  }
+
+  bool _monthlyStatisticsReady(String category) =>
+      _monthlyHistory != null && _monthlyStats?.category == category;
+
+  Future<(UserHistoryData?, Object?)> _fetchHistory(
+      String username, String category) async {
+    try {
+      return (await HiemalApi.i.getUserHistory(username, type: category), null);
+    } catch (e) {
+      return (null, e);
+    }
+  }
+
+  Future<void> _loadMonthlyStats(String category, int request) async {
+    final cacheKey =
+        'https://hiemal.local/monthly-history/${widget.username.toLowerCase()}/$category';
+    // Start the network request before touching the disk cache: the cache is
+    // only a fast first paint, never a gate in front of fresh data.
+    final historyFuture = _fetchHistory(widget.username, category);
+    // Show the last known history immediately, then refresh it. Reopening the
+    // app no longer shows the monthly skeleton for a whole network round trip;
+    // the refreshed result replaces it when it lands.
+    try {
+      final cached = await CacheManager.instance.getCachedContent(cacheKey);
+      if (cached is Map && mounted && request == _statsRequest) {
+        final cachedHistory =
+            UserHistoryData.fromJson(Map<String, dynamic>.from(cached));
+        if (_monthlyStats == null) {
+          setState(() {
+            _monthlyHistory = cachedHistory;
+            _monthlyStats = MonthlyWatchStats.fromHistory(
+              cachedHistory,
+              category,
+              pictureById: _picturesById,
+            );
+            _monthlyLoading = false;
+          });
+        }
+      }
+    } catch (e) {
+      // A corrupt/old cache is never allowed to block the fresh request.
+      logHiemal(e);
+    }
+    final (history, error) = await historyFuture;
+    if (!mounted || request != _statsRequest) return;
+    if (history != null) {
+      _monthlyHistory = history;
+      final stats = MonthlyWatchStats.fromHistory(
+        history,
+        category,
+        pictureById: _picturesById,
+      );
+      setState(() {
+        _monthlyStats = stats;
+        _monthlyLoading = false;
+      });
+      CacheManager.instance
+          .setCachedJson(cacheKey, history.toJson(), allowFile: true);
+    } else {
+      logHiemal(error ?? 'history unavailable');
+      setState(() {
+        _monthlyStats ??= MonthlyWatchStats.empty(category: category);
+        _monthlyLoading = false;
+      });
+    }
   }
 
   var mangaList = [S.current.Reading, 'CMPL', 'On Hold', 'Dropped', 'PTR'];
@@ -126,6 +254,9 @@ class _UserStatsScreenState extends State<UserStatsScreen> {
   // from the same fetch that feeds the charts. '?' only while none loaded.
   bool get _insightsReady =>
       _insights != null && _insights!.category == _category;
+
+  @override
+  bool get wantKeepAlive => true;
 
   String _meanScore(UserProf? userProf) {
     if (!_category.equals("anime")) {
@@ -212,11 +343,11 @@ class _UserStatsScreenState extends State<UserStatsScreen> {
   void _onCategoryChange(value) {
     _category = contentTypes[value];
     _setUserInsights();
-    setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     return CFutureBuilder<UserProf?>(
       future: _userProfFuture,
       done: (sp) => _statsBuilder(sp.data),
@@ -243,8 +374,7 @@ class _UserStatsScreenState extends State<UserStatsScreen> {
         if (widget.showIdentity)
           SB.lh10
         else
-          const SliverWrapper(
-              SizedBox(height: HiemalFadeStrip.profileTail)),
+          const SliverWrapper(SizedBox(height: HiemalFadeStrip.profileTail)),
         if (widget.showIdentity) ...[
           SliverWrapper(ProfileIdentity(userProf)),
           SB.lh10,
@@ -252,6 +382,13 @@ class _UserStatsScreenState extends State<UserStatsScreen> {
         _categorySelector(),
         SB.lh10,
         _profileSection(userProf),
+        // Normal stats stay in the first row. Monthly history is a secondary
+        // view and lives below them, so a slow history request never pushes
+        // the numbers the profile already has off the landing position.
+        if (_monthlyLoading || _monthlyStats != null) ...[
+          SliverWrapper(_monthlyCard()),
+          SB.lh10,
+        ],
         if (_insights?.category == _category)
           SliverWrapper(HiemalStagger(
               key: ValueKey('fmt-$_category'),
@@ -296,6 +433,23 @@ class _UserStatsScreenState extends State<UserStatsScreen> {
     ];
   }
 
+  Widget _monthlyCard() {
+    final stats = _monthlyStats;
+    final reduce = HiemalMotion.reduceMotion(context);
+    return AnimatedSwitcher(
+      duration: reduce ? Duration.zero : HiemalMotion.standard,
+      switchInCurve: HiemalMotion.enter,
+      switchOutCurve: HiemalMotion.air,
+      transitionBuilder: HiemalFadeBlur.switcher,
+      child: stats == null
+          ? const MonthlyStatsSkeleton(key: ValueKey('monthly-skeleton'))
+          : MonthlyStatsCard(
+              key: ValueKey('monthly-${stats.category}'),
+              data: stats,
+            ),
+    );
+  }
+
   SliverWrapper _categorySelector() {
     return SliverWrapper(_AnimeMangaToggle(
       selectedIndex: contentTypes.indexOf(_category),
@@ -310,8 +464,8 @@ class _UserStatsScreenState extends State<UserStatsScreen> {
       SB.lh10,
       SliverWrapper(stag(
           3,
-          _scoreDistribution(
-              insights.statusScoreDistributionMap, insights.unrankedShows ?? 0))),
+          _scoreDistribution(insights.statusScoreDistributionMap,
+              insights.unrankedShows ?? 0))),
       SB.lh10,
       SliverWrapper(stag(4, _genreDistribution(insights))),
       SB.lh10,
@@ -349,8 +503,9 @@ class _UserStatsScreenState extends State<UserStatsScreen> {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Expanded(child: Text(S.current.I_Liked_It_They_Hated_It,
-                  style: Theme.of(context).textTheme.titleLarge)),
+              Expanded(
+                  child: Text(S.current.I_Liked_It_They_Hated_It,
+                      style: Theme.of(context).textTheme.titleLarge)),
               SB.w10,
               IconButton(
                 onPressed: () => gotoPage(
@@ -555,79 +710,99 @@ class _UserStatsScreenState extends State<UserStatsScreen> {
     final progress = _soFar(userProf).split(' ');
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: 12.0),
-      sliver: SliverWrapper(HiemalStagger(
-          key: ValueKey('prof-$_category'),
-          index: 0,
-          child: Accordion(
-        isOpen: true,
-        title: S.current.Stats,
-        titleStyle: TextStyle(
-            fontFamily: 'Poppins',
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-            color: HiemalPalette.of(context).glacier),
-        titlePadding: const EdgeInsets.symmetric(horizontal: 10.0),
-        atStartExpanded: true,
-        additional: [
-          if (widget.isSelf)
-            IconButton.filledTonal(
-                onPressed: () => launchURLWithConfirmation(
-                    '${CredMal.htmlEnd}editprofile.php',
-                    context: context),
-                icon: Icon(Icons.edit)),
-          IconButton.filledTonal(
-              onPressed: () => showToast('${S.current.Gender}: $gender'),
-              tooltip: gender,
-              icon: Icon(
-                _genderTypesMap[gender] ?? Icons.ac_unit,
-              )),
-          IconButton.filledTonal(
-              onPressed: () => launchURLWithConfirmation(
-                    '${CredMal.htmlEnd}profile/${widget.username}',
-                    context: context,
-                  ),
-              icon: Icon(Icons.open_in_browser))
-        ],
-        child: ProfileStatsCard(summary: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(S.current.So_far, style: _caption(p)),
-            Row(crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic, spacing: 8, children: [
-              Flexible(flex: 3, child: FittedBox(fit: BoxFit.scaleDown,
-                  // Keyed by category only: including the raw value
-                  // remounted (and restarted the count from 0) whenever
-                  // late-arriving data changed the number.
-                  child: _CountUpNumber(progress.first,
-                      key: ValueKey('sofar-$_category'),
-                      style: TextStyle(
-                      fontFamily: 'Geist', fontWeight: FontWeight.w800,
-                      fontSize: 72, height: 1, letterSpacing: -2.88,
-                      color: p.glacier)))),
-              Flexible(flex: 2, child: Text(progress.skip(1).join(' '),
-                  style: _caption(p).copyWith(fontSize: 18))),
-            ]),
-            Divider(height: 28, color: p.rime),
-            Wrap(spacing: 16, runSpacing: 8, children: [
-              _key(p.glacier, _entries(userProf), S.current.Entries, p),
-              _key(p.flurry, _meanScore(userProf).trim(),
-                  S.current.Mean_Score, p),
-              _key(p.rimeStrong, _days(userProf), S.current.Days, p),
-            ]),
-          ],
-        ), rows: [
-          (
-            ProfileStat(S.current.Location, _location(userProf), meta: true),
-            ProfileStat(S.current.BirthDay, _birthDay(userProf), meta: true)
-          ),
-        ]))),
+      sliver: SliverWrapper(
+        HiemalStagger(
+            key: ValueKey('prof-$_category'),
+            index: 0,
+            child: Accordion(
+                isOpen: true,
+                title: S.current.Stats,
+                titleStyle: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: HiemalPalette.of(context).glacier),
+                titlePadding: const EdgeInsets.symmetric(horizontal: 10.0),
+                atStartExpanded: true,
+                additional: [
+                  if (widget.isSelf)
+                    IconButton.filledTonal(
+                        onPressed: () => launchURLWithConfirmation(
+                            '${CredMal.htmlEnd}editprofile.php',
+                            context: context),
+                        icon: Icon(Icons.edit)),
+                  IconButton.filledTonal(
+                      onPressed: () =>
+                          showToast('${S.current.Gender}: $gender'),
+                      tooltip: gender,
+                      icon: Icon(
+                        _genderTypesMap[gender] ?? Icons.ac_unit,
+                      )),
+                  IconButton.filledTonal(
+                      onPressed: () => launchURLWithConfirmation(
+                            '${CredMal.htmlEnd}profile/${widget.username}',
+                            context: context,
+                          ),
+                      icon: Icon(Icons.open_in_browser))
+                ],
+                child: ProfileStatsCard(
+                    summary: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(S.current.So_far, style: _caption(p)),
+                        Row(
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            spacing: 8,
+                            children: [
+                              Flexible(
+                                  flex: 3,
+                                  child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      // Keyed by category only: including the raw value
+                                      // remounted (and restarted the count from 0) whenever
+                                      // late-arriving data changed the number.
+                                      child: _CountUpNumber(progress.first,
+                                          key: ValueKey('sofar-$_category'),
+                                          style: TextStyle(
+                                              fontFamily: 'Geist',
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 72,
+                                              height: 1,
+                                              letterSpacing: -2.88,
+                                              color: p.glacier)))),
+                              Flexible(
+                                  flex: 2,
+                                  child: Text(progress.skip(1).join(' '),
+                                      style:
+                                          _caption(p).copyWith(fontSize: 18))),
+                            ]),
+                        Divider(height: 28, color: p.rime),
+                        Wrap(spacing: 16, runSpacing: 8, children: [
+                          _key(p.glacier, _entries(userProf), S.current.Entries,
+                              p),
+                          _key(p.flurry, _meanScore(userProf).trim(),
+                              S.current.Mean_Score, p),
+                          _key(
+                              p.rimeStrong, _days(userProf), S.current.Days, p),
+                        ]),
+                      ],
+                    ),
+                    rows: [
+                      (
+                        ProfileStat(S.current.Location, _location(userProf),
+                            meta: true),
+                        ProfileStat(S.current.BirthDay, _birthDay(userProf),
+                            meta: true)
+                      ),
+                    ]))),
       ),
     );
   }
 }
 
-/// Anime/Manga segmented toggle: glacier thumb slides 260ms with easeOutBack
-/// overshoot, label colour crossfades 120ms, press scales .97.
+/// Anime/Manga segmented toggle: glacier thumb slides with a short easeOutBack
+/// overshoot, label colour crossfades quickly, press scales .97.
 class _AnimeMangaToggle extends StatelessWidget {
   const _AnimeMangaToggle(
       {required this.selectedIndex, required this.onChanged});
@@ -642,7 +817,8 @@ class _AnimeMangaToggle extends StatelessWidget {
     return Container(
       height: 48,
       margin: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(color: p.snowbank, borderRadius: HiemalShape.pill),
+      decoration:
+          BoxDecoration(color: p.snowbank, borderRadius: HiemalShape.pill),
       child: LayoutBuilder(builder: (context, c) {
         final thumbW = (c.maxWidth - 8) / headers.length;
         return Stack(children: [
@@ -651,7 +827,7 @@ class _AnimeMangaToggle extends StatelessWidget {
             top: 4,
             bottom: 4,
             width: thumbW,
-            duration: Duration(milliseconds: reduce ? 160 : 260),
+            duration: reduce ? HiemalMotion.micro : HiemalMotion.standard,
             curve: reduce ? Curves.linear : Curves.easeOutBack,
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -671,7 +847,7 @@ class _AnimeMangaToggle extends StatelessWidget {
                       onTap: () => onChanged(i),
                       child: Center(
                         child: AnimatedDefaultTextStyle(
-                          duration: const Duration(milliseconds: 120),
+                          duration: HiemalMotion.micro,
                           style: TextStyle(
                             fontFamily: 'Geist',
                             fontSize: 15,
@@ -692,34 +868,11 @@ class _AnimeMangaToggle extends StatelessWidget {
   }
 }
 
-TextStyle _caption(HiemalPalette p) => TextStyle(fontFamily: 'Geist',
-    fontWeight: FontWeight.w500, fontSize: 13, color: p.flurry);
-
-/// True when [context]'s render object paints inside the screen. Used to
-/// start one-shot animations only when their subject is actually visible
-/// (PageView prebuilds adjacent pages and sliver cache extent mounts
-/// below-fold charts; animating those unseen wastes frames).
-bool _paintsOnScreen(BuildContext context) {
-  final box = context.findRenderObject() as RenderBox?;
-  if (box == null || !box.attached || !box.hasSize) return false;
-  final rect = box.localToGlobal(Offset.zero) & box.size;
-  return rect.overlaps(Offset.zero & MediaQuery.sizeOf(context));
-}
-
-/// Poll once per frame until visible (bounded), then call [start]. Polls
-/// stall harmlessly when no frames are scheduled (idle offscreen page)
-/// and resume on the next frame (tab swipe, scroll).
-void _startWhenVisible(
-    BuildContext context, bool Function() isMounted, VoidCallback start,
-    {int attempt = 0}) {
-  if (!isMounted()) return;
-  if (_paintsOnScreen(context) || attempt > 300) {
-    start();
-    return;
-  }
-  WidgetsBinding.instance.addPostFrameCallback(
-      (_) => _startWhenVisible(context, isMounted, start, attempt: attempt + 1));
-}
+TextStyle _caption(HiemalPalette p) => TextStyle(
+    fontFamily: 'Geist',
+    fontWeight: FontWeight.w500,
+    fontSize: 13,
+    color: p.flurry);
 
 /// Hero number: counts 0 -> value once on mount (420ms, air curve,
 /// integer steps, thousands-formatted); instant under reduce-motion.
@@ -749,15 +902,13 @@ class _CountUpNumber extends StatelessWidget {
 /// Stat chip: number counts 0 -> value once on mount (420ms, air curve),
 /// label follows in the same text run; static under reduced motion.
 /// End-state formatting (fraction digits, no commas) matches [number].
-Widget _key(Color color, String number, String label, HiemalPalette p) => Row(
-    mainAxisSize: MainAxisSize.min, spacing: 6, children: [
+Widget _key(Color color, String number, String label, HiemalPalette p) =>
+    Row(mainAxisSize: MainAxisSize.min, spacing: 6, children: [
       ColoredBox(color: color, child: const SizedBox.square(dimension: 9)),
       Flexible(child: Builder(builder: (context) {
         final style = _caption(p).copyWith(color: p.glacier);
         Widget text(String n) => Text('$n $label',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: style);
+            maxLines: 1, overflow: TextOverflow.ellipsis, style: style);
         final value = double.tryParse(number);
         if (value == null || HiemalMotion.reduceMotion(context)) {
           return text(number);
@@ -787,20 +938,34 @@ class ProfileIdentity extends StatelessWidget {
       decoration: BoxDecoration(color: p.drift, borderRadius: HiemalShape.card),
       child: Row(spacing: 16, children: [
         Container(
-          foregroundDecoration: BoxDecoration(shape: BoxShape.circle,
+          foregroundDecoration: BoxDecoration(
+              shape: BoxShape.circle,
               border: Border.all(color: p.ice, width: 2)),
-          child: MalCircleAvatar(url: profile.picture, size: 96, enableZoom: true),
+          child:
+              MalCircleAvatar(url: profile.picture, size: 96, enableZoom: true),
         ),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 4, children: [
-          Text(profile.name ?? '', maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontFamily: 'Poppins', fontSize: 32,
-                  height: 1.1, fontWeight: FontWeight.w700, color: p.glacier)),
-          if (joined != null) Text(MaterialLocalizations.of(context).formatShortDate(joined),
-              style: _caption(p)),
-          if (profile.id != null) Text('USR ${profile.id}',
-              style: _caption(p).copyWith(fontSize: 12, letterSpacing: .96)),
-        ])),
+        Expanded(
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 4,
+                children: [
+              Text(profile.name ?? '',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 32,
+                      height: 1.1,
+                      fontWeight: FontWeight.w700,
+                      color: p.glacier)),
+              if (joined != null)
+                Text(MaterialLocalizations.of(context).formatShortDate(joined),
+                    style: _caption(p)),
+              if (profile.id != null)
+                Text('USR ${profile.id}',
+                    style:
+                        _caption(p).copyWith(fontSize: 12, letterSpacing: .96)),
+            ])),
       ]),
     );
   }
@@ -851,8 +1016,11 @@ class _MalProfileHeaderState extends State<MalProfileHeader>
   }
 
   // Fade-through shuttle for the friends-list avatar flight.
-  Widget _shuttle(BuildContext flightContext, Animation<double> animation,
-      HeroFlightDirection direction, BuildContext fromContext,
+  Widget _shuttle(
+      BuildContext flightContext,
+      Animation<double> animation,
+      HeroFlightDirection direction,
+      BuildContext fromContext,
       BuildContext toContext) {
     final fromChild = (fromContext.widget as Hero).child;
     final toChild = (toContext.widget as Hero).child;
@@ -890,39 +1058,39 @@ class _MalProfileHeaderState extends State<MalProfileHeader>
             topLeft: Radius.circular(32), topRight: Radius.circular(32))
         : BorderRadius.zero;
     final banner = Transform.translate(
-        offset: Offset(0, reduce ? 0 : 0.45 * scroll),
-        child: Transform.scale(
-          scale: 1.12,
-          alignment: Alignment.topCenter,
-          child: ClipRRect(
-            borderRadius: radius,
-            child: Stack(fit: StackFit.expand, children: [
-              ColoredBox(color: p.snowbank),
-              if (cover != null && cover.isNotEmpty)
-                CachedNetworkImage(
-                  imageUrl: cover,
-                  fit: BoxFit.cover,
-                  memCacheWidth: 800,
-                  placeholder: (_, __) => const SizedBox.shrink(),
-                  errorWidget: (_, __, ___) => const SizedBox.shrink(),
-                ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: 72,
-                child: DecoratedBox(
-                    decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [p.frost.withValues(alpha: 0), p.frost],
-                ))),
+      offset: Offset(0, reduce ? 0 : 0.45 * scroll),
+      child: Transform.scale(
+        scale: 1.12,
+        alignment: Alignment.topCenter,
+        child: ClipRRect(
+          borderRadius: radius,
+          child: Stack(fit: StackFit.expand, children: [
+            ColoredBox(color: p.snowbank),
+            if (cover != null && cover.isNotEmpty)
+              CachedNetworkImage(
+                imageUrl: cover,
+                fit: BoxFit.cover,
+                memCacheWidth: 800,
+                placeholder: (_, __) => const SizedBox.shrink(),
+                errorWidget: (_, __, ___) => const SizedBox.shrink(),
               ),
-            ]),
-          ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 72,
+              child: DecoratedBox(
+                  decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [p.frost.withValues(alpha: 0), p.frost],
+              ))),
+            ),
+          ]),
         ),
-      );
+      ),
+    );
     final ticket = Positioned(
       left: 18,
       right: 18,
@@ -1039,8 +1207,7 @@ class _MalProfileHeaderState extends State<MalProfileHeader>
                 color: p.frost,
                 shape: BoxShape.circle,
                 border: Border.all(color: p.ice, width: 2)),
-            child:
-                MalCircleAvatar(url: widget.profile.picture, size: 32),
+            child: MalCircleAvatar(url: widget.profile.picture, size: 32),
           ),
           const SizedBox(width: 12),
           Flexible(
@@ -1077,8 +1244,8 @@ class _MalProfileHeaderState extends State<MalProfileHeader>
                   opacity:
                       Curves.easeOut.transform(_entry.value.clamp(0.0, 1.0)),
                   child: Transform.translate(
-                      offset: Offset(
-                          0, reduce ? 0 : 8 * (1 - _entry.value.clamp(0.0, 1.0))),
+                      offset: Offset(0,
+                          reduce ? 0 : 8 * (1 - _entry.value.clamp(0.0, 1.0))),
                       child: child),
                 ),
                 child: banner,
@@ -1178,13 +1345,10 @@ class _FormatSummaryState extends State<FormatSummary>
       _c.value = 1;
       _animStarted = true;
     } else {
-      // Sweep only once visible: below-fold / offscreen-tab mounts used
-      // to animate unseen during the PageView swipe.
-      WidgetsBinding.instance.addPostFrameCallback(
-          (_) => _startWhenVisible(context, () => mounted, () {
-                _animStarted = true;
-                _c.forward();
-              }));
+      // One-shot. Off-screen profile tabs are paused by TickerMode, so this
+      // only advances while the stats page is actually the visible tab.
+      _animStarted = true;
+      _c.forward();
     }
   }
 
@@ -1200,7 +1364,6 @@ class _FormatSummaryState extends State<FormatSummary>
       } else if (_animStarted) {
         _c.forward(from: 0);
       }
-      // Not started yet: the pending visible-start forwards from 0.
     }
   }
 
@@ -1219,10 +1382,10 @@ class _FormatSummaryState extends State<FormatSummary>
       }
     }
     final counted = totals.values.sum;
-    final total = (widget.totalEntries != null &&
-            widget.totalEntries! > counted)
-        ? widget.totalEntries!
-        : counted;
+    final total =
+        (widget.totalEntries != null && widget.totalEntries! > counted)
+            ? widget.totalEntries!
+            : counted;
     if (total == 0) return const SizedBox.shrink();
     final ranked = totals.entries.sorted((a, b) => b.value.compareTo(a.value));
     final segments = [
@@ -1237,85 +1400,100 @@ class _FormatSummaryState extends State<FormatSummary>
       margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
       padding: const EdgeInsets.all(HiemalShape.padCard),
       decoration: BoxDecoration(color: p.drift, borderRadius: HiemalShape.card),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 16,
+      child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 16,
           children: [
-        Text(S.current.Media, style: _caption(p)),
-        Center(
-          child: SizedBox.square(
-            dimension: 132,
-            child: AnimatedBuilder(
-              animation: _progress,
-              builder: (context, _) {
-                final t = HiemalMotion.reduceMotion(context)
-                    ? 1.0
-                    : _progress.value.clamp(0.0, 1.0);
-                // Cumulative sweep: arcs fill in order from -90deg. The
-                // floor keeps fl_chart's section sum non-zero at t = 0.
-                var budget = counted * (t < 0.001 ? 0.001 : t);
-                final sweep = <double>[];
-                for (final segment in segments) {
-                  final v = budget.clamp(0.0, segment.value.toDouble());
-                  sweep.add(v);
-                  budget -= v;
-                }
-                final dominant = (100 * ranked.first.value / total).round();
-                return Stack(alignment: Alignment.center, children: [
-                  PieChart(PieChartData(
-                    centerSpaceRadius: 46, sectionsSpace: 2,
-                    startDegreeOffset: -90,
-                    sections: [for (final (i, _) in segments.indexed)
-                      PieChartSectionData(value: sweep[i], radius: 20,
-                          showTitle: false, color: colors[i])],
-                  ), swapAnimationDuration: Duration.zero),
-                  SizedBox(
-                    width: 84,
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      Text('${(dominant * t).round()}%',
-                          maxLines: 1,
-                          style: TextStyle(fontFamily: 'Geist', fontSize: 26,
-                              height: 1, fontWeight: FontWeight.w800,
-                              color: p.glacier)),
-                      Text(ranked.first.key.toUpperCase(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: _caption(p).copyWith(fontSize: 11)),
-                    ]),
-                  ),
-                ]);
-              },
-            ),
-          ),
-        ),
-        Column(
-          children: [
-            for (final (i, segment) in segments.indexed)
-              HiemalStagger(
-                index: i,
-                child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
-                child: Row(spacing: 8, children: [
-                  Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(
-                          color: colors[i], shape: BoxShape.circle)),
-                  Expanded(
-                    child: Text(segment.key.toUpperCase(),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: _caption(p)
-                            .copyWith(color: p.glacier, fontSize: 13)),
-                  ),
-                  Text('${segment.value} · ${(100 * segment.value / total).round()}%',
-                      maxLines: 1,
-                      style: _caption(p)),
-                ]),
+            Text(S.current.Media, style: _caption(p)),
+            Center(
+              child: SizedBox.square(
+                dimension: 132,
+                child: AnimatedBuilder(
+                  animation: _progress,
+                  builder: (context, _) {
+                    final t = HiemalMotion.reduceMotion(context)
+                        ? 1.0
+                        : _progress.value.clamp(0.0, 1.0);
+                    // Cumulative sweep: arcs fill in order from -90deg. The
+                    // floor keeps fl_chart's section sum non-zero at t = 0.
+                    var budget = counted * (t < 0.001 ? 0.001 : t);
+                    final sweep = <double>[];
+                    for (final segment in segments) {
+                      final v = budget.clamp(0.0, segment.value.toDouble());
+                      sweep.add(v);
+                      budget -= v;
+                    }
+                    final dominant = (100 * ranked.first.value / total).round();
+                    return Stack(alignment: Alignment.center, children: [
+                      PieChart(
+                          PieChartData(
+                            centerSpaceRadius: 46,
+                            sectionsSpace: 2,
+                            startDegreeOffset: -90,
+                            sections: [
+                              for (final (i, _) in segments.indexed)
+                                PieChartSectionData(
+                                    value: sweep[i],
+                                    radius: 20,
+                                    showTitle: false,
+                                    color: colors[i])
+                            ],
+                          ),
+                          swapAnimationDuration: Duration.zero),
+                      SizedBox(
+                        width: 84,
+                        child:
+                            Column(mainAxisSize: MainAxisSize.min, children: [
+                          Text('${(dominant * t).round()}%',
+                              maxLines: 1,
+                              style: TextStyle(
+                                  fontFamily: 'Geist',
+                                  fontSize: 26,
+                                  height: 1,
+                                  fontWeight: FontWeight.w800,
+                                  color: p.glacier)),
+                          Text(ranked.first.key.toUpperCase(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: _caption(p).copyWith(fontSize: 11)),
+                        ]),
+                      ),
+                    ]);
+                  },
                 ),
               ),
-          ],
-        ),
-      ]),
+            ),
+            Column(
+              children: [
+                for (final (i, segment) in segments.indexed)
+                  HiemalStagger(
+                    index: i,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 3),
+                      child: Row(spacing: 8, children: [
+                        Container(
+                            width: 9,
+                            height: 9,
+                            decoration: BoxDecoration(
+                                color: colors[i], shape: BoxShape.circle)),
+                        Expanded(
+                          child: Text(segment.key.toUpperCase(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: _caption(p)
+                                  .copyWith(color: p.glacier, fontSize: 13)),
+                        ),
+                        Text(
+                            '${segment.value} · ${(100 * segment.value / total).round()}%',
+                            maxLines: 1,
+                            style: _caption(p)),
+                      ]),
+                    ),
+                  ),
+              ],
+            ),
+          ]),
     );
   }
 }

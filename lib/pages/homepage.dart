@@ -43,25 +43,25 @@ class _HomePageState extends State<HomePage> {
   static const double _bottomHeight =
       _chipsHeight + HiemalFadeStrip.defaultTail;
 
-  bool hasOpened = false;
-  double height = 50;
   ScrollController scrollController = new ScrollController();
   ScrollController bodyHeaderController = new ScrollController();
-  bool transition = false;
   var topHeaders = <String, dynamic>{};
   late String refKey;
+  Widget? _cachedAppBar;
+  bool? _cachedAppBarScrolled;
+  bool? _cachedAppBarTablet;
 
   @override
   void initState() {
     super.initState();
     setRefKey();
-    hasOpened = false;
-    startOpeningAnimation();
     checkIfMalUnderMaintenance();
 
-    Future.delayed(Duration.zero).then((value) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       initLangs();
-      if (mounted) user.addListener(_userListener);
+      setState(() {});
+      user.addListener(_userListener);
     });
   }
 
@@ -79,6 +79,10 @@ class _HomePageState extends State<HomePage> {
 
   void setRefKey() {
     refKey = MalAuth.codeChallenge(12);
+  }
+
+  void _invalidateAppBar() {
+    _cachedAppBar = null;
   }
 
   void checkIfMalUnderMaintenance() async {
@@ -102,15 +106,12 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  startOpeningAnimation() async {
-    Future.delayed(Duration.zero).then((value) {
-      if (mounted) {
-        setState(() {
-          hasOpened = true;
-          height = 0;
-        });
-      }
-    });
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Theme, locale and screen-size changes rebuild the app bar content; a
+    // plain scroll only flips its `scrolled` flag, which is cached below.
+    _invalidateAppBar();
   }
 
   initLangs() {
@@ -146,6 +147,7 @@ class _HomePageState extends State<HomePage> {
         showBackButton: true,
       )
     };
+    _invalidateAppBar();
   }
 
   // Modal, not the persistent ScaffoldState.showBottomSheet: a persistent
@@ -186,28 +188,24 @@ class _HomePageState extends State<HomePage> {
 
     return Padding(
       padding: EdgeInsets.only(left: 0, right: 0, top: 0),
-      child: AnimatedOpacity(
-        opacity: hasOpened ? 1 : 0,
-        duration: Duration(milliseconds: 500),
-        child: DefaultTabController(
-          length: topHeaders.length,
-          // One viewport (discovery pattern): the pinned bar's bottom
-          // gradient lives in the SliverAppBar itself and fades over
-          // content scrolling under it here, so no Stack overlay
-          // positioned by computed tops can lag/slit during a fling.
-          child: SnowflakeRefreshIndicator(
-            edgeOffset: kToolbarHeight + _bottomHeight,
-            onRefresh: () async {
-              setRefKey();
-              if (mounted) setState(() {});
-            },
-            child: CustomScrollView(
-              controller: scrollController,
-              slivers: [
-                _buildAppBar(isTablet),
-                ...newSlivers(isTablet),
-              ],
-            ),
+      child: DefaultTabController(
+        length: topHeaders.length,
+        // One viewport (discovery pattern): the pinned bar's bottom
+        // gradient lives in the SliverAppBar itself and fades over
+        // content scrolling under it here, so no Stack overlay
+        // positioned by computed tops can lag/slit during a fling.
+        child: SnowflakeRefreshIndicator(
+          edgeOffset: kToolbarHeight + _bottomHeight,
+          onRefresh: () async {
+            setRefKey();
+            if (mounted) setState(() {});
+          },
+          child: CustomScrollView(
+            controller: scrollController,
+            slivers: [
+              _buildAppBar(isTablet),
+              ...newSlivers(isTablet),
+            ],
           ),
         ),
       ),
@@ -229,48 +227,59 @@ class _HomePageState extends State<HomePage> {
 
   Widget _buildAppBar(bool isTablet) {
     return SliverLayoutBuilder(
-      builder: (p0, c) => SliverAppBar(
-        automaticallyImplyLeading: false,
-        // Static pinned (no floating): pinned+floating+bottom collapses
-        // the toolbar to 0 while scrolling, which moved the bar's bottom
-        // edge mid-content.
-        pinned: true,
-        title: isTablet
-            ? SB.z
-            : Padding(
-                padding: EdgeInsets.only(bottom: 5.0),
-                child: AppBarHome(
-                  onUiChange: () {
-                    if (mounted) setState(() {});
-                  },
+      builder: (p0, c) {
+        final scrolled = c.scrollOffset > 0;
+        if (_cachedAppBar != null &&
+            _cachedAppBarScrolled == scrolled &&
+            _cachedAppBarTablet == isTablet) {
+          return _cachedAppBar!;
+        }
+        _cachedAppBarScrolled = scrolled;
+        _cachedAppBarTablet = isTablet;
+        _cachedAppBar = SliverAppBar(
+          automaticallyImplyLeading: false,
+          // Static pinned (no floating): pinned+floating+bottom collapses
+          // the toolbar to 0 while scrolling, which moved the bar's bottom
+          // edge mid-content.
+          pinned: true,
+          title: isTablet
+              ? SB.z
+              : Padding(
+                  padding: EdgeInsets.only(bottom: 5.0),
+                  child: AppBarHome(
+                    onUiChange: () {
+                      if (mounted) setState(() {});
+                    },
+                  ),
                 ),
+          actions: <Widget>[SB.z],
+          titleSpacing: 0.0,
+          // Transparent bar background: the frost backdrop below owns the
+          // solid top block edge-to-edge (status inset through logo/icons
+          // and the chips strip), ending exactly where the bottom strip's
+          // gradient tail begins fading over scrolling content in this
+          // same viewport (discovery pattern), so no overlay is needed.
+          backgroundColor: Colors.transparent,
+          surfaceTintColor: Colors.transparent,
+          shadowColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+          flexibleSpace: FlexibleSpaceBar(
+            background: Stack(children: [
+              HiemalTitleRowBackdrop(
+                height: MediaQuery.paddingOf(context).top +
+                    kToolbarHeight +
+                    _chipsHeight,
               ),
-        actions: <Widget>[SB.z],
-        titleSpacing: 0.0,
-        // Transparent bar background: the frost backdrop below owns the
-        // solid top block edge-to-edge (status inset through logo/icons
-        // and the chips strip), ending exactly where the bottom strip's
-        // gradient tail begins fading over scrolling content in this
-        // same viewport (discovery pattern), so no overlay is needed.
-        backgroundColor: Colors.transparent,
-        surfaceTintColor: Colors.transparent,
-        shadowColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        flexibleSpace: FlexibleSpaceBar(
-          background: Stack(children: [
-            HiemalTitleRowBackdrop(
-              height: MediaQuery.paddingOf(context).top +
-                  kToolbarHeight +
-                  _chipsHeight,
-            ),
-          ]),
-        ),
-        toolbarHeight: kToolbarHeight,
-        // A primary app bar includes the top safe inset in its pinned height.
-        primary: true,
-        bottom: _buildTopHeader(c.scrollOffset > 0, isTablet),
-      ),
+            ]),
+          ),
+          toolbarHeight: kToolbarHeight,
+          // A primary app bar includes the top safe inset in its pinned height.
+          primary: true,
+          bottom: _buildTopHeader(scrolled, isTablet),
+        );
+        return _cachedAppBar!;
+      },
     );
   }
 
@@ -649,7 +658,7 @@ class _SectionHeaderRevealState extends State<SectionHeaderReveal>
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 280),
+    duration: HiemalMotion.standard,
   );
   ScrollableState? _scrollable;
   ScrollPosition? _position;

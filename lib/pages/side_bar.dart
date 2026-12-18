@@ -14,6 +14,7 @@ import 'package:hiemal/screens/homescreen.dart';
 import 'package:hiemal/screens/plainscreen.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:hiemal/util/streamutils.dart';
+import 'package:hiemal/util/image_decode.dart';
 import 'package:hiemal/widgets/customfuture.dart';
 import 'package:hiemal/widgets/fadingeffect.dart';
 import 'package:hiemal/widgets/home/accordion.dart';
@@ -276,6 +277,8 @@ class _AppSideBarState extends State<AppSideBar> with TickerProviderStateMixin {
             child: CachedNetworkImage(
               imageUrl: imageData,
               fit: BoxFit.cover,
+              memCacheWidth: decodeWidthFor(context,
+                  width: MediaQuery.sizeOf(context).width, height: 180),
               placeholder: (context, url) => loadingCenterColored,
               errorWidget: (context, url, error) => Icon(Icons.error),
             ),

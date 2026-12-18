@@ -5,6 +5,7 @@ import 'package:hiemal/constant.dart';
 import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/pages/userpage.dart';
 import 'package:hiemal/theme/design_system.dart';
+import 'package:hiemal/widgets/hiemal/fade_blur.dart';
 import 'package:hiemal/widgets/hiemal/stagger.dart';
 import 'package:hiemal/widgets/loading/expandedwidget.dart';
 import 'package:hiemal/widgets/slivers.dart';
@@ -139,8 +140,7 @@ class _AnimeMangaPlayingChartState extends State<AnimeMangaPlayingChart> {
                           : const Duration(milliseconds: 300),
                       switchInCurve: Curves.easeInOut,
                       switchOutCurve: Curves.easeInOut,
-                      transitionBuilder: (child, anim) =>
-                          FadeTransition(opacity: anim, child: child),
+                      transitionBuilder: HiemalFadeBlur.switcher,
                       child: Column(
                         key: ValueKey('legend-$category-$_animeStatSelected'),
                         children: titleList(category)
@@ -369,28 +369,40 @@ class _AnimeMangaPlayingChartState extends State<AnimeMangaPlayingChart> {
       child: Padding(
         padding: const EdgeInsets.all(6.0),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Row(
-              children: [
-                Container(
-                  height: 15,
-                  width: 15,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: _seriesColor(index),
+            Expanded(
+              child: Row(
+                children: [
+                  Container(
+                    height: 15,
+                    width: 15,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: _seriesColor(index),
+                    ),
                   ),
-                ),
-                SB.w10,
-                Text(status, style: TextStyle(color: p.flurry)),
-              ],
+                  SB.w10,
+                  Expanded(
+                    child: Text(
+                      status,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: p.flurry),
+                    ),
+                  ),
+                ],
+              ),
             ),
-            SB.w20,
-            Text(
-              showDays
-                  ? '${(days ?? 0)} ${S.current.Days}'
-                  : '$entries ${entries > 1 ? S.current.Entries : S.current.Entry}',
-              style: TextStyle(color: p.glacier),
+            SB.w10,
+            Flexible(
+              child: Text(
+                showDays
+                    ? '${(days ?? 0)} ${S.current.Days}'
+                    : '$entries ${entries > 1 ? S.current.Entries : S.current.Entry}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: p.glacier),
+              ),
             ),
           ],
         ),

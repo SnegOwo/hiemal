@@ -22,6 +22,7 @@ class Background extends StatelessWidget {
   /// Solid palette frost canvas (+ grain), ignoring every image source.
   /// Settings surfaces use this so light mode never shows a dark photo.
   final bool forceFrost;
+
   const Background({
     required this.context,
     this.url,
@@ -33,14 +34,15 @@ class Background extends StatelessWidget {
     this.isNetworkImage = true,
     this.width = double.infinity,
   });
+
   /// Width to decode the image at, in whole 256 px steps so resizing the
   /// window does not decode it again for every pixel of change.
   int get _decodeWidth {
     final screen = MediaQuery.sizeOf(context);
     final boxWidth = (width != null && width!.isFinite) ? width! : screen.width;
     final boxHeight = showLocalFile ? 0.0 : (height ?? screen.height / 1.9);
-    final pixels = max(boxWidth, boxHeight * 1.5) *
-        MediaQuery.devicePixelRatioOf(context);
+    final pixels =
+        max(boxWidth, boxHeight * 1.5) * MediaQuery.devicePixelRatioOf(context);
     return ((pixels / 256).ceil() * 256).clamp(256, 2048).toInt();
   }
 
@@ -66,54 +68,56 @@ class Background extends StatelessWidget {
                   ),
                 )
               : (user.pref.showBg || forceBg || showLocalFile)
-                  ? Stack(
-                      children: [
-                        Container(color: baseColor),
-                        Container(
-                          width: width,
-                          height: showLocalFile
-                              ? null
-                              : (height ??
-                                  MediaQuery.of(context).size.height / 1.9),
-                          child: CustomPaint(
-                            foregroundPainter: FadingEffect(
-                              color: baseColor,
-                              start: 200,
-                              end: 255,
-                            ),
-                            child: showLocalFile
-                                ? Image.file(
-                                    File(url!),
-                                    fit: BoxFit.cover,
-                                    cacheWidth: decodeWidth,
-                                    errorBuilder: (_, __, ___) =>
-                                        const SizedBox.shrink(),
-                                  )
-                                : url == null || !isNetworkImage
-                                    ? Image.asset(
-                                        url ??
-                                            backgroundMap[
-                                                user.theme.background] ??
-                                            "assets/images/fall.jpg",
-                                        fit: BoxFit.cover,
-                                        cacheWidth: decodeWidth,
-                                      )
-                                    : CachedNetworkImage(
-                                        imageUrl: url!,
-                                        fit: BoxFit.cover,
-                                        memCacheWidth: decodeWidth,
-                                      ),
-                          ),
-                        ),
-                        // Custom image sits dimmed behind the canvas so
-                        // text over it stays readable in both brightnesses.
-                        if (showLocalFile)
-                          Positioned.fill(
-                            child: Container(
-                              color: frost.withValues(alpha: .72),
+                  ? RepaintBoundary(
+                      child: Stack(
+                        children: [
+                          Container(color: baseColor),
+                          Container(
+                            width: width,
+                            height: showLocalFile
+                                ? null
+                                : (height ??
+                                    MediaQuery.of(context).size.height / 1.9),
+                            child: CustomPaint(
+                              foregroundPainter: FadingEffect(
+                                color: baseColor,
+                                start: 200,
+                                end: 255,
+                              ),
+                              child: showLocalFile
+                                  ? Image.file(
+                                      File(url!),
+                                      fit: BoxFit.cover,
+                                      cacheWidth: decodeWidth,
+                                      errorBuilder: (_, __, ___) =>
+                                          const SizedBox.shrink(),
+                                    )
+                                  : url == null || !isNetworkImage
+                                      ? Image.asset(
+                                          url ??
+                                              backgroundMap[
+                                                  user.theme.background] ??
+                                              "assets/images/fall.jpg",
+                                          fit: BoxFit.cover,
+                                          cacheWidth: decodeWidth,
+                                        )
+                                      : CachedNetworkImage(
+                                          imageUrl: url!,
+                                          fit: BoxFit.cover,
+                                          memCacheWidth: decodeWidth,
+                                        ),
                             ),
                           ),
-                      ],
+                          // Custom image sits dimmed behind the canvas so
+                          // text over it stays readable in both brightnesses.
+                          if (showLocalFile)
+                            Positioned.fill(
+                              child: Container(
+                                color: frost.withValues(alpha: .72),
+                              ),
+                            ),
+                        ],
+                      ),
                     )
                   : RepaintBoundary(
                       child: CustomPaint(

@@ -49,7 +49,7 @@ class _SigninWidgetState extends State<SigninWidget> {
         getUserData();
       }
     };
-    Future.delayed(Duration.zero).then((value) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) user.addListener(_userListener);
     });
     if (user.status == AuthStatus.AUTHENTICATED && widget.isIntro) {

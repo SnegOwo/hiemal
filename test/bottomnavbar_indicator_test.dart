@@ -98,15 +98,16 @@ void main() {
     expect(indicatorX(tester) - start, closeTo(3 * (400 - 52) / 5, 0.01));
   });
 
-  testWidgets('indicator is a 20x3 glacier bar', (tester) async {
+  testWidgets('selected pill is a centered 34x34 glacier capsule',
+      (tester) async {
     await pumpNav(tester, 400);
     final bar = tester.widget<Container>(find.descendant(
       of: find.byType(AnimatedPositioned),
       matching: find.byType(Container),
     ));
-    expect(bar.constraints!.maxWidth, 20);
-    expect(bar.constraints!.maxHeight, 3);
+    expect(bar.constraints!.maxWidth, 34);
+    expect(bar.constraints!.maxHeight, 34);
     expect((bar.decoration as BoxDecoration).color,
-        HiemalPalette.light.glacier);
+        HiemalPalette.light.glacier.withValues(alpha: .92));
   });
 }

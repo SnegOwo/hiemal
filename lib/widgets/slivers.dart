@@ -8,7 +8,9 @@ class SliverWrapper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SliverList(
-      delegate: SliverChildListDelegate([child]),
+      delegate: SliverChildListDelegate([
+        RepaintBoundary(child: child),
+      ]),
     );
   }
 }
@@ -20,7 +22,9 @@ class SliverListWrapper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SliverList(
-      delegate: SliverChildListDelegate(children),
+      delegate: SliverChildListDelegate(
+        children.map((child) => RepaintBoundary(child: child)).toList(),
+      ),
     );
   }
 }
@@ -97,7 +101,9 @@ class SliverAppBarWrapper extends StatelessWidget {
         pinned: true,
         floating: true,
         snap: snap,
-        title: onScrollTitle != null ? (c.scrollOffset > 0 ? onScrollTitle!() : null) : title,
+        title: onScrollTitle != null
+            ? (c.scrollOffset > 0 ? onScrollTitle!() : null)
+            : title,
         actions: actions,
         backgroundColor: afterScrollBgColor == null
             ? backgroundColor
