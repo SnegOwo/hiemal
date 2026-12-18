@@ -27,26 +27,6 @@ MyAnimeList, and it does not use their logo.
 
 ---
 
-## what's new in 0.1.2-alpha
-
-- **monthly watch timeline** — Profile → Stats now keeps the normal profile
-  stats first, with a last-12-months card underneath: month scrubber, episode
-  or chapter totals, and that month's favourite title and poster. History is
-  cached and loaded in parallel with the user list.
-- **live search suggestions** — type two or more characters and results appear
-  under the field. Tap a row to open the title, or submit for the full search.
-- **updates inside the app** — Settings → About → Check for updates checks the
-  release manifest (with a GitHub Releases fallback) and shows a What's new
-  dialog before opening the APK.
-- **faster, quieter navigation** — visited tabs stay mounted, section switches
-  are a short blur/fade/swish, and the bottom bar crossfades outline and filled
-  icons. Route transitions and the rest of the motion system are shorter too.
-- **less work in the background** — hidden tabs stop ticking, lists and cards
-  cache their own paint layers, images decode at display size, and startup
-  boots independent pieces in parallel.
-
-Full release notes are in [CHANGELOG.md](CHANGELOG.md).
-
 ## screenshots
 
 <div align="center">
@@ -79,13 +59,32 @@ Full release notes are in [CHANGELOG.md](CHANGELOG.md).
 - **quiet frost touches** — the frost horse drifts behind Settings → About → Special Thanks. Leave Settings untouched for eight seconds and frost crystallisation creeps in; touch anything and it thaws.
 - **android first** — Android is the supported target. The Linux and Windows shells in this repo are kept for CI and desktop parity, but are not tested or supported as end-user builds.
 
+## what's new in 0.1.2-alpha
+
+- **monthly watch timeline** — Profile → Stats now keeps the normal profile
+  stats first, with a last-12-months card underneath: month scrubber, episode
+  or chapter totals, and that month's favourite title and poster. History is
+  cached and loaded in parallel with the user list.
+- **live search suggestions** — type two or more characters and results appear
+  under the field. Tap a row to open the title, or submit for the full search.
+- **updates inside the app** — Settings → About → Check for updates checks the
+  release manifest (with a GitHub Releases fallback) and shows a What's new
+  dialog before opening the APK.
+- **faster, quieter navigation** — visited tabs stay mounted, section switches
+  are a short blur/fade/swish, and the bottom bar crossfades outline and filled
+  icons. Route transitions and the rest of the motion system are shorter too.
+- **less work in the background** — hidden tabs stop ticking, lists and cards
+  cache their own paint layers, images decode at display size, and startup
+  boots independent pieces in parallel.
+
+Full release notes are in [CHANGELOG.md](CHANGELOG.md).
+
 ## getting started
 
 Grab the latest published **Android APK** from
 [Releases](../../releases/latest) and install it — no API key or account is
 needed to browse or use a local profile. Sign in with MyAnimeList only if you
-want sync. This source tree is **0.1.2-alpha**; if that release asset has not
-been published yet, build it locally with the commands below.
+want sync. The current release is **0.1.2-alpha**.
 
 From source (Flutter SDK; exact toolchain recorded in `versions`):
 
