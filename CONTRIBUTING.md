@@ -20,17 +20,17 @@ flutter run -d <device>     # or: flutter emulators --launch <avd>
 
 No account or API key is needed to browse or use a local profile.
 MyAnimeList sync/search works out of the box — the app ships a public
-(secretless) MAL client id. Optionally override it with your own MAL panel app:
+(secretless) MAL client id and bundles no client secret. Optionally override
+it with your own MAL panel app:
 
 ```text
-# gitignored, optional (copy assets/env.example); leave MAL_CLIENT_SECRET empty
-# unless you registered a confidential `web` app:
-# assets/n8TN5qDG22PAuP50Il   (bundled env, gitignored — not in pubspec assets)
-# assets/local/env.local      (local override, takes precedence)
+# gitignored, optional (copy assets/env.example); usually leave the secret empty
+# assets/local/env.local      (local override; takes precedence)
 MAL_CLIENT_ID=<yours>
 MAL_CLIENT_SECRET=<yours>
 ```
 
+Leave `MAL_CLIENT_SECRET` empty unless you registered a confidential `web` app.
 Never commit these files or any other secret — they are gitignored on purpose.
 
 ## checks before opening a PR
@@ -62,6 +62,18 @@ flutter test      # full suite must pass
 1. Branch from `main`, keep the change focused.
 2. Fill in the PR template (what changed, how you verified it).
 3. CI should be green: analyze + tests.
+
+## cutting a release
+
+1. Bump `pubspec.yaml` (`version: x.y.z-alpha+N`), `appVersion` in
+   `lib/pages/settings/about.dart`, the README badge/current release and add a
+   `CHANGELOG.md` entry.
+2. Run `flutter analyze` (0 errors) and `flutter test`, then
+   `flutter build apk --release`.
+3. Rename/copy the signed APK to `hiemal-<version>-release.apk` and publish it
+   on a `v<version>` GitHub Release with the changelog section as notes.
+4. Update the website's `android/latest.json` and download links to the new
+   release URL.
 
 ## reporting bugs
 

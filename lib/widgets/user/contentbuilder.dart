@@ -22,6 +22,7 @@ import 'package:flutter/material.dart';
 import 'package:line_icons/line_icons.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/util/responsive_helper.dart';
+import 'package:hiemal/util/android_widget_service.dart';
 import 'package:hiemal/widgets/loading/skeleton.dart';
 
 class CustomSearchInput {
@@ -191,6 +192,7 @@ class _UserContentBuilderState extends State<UserContentBuilder>
     logHiemal('Refreshing');
     _isRefreshing = true;
     refKey = MalAuth.codeChallenge(10);
+    AndroidWidgets.syncSoon();
     if (mounted) setState(() {});
 
     await Future.delayed(const Duration(milliseconds: 500));
@@ -322,7 +324,13 @@ class _UserContentBuilderState extends State<UserContentBuilder>
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               _searchButton(),
-              _sortDisplayRefresh(),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _posterModeButton(),
+                  _sortDisplayRefresh(),
+                ],
+              ),
             ],
           ),
         ),
@@ -420,6 +428,51 @@ class _UserContentBuilderState extends State<UserContentBuilder>
         ),
       ],
     );
+  }
+
+  bool get _isPosterMode {
+    final option = _sortFilterDisplay!.displayOption;
+    return option.displayType == DisplayType.grid &&
+        option.displaySubType == DisplaySubType.cover_only_grid &&
+        option.gridCrossAxisCount == 2;
+  }
+
+  InkWell _posterModeButton() {
+    final palette = HiemalPalette.of(context);
+    final active = _isPosterMode;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: _togglePosterMode,
+      child: Tooltip(
+        message: active ? 'Standard list' : '2-column posters',
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 5),
+          child: Icon(
+            active ? Icons.view_list_rounded : Icons.grid_view_rounded,
+            size: 18.0,
+            color: active ? palette.glacier : null,
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _togglePosterMode() {
+    final current = _sortFilterDisplay!;
+    final option = current.displayOption;
+    final next = _isPosterMode
+        ? option.copyWith(
+            displayType: DisplayType.list_vert,
+            displaySubType: DisplaySubType.comfortable,
+            gridCrossAxisCount: 2,
+          )
+        : option.copyWith(
+            displayType: DisplayType.grid,
+            displaySubType: DisplaySubType.cover_only_grid,
+            gridCrossAxisCount: 2,
+            gridHeight: 280.0,
+          );
+    _changeDropDownValue(current.copyWith(display: next));
   }
 
   InkWell _refreshButton() {

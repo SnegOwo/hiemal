@@ -217,6 +217,9 @@ class AnimeGridCard extends StatelessWidget {
   final DisplaySubType? displaySubType;
   final ScheduleData? scheduleData;
   final double? gridHeight;
+  final ValueChanged<int>? onEpisodeDelta;
+  final int? watchedEpisodes;
+  final int? totalEpisodes;
 
   AnimeGridCard({
     required this.node,
@@ -247,6 +250,9 @@ class AnimeGridCard extends StatelessWidget {
     this.displaySubType,
     this.gridHeight,
     this.scheduleData,
+    this.onEpisodeDelta,
+    this.watchedEpisodes,
+    this.totalEpisodes,
   });
   @override
   Widget build(BuildContext context) {
@@ -576,6 +582,8 @@ class AnimeGridCard extends StatelessWidget {
                 ? _recommendationBadge()
                 : _memberCountMeanScore(context, time),
           ],
+          if (_coverOnly && onEpisodeDelta != null)
+            _episodeControls(context, myListStatus),
           _dubStatusIcon(),
           if (time != null) _timeCard(time),
           if (addtionalWidget != null && !_coverOnly) addtionalWidget!,
@@ -615,6 +623,63 @@ class AnimeGridCard extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  /// Watched count and +/- steppers on a cover-only poster. The buttons sit
+  /// above the poster InkWell, so a tap changes episodes instead of opening
+  /// the title; the remaining poster area still opens it.
+  Widget _episodeControls(BuildContext context, MyListStatus? myListStatus) {
+    final watched = watchedEpisodes ??
+        (myListStatus is MyAnimeListStatus
+            ? myListStatus.numEpisodesWatched
+            : null) ??
+        0;
+    final total = totalEpisodes;
+    final count = total != null && total > 0 ? '$watched / $total' : '$watched';
+    return Positioned(
+      left: 5,
+      right: 5,
+      bottom: 5,
+      child: Row(
+        children: [
+          _EpisodeStepButton(
+            icon: Icons.remove_rounded,
+            semanticLabel: 'Decrease watched episodes',
+            onTap: () => onEpisodeDelta?.call(-1),
+          ),
+          const SizedBox(width: 4),
+          Expanded(
+            child: Container(
+              height: 28,
+              decoration: BoxDecoration(
+                color: const Color(0xD90A0A0A),
+                borderRadius: BorderRadius.circular(99),
+                border: Border.all(color: const Color(0x40FFFFFF)),
+              ),
+              child: Center(
+                child: Text(
+                  'EP $count',
+                  maxLines: 1,
+                  overflow: TextOverflow.clip,
+                  style: const TextStyle(
+                    fontFamily: 'Geist',
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 4),
+          _EpisodeStepButton(
+            icon: Icons.add_rounded,
+            semanticLabel: 'Increase watched episodes',
+            onTap: () => onEpisodeDelta?.call(1),
+          ),
+        ],
       ),
     );
   }
@@ -991,4 +1056,36 @@ class NodeStatusValue {
 class PriorityBadge {
   String? status;
   Color? color;
+}
+
+class _EpisodeStepButton extends StatelessWidget {
+  const _EpisodeStepButton({
+    required this.icon,
+    required this.onTap,
+    required this.semanticLabel,
+  });
+
+  final IconData icon;
+  final VoidCallback? onTap;
+  final String semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return HiemalPressable(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(99),
+      haptic: true,
+      semanticLabel: semanticLabel,
+      child: Container(
+        width: 28,
+        height: 28,
+        decoration: BoxDecoration(
+          color: const Color(0xD90A0A0A),
+          shape: BoxShape.circle,
+          border: Border.all(color: const Color(0x40FFFFFF)),
+        ),
+        child: Icon(icon, size: 16, color: Colors.white),
+      ),
+    );
+  }
 }

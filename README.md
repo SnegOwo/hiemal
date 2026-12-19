@@ -13,7 +13,7 @@ zero accent hues — the artwork brings every colour, hiemal keeps the room quie
 [![Flutter](https://img.shields.io/badge/built%20with-flutter-02569B?style=flat-square&logo=flutter&logoColor=white)](#)
 [![License: MIT](https://img.shields.io/badge/license-MIT-black?style=flat-square)](/LICENSE)
 [![Platform](https://img.shields.io/badge/platform-android-111111?style=flat-square)](#getting-started)
-[![Version](https://img.shields.io/badge/version-0.1.2--alpha-2A2A2A?style=flat-square)](#getting-started)
+[![Version](https://img.shields.io/badge/version-0.1.3--alpha-2A2A2A?style=flat-square)](#getting-started)
 
 🌐 **[hiemal.vercel.app](https://hiemal.vercel.app/)** · 📖 **[docs](https://hiemal.vercel.app/docs)** · 📝 **[changelog](CHANGELOG.md)**
 
@@ -49,6 +49,9 @@ MyAnimeList, and it does not use their logo.
 - **seasonal, ranked, discovered** — seasonal anime with a pick-year-and-season flow, top rankings, news, animated genre boards, studios and recommendations. The calendar keeps it quiet: time only when the episode number is unknown, countdown tucked inside its pill.
 - **rich detail pages** — big poster, synopsis, episodes, characters & voice actors, videos, stats and forums. Poster hero flights from the rails, with a tilt toward your thumb.
 - **your lists, your way** — inline episode/score editing, real sorting (popularity uses actual member counts, asc/desc are true reverses), filters and custom home sections. Reorder by drag handle or long press in settings; the order persists.
+- **home-screen widgets** — a compact **Hiemal Watching** card (4×2, poster, episode progress, one-tap open) and **Hiemal Next Up** (3×1, next airing episode), both in the same frost/black style with rounded posters.
+- **share cards** — open any anime or manga, tap the share icon or menu → **Share card**, choose which scores, ranks, genres, studio, synopsis and personal list data appear, then save a PNG/JPG to Pictures/Hiemal or send it through the system share sheet. Card height follows the selected fields.
+- **2-column poster mode** — switch a list to cover-only posters in two columns with episode −/+ controls on every poster; available in the MyAnimeList list and the local `your lists` screen.
 - **monthly watch timeline** — a focused current-month card with a draggable month strip, episode/chapter totals and the top title for each month. Normal stats stay above it.
 - **live search suggestions** — poster, title and category while you type; selecting a suggestion opens the detail page. The current search query is cached for the session so dismissing the keyboard doesn't flash the list.
 - **new-episode alerts** — “Episode 12 of … is out” for your watching list: grouped digests, daily cap and quiet hours 23:00–08:00. Never spammy.
@@ -59,23 +62,25 @@ MyAnimeList, and it does not use their logo.
 - **quiet frost touches** — the frost horse drifts behind Settings → About → Special Thanks. Leave Settings untouched for eight seconds and frost crystallisation creeps in; touch anything and it thaws.
 - **android first** — Android is the supported target. The Linux and Windows shells in this repo are kept for CI and desktop parity, but are not tested or supported as end-user builds.
 
-## what's new in 0.1.2-alpha
+## what's new in 0.1.3-alpha
 
-- **monthly watch timeline** — Profile → Stats now keeps the normal profile
-  stats first, with a last-12-months card underneath: month scrubber, episode
-  or chapter totals, and that month's favourite title and poster. History is
-  cached and loaded in parallel with the user list.
-- **live search suggestions** — type two or more characters and results appear
-  under the field. Tap a row to open the title, or submit for the full search.
-- **updates inside the app** — Settings → About → Check for updates checks the
-  release manifest (with a GitHub Releases fallback) and shows a What's new
-  dialog before opening the APK.
-- **faster, quieter navigation** — visited tabs stay mounted, section switches
-  are a short blur/fade/swish, and the bottom bar crossfades outline and filled
-  icons. Route transitions and the rest of the motion system are shorter too.
-- **less work in the background** — hidden tabs stop ticking, lists and cards
-  cache their own paint layers, images decode at display size, and startup
-  boots independent pieces in parallel.
+- **home-screen widgets** — `Hiemal Watching` (4×2, compact, one entry fills
+  the card) and `Hiemal Next Up` (3×1, the next airing episode), both in the
+  app's frost style with rounded posters. Widgets refresh when the app syncs
+  and open the matching detail page when tapped.
+- **share cards** — a full card image from any anime/manga detail page with
+  toggleable MAL score, rank, popularity, members, episodes/chapters, genres,
+  studio/author, synopsis and your own score/status/progress. Save as PNG or
+  JPG or share directly; the height follows the fields you keep.
+- **2-column poster mode** — one tap turns the MyAnimeList list or the local
+  `your lists` screen into two columns of cover-only posters with episode
+  −/+ controls on each poster.
+- **detail header** — taller backdrop with a soft frost fade at the bottom,
+  preferring the wide MAL background artwork when available.
+- **local list refresh** — local list changes now appear immediately without
+  restarting the app.
+- **widget correctness** — versioned, URL-aware poster cache (the right art
+  every time) and no fake next-episode countdowns for finished shows.
 
 Full release notes are in [CHANGELOG.md](CHANGELOG.md).
 
@@ -84,7 +89,7 @@ Full release notes are in [CHANGELOG.md](CHANGELOG.md).
 Grab the latest published **Android APK** from
 [Releases](../../releases/latest) and install it — no API key or account is
 needed to browse or use a local profile. Sign in with MyAnimeList only if you
-want sync. The current release is **0.1.2-alpha**.
+want sync. The current release is **0.1.3-alpha**.
 
 From source (Flutter SDK; exact toolchain recorded in `versions`):
 

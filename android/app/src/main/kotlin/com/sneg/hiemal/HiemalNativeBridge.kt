@@ -1,0 +1,170 @@
+package com.sneg.hiemal
+
+import android.Manifest
+import android.content.ContentValues
+import android.content.Context
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.media.MediaScannerConnection
+import android.os.Build
+import android.os.Environment
+import android.os.Handler
+import android.os.Looper
+import android.provider.MediaStore
+import com.sneg.hiemal.widget.HiemalWidgetUpdater
+import com.sneg.hiemal.widget.HiemalWidgetStore
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.concurrent.Executors
+
+/** Small Android-only bridge for image export and home-screen widget sync. */
+class HiemalNativeBridge(
+    context: Context,
+    messenger: BinaryMessenger,
+) {
+    private val appContext = context.applicationContext
+    private val main = Handler(Looper.getMainLooper())
+    private val io = Executors.newSingleThreadExecutor()
+    private val channel = MethodChannel(messenger, CHANNEL)
+
+    init {
+        channel.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "encodeJpeg" -> {
+                    try {
+                        val bytes = call.argument<ByteArray>("bytes")
+                        val quality = (call.argument<Int>("quality") ?: 92).coerceIn(1, 100)
+                        if (bytes == null) {
+                            result.error("bad_args", "missing bytes", null)
+                        } else {
+                            result.success(encodeJpeg(bytes, quality))
+                        }
+                    } catch (e: Exception) {
+                        result.error("encode_failed", e.message, null)
+                    }
+                }
+                "saveToGallery" -> {
+                    val bytes = call.argument<ByteArray>("bytes")
+                    val fileName = call.argument<String>("fileName")
+                    val mime = call.argument<String>("mimeType") ?: "image/png"
+                    if (bytes == null || fileName.isNullOrBlank()) {
+                        result.error("bad_args", "missing bytes or file name", null)
+                        return@setMethodCallHandler
+                    }
+                    io.execute {
+                        try {
+                            val saved = saveToGallery(bytes, fileName, mime)
+                            main.post { result.success(saved) }
+                        } catch (e: PermissionRequired) {
+                            main.post { result.error("permission_required", e.message, null) }
+                        } catch (e: Exception) {
+                            main.post { result.error("save_failed", e.message, null) }
+                        }
+                    }
+                }
+                "updateWidgetData" -> {
+                    val snapshot = call.argument<String>("snapshot")
+                    val posters = call.argument<Map<String, Any?>>("posters")
+                    if (snapshot == null) {
+                        result.error("bad_args", "missing snapshot", null)
+                        return@setMethodCallHandler
+                    }
+                    io.execute {
+                        try {
+                            HiemalWidgetStore.save(appContext, snapshot, posters)
+                            main.post {
+                                try {
+                                    HiemalWidgetUpdater.updateAll(appContext)
+                                    result.success(true)
+                                } catch (e: Exception) {
+                                    result.error("widget_failed", e.message, null)
+                                }
+                            }
+                        } catch (e: Exception) {
+                            main.post { result.error("widget_failed", e.message, null) }
+                        }
+                    }
+                }
+                "getWidgetData" -> result.success(HiemalWidgetStore.readSnapshot(appContext))
+                "hasWidgetPoster" -> {
+                    val id = call.argument<String>("id")
+                    result.success(id != null && HiemalWidgetStore.hasPoster(appContext, id))
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    private fun encodeJpeg(png: ByteArray, quality: Int): ByteArray {
+        val bitmap = BitmapFactory.decodeByteArray(png, 0, png.size)
+            ?: throw IllegalArgumentException("could not decode image")
+        try {
+            val out = ByteArrayOutputStream()
+            bitmap.compress(Bitmap.CompressFormat.JPEG, quality, out)
+            return out.toByteArray()
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private fun saveToGallery(bytes: ByteArray, fileName: String, mime: String): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+                put(MediaStore.Images.Media.MIME_TYPE, mime)
+                put(
+                    MediaStore.Images.Media.RELATIVE_PATH,
+                    Environment.DIRECTORY_PICTURES + "/Hiemal"
+                )
+                put(MediaStore.Images.Media.IS_PENDING, 1)
+            }
+            val resolver = appContext.contentResolver
+            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                ?: return false
+            try {
+                resolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    ?: throw IllegalStateException("could not open output stream")
+                values.clear()
+                values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                resolver.update(uri, values, null, null)
+                return true
+            } catch (e: Exception) {
+                resolver.delete(uri, null, null)
+                throw e
+            }
+        }
+
+        // Android 9 and below write to the public Pictures folder.
+        if (appContext.checkSelfPermission(
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            throw PermissionRequired()
+        }
+        val dir = File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+            "Hiemal"
+        ).apply { mkdirs() }
+        val file = File(dir, fileName)
+        file.writeBytes(bytes)
+        MediaScannerConnection.scanFile(
+            appContext,
+            arrayOf(file.absolutePath),
+            arrayOf(mime),
+            null
+        )
+        return true
+    }
+
+    /** Signals the Dart side to request the legacy storage permission. */
+    private class PermissionRequired : Exception("permission_required") {
+        override val message: String get() = "permission_required"
+    }
+
+    companion object {
+        const val CHANNEL = "com.sneg.hiemal/native"
+    }
+}

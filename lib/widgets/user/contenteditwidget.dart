@@ -10,6 +10,7 @@ import 'package:hiemal/screens/homescreen.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:hiemal/util/error/error_reporting.dart';
+import 'package:hiemal/util/android_widget_service.dart';
 import 'package:hiemal/util/local_profile_service.dart';
 import 'package:hiemal/util/responsive_helper.dart';
 import 'package:hiemal/widgets/custombutton.dart';
@@ -309,6 +310,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget>
       picture: _localPicture(content, existing),
       category: widget.category,
     );
+    AndroidWidgets.syncSoon();
     return _localStatusObject(mergedStatus, mergedScore, mergedEpisodes, content);
   }
 
@@ -832,6 +834,7 @@ class _ContentEditWidgetState extends State<ContentEditWidget>
     }
     if (_useLocal) {
       await LocalProfileService.i.removeWatched(content.id);
+      AndroidWidgets.syncSoon();
       showAdvancedEdit = false;
       isListStatusOpen = true;
       contentDetailed.myListStatus = null;

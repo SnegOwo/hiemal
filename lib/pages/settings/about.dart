@@ -14,7 +14,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 String _malAgreement = 'https://myanimelist.net/static/apiagreement.html';
 
-const appVersion = '0.1.2-alpha';
+const appVersion = '0.1.3-alpha';
 
 class AppBadge extends StatelessWidget {
   const AppBadge({super.key, required this.size});

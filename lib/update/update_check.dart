@@ -10,7 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 /// Where the Android updater looks for the latest release.
 ///
-/// The manifest is JSON: `{"version": "0.1.2-alpha", "url": "https://...",
+/// The manifest is JSON: `{"version": "0.1.3-alpha", "url": "https://...",
 /// "notes": "one line or several lines of release notes"}`. `version` and
 /// `url` are required; `notes` is optional and shown in the update dialog.
 const String updateManifestUrl =

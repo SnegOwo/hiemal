@@ -10,6 +10,7 @@ import 'package:hiemal/extensions.dart';
 import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/icons/dub_icons.dart';
 import 'package:hiemal/util/image_decode.dart';
+import 'package:hiemal/util/android_widget_service.dart';
 import 'package:hiemal/util/local_profile_service.dart';
 import 'package:hiemal/pages/animedetailed/intereststackwidget.dart';
 import 'package:hiemal/pages/animedetailed/synopsiswidget.dart';
@@ -698,6 +699,12 @@ class _ContentAllWidgetState extends State<ContentAllWidget>
     NodeStatusValue nsv,
     BuildContext context,
   ) {
+    final canEditEpisodes = widget.showEdit &&
+        widget.category.equals('anime') &&
+        _validShowStatus;
+    final currentEpisodes = myListStatus is MyAnimeListStatus
+        ? myListStatus.numEpisodesWatched
+        : null;
     return AnimeGridCard(
       scheduleData: data?[id],
       node: widget.dynContent?.content,
@@ -720,6 +727,19 @@ class _ContentAllWidgetState extends State<ContentAllWidget>
       homePageTileSize: widget.homePageTileSize,
       displaySubType: widget.displaySubType,
       gridHeight: widget.gridHeight,
+      watchedEpisodes: currentEpisodes,
+      totalEpisodes: (widget.dynContent?.content?.numEpisodes as num?)?.toInt(),
+      onEpisodeDelta: canEditEpisodes
+          ? (delta) {
+              if (!modifyListStatus) {
+                updateEpisode(
+                  widget.dynContent,
+                  currentEpisodes ?? 0,
+                  add: delta,
+                );
+              }
+            }
+          : null,
     );
   }
 
@@ -1483,6 +1503,7 @@ class _ContentAllWidgetState extends State<ContentAllWidget>
               score: myListStatus?.score,
               numEpisodesWatched: newEpisodes);
         });
+      AndroidWidgets.syncSoon();
       return;
     }
     var status =
@@ -1494,6 +1515,7 @@ class _ContentAllWidgetState extends State<ContentAllWidget>
           myListStatus = status;
         }
       });
+    AndroidWidgets.syncSoon();
   }
 
   Widget iconButton(context, index, onPressed,

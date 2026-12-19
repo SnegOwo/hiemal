@@ -5,6 +5,47 @@ metadata (`+N`) identifies a specific uploaded APK. For history before the
 Hiemal rename, see the upstream [DailyAL](https://github.com/JICA98/DailyAL)
 project.
 
+## 0.1.3-alpha — 2026-12-19
+
+### Added
+
+- **Home-screen widgets**: `Hiemal Watching` (4×2, up to two currently-watching
+  anime) and `Hiemal Next Up` (3×1, the next airing episode). Both use the
+  frost/black card style, rounded posters and the system font, and open the
+  matching anime detail page when tapped. A single watching entry gets its own
+  layout so the poster fills the card.
+- **Detail share card**: from any anime or manga, tap the share icon in the top
+  bar (or the overflow menu) to open a live preview. Toggle MAL score, rank,
+  popularity, members, episodes/chapters, genres, studio/author, synopsis and
+  personal score/status/progress, then save a PNG/JPG to `Pictures/Hiemal` or
+  share it through Android's share sheet. The card height follows the selected
+  fields.
+- **2-column poster mode**: one-tap cover-only grid with episode −/+ controls
+  on each poster, available in both the MyAnimeList list and the local
+  `your lists` screen.
+
+### Changed
+
+- **Detail header backdrop**: taller artwork strip, prefers the wide MAL
+  `background` image when available, and fades into the frost sheet at its
+  bottom edge.
+- **Share card wordmark**: the `HIEMAL` header uses Poppins.
+- **Local list live refresh**: changes made from the detail edit panel or the
+  local poster steppers update `your lists` and the watching widget without an
+  app restart.
+- **Widget art**: smaller cards, versioned URL-aware poster cache, rounded
+  corners via `clipToOutline`, and a cleaner frost glow/snow background.
+
+### Fixed
+
+- Widgets could keep the wrong cached poster when a cached file did not match
+  the current poster URL; the cache is now versioned and re-downloaded when the
+  URL changes.
+- `Hiemal Next Up` no longer shows a fake next-airing countdown for finished
+  local-profile entries (removed the MAL broadcast fallback for local data).
+- Local watching entries now fetch status/total episodes for the first two
+  widget rows, so episode progress is accurate.
+
 ## 0.1.2-alpha — 2026-12-18
 
 ### Added

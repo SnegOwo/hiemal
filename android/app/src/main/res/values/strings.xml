@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_watching_label">Hiemal Watching</string>
+    <string name="widget_watching_description">Currently watching, with posters and episode progress.</string>
+    <string name="widget_airing_label">Hiemal Next Up</string>
+    <string name="widget_airing_description">The next episode from your watchlist.</string>
+</resources>

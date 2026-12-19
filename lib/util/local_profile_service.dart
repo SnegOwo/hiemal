@@ -62,6 +62,20 @@ class LocalProfileService {
   Map<String, dynamic>? _library;
   bool _choseLocal = false;
 
+  final Set<void Function()> _listeners = {};
+
+  /// Called after every local library/profile write so live screens (the
+  /// local list, stats) can reload without restarting the app.
+  void addListener(void Function() listener) => _listeners.add(listener);
+
+  void removeListener(void Function() listener) => _listeners.remove(listener);
+
+  void _notifyListeners() {
+    for (final listener in List.of(_listeners)) {
+      listener();
+    }
+  }
+
   Map<String, dynamic>? get profile => _profile;
   bool get hasProfile => _profile != null;
 
@@ -303,6 +317,7 @@ class LocalProfileService {
       await (await _file(_libraryFile))
           .writeAsString(encoder.convert(_library));
     }
+    _notifyListeners();
   }
 
   /// Stores episode progress for a show in the local library.

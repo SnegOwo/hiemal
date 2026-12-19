@@ -11,6 +11,7 @@ import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/screens/contentdetailedscreen.dart';
 import 'package:hiemal/pages/settings_page.dart';
 import 'package:hiemal/theme/design_system.dart';
+import 'package:hiemal/util/android_widget_service.dart';
 import 'package:hiemal/util/local_profile_service.dart';
 import 'package:hiemal/widgets/hiemal/fade_strip.dart';
 import 'package:hiemal/widgets/hiemal/pressable.dart';
@@ -30,17 +31,39 @@ class LocalProfileScreen extends StatefulWidget {
   State<LocalProfileScreen> createState() => _LocalProfileScreenState();
 }
 
-class _LocalProfileScreenState extends State<LocalProfileScreen> {
+class _LocalProfileScreenState extends State<LocalProfileScreen>
+    with WidgetsBindingObserver {
   final service = LocalProfileService.i;
   File? _avatar;
   Map<String, int> _counts = {};
   LocalStats? _stats;
   String _selectedStatus = 'watching';
+  bool _posterMode = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    service.addListener(_onLocalChanged);
     _load();
+  }
+
+  void _onLocalChanged() {
+    if (mounted) _load();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _load();
+    }
+  }
+
+  @override
+  void dispose() {
+    service.removeListener(_onLocalChanged);
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -107,7 +130,20 @@ class _LocalProfileScreenState extends State<LocalProfileScreen> {
     if (widget.listOnly) {
       return Scaffold(
         backgroundColor: scheme.frost,
-        appBar: AppBar(title: Text('your lists')),
+        appBar: AppBar(
+          title: Text('your lists'),
+          actions: [
+            IconButton(
+              tooltip: _posterMode ? 'list view' : '2-column posters',
+              icon: Icon(
+                _posterMode
+                    ? Icons.view_list_rounded
+                    : Icons.grid_view_rounded,
+              ),
+              onPressed: () => setState(() => _posterMode = !_posterMode),
+            ),
+          ],
+        ),
         body: Stack(
           children: [
             ListView(
@@ -115,7 +151,10 @@ class _LocalProfileScreenState extends State<LocalProfileScreen> {
               children: [
                 _statusTabs(scheme),
                 const SizedBox(height: 10),
-                ..._entryRows(scheme),
+                if (_posterMode)
+                  _posterGrid(scheme)
+                else
+                  ..._entryRows(scheme),
               ],
             ),
             const HiemalBelowBarFade(
@@ -395,6 +434,68 @@ class _LocalProfileScreenState extends State<LocalProfileScreen> {
     ];
   }
 
+  Widget _posterGrid(HiemalPalette scheme) {
+    final entries = service.entriesByStatus(_selectedStatus);
+    if (entries.isEmpty) {
+      return Text(
+        'nothing here yet — entries you track on this device will show up here',
+        style: TextStyle(
+          fontFamily: 'Geist',
+          fontSize: 13,
+          fontWeight: FontWeight.w500,
+          color: scheme.flurry,
+        ),
+      );
+    }
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      padding: EdgeInsets.zero,
+      itemCount: entries.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 10,
+        mainAxisSpacing: 10,
+        childAspectRatio: 2 / 3,
+      ),
+      itemBuilder: (context, index) {
+        final entry = entries[index];
+        return _LocalPosterTile(
+          entry: entry,
+          scheme: scheme,
+          onTap: () => _openEntry(entry),
+          onDelta: (delta) => _changeLocalEpisodes(entry, delta),
+        );
+      },
+    );
+  }
+
+  Future<void> _changeLocalEpisodes(
+      Map<String, dynamic> entry, int delta) async {
+    final id = (entry['id'] as num?)?.toInt();
+    if (id == null) return;
+    final current = (entry['episodes'] as num?)?.toInt() ?? 0;
+    final next = (current + delta).clamp(0, 1 << 30).toInt();
+    final rawGenres = entry['genres'];
+    final genres = rawGenres is List
+        ? rawGenres
+            .map((g) => g is Map ? g['name'] : g)
+            .whereType<String>()
+            .toList()
+        : null;
+    await service.recordWatched(
+      id,
+      entry['title'] as String?,
+      episodes: next,
+      status: (entry['status'] as String?) ?? 'watching',
+      score: (entry['score'] as num?)?.toInt(),
+      genres: genres,
+      picture: entry['picture'] as String?,
+      category: entry['category'] as String?,
+    );
+    AndroidWidgets.syncSoon();
+  }
+
   Widget _posterThumb(Map<String, dynamic> entry, HiemalPalette scheme) {
     final picture = entry['picture'] as String?;
     final radius = BorderRadius.circular(12);
@@ -424,11 +525,11 @@ class _LocalProfileScreenState extends State<LocalProfileScreen> {
     );
   }
 
-  void _openEntry(Map<String, dynamic> entry) {
+  Future<void> _openEntry(Map<String, dynamic> entry) async {
     final id = (entry['id'] as num?)?.toInt();
     if (id == null) return;
     final picture = entry['picture'] as String?;
-    gotoPage(
+    await gotoPage(
       context: context,
       newPage: ContentDetailedScreen(
         category: '${entry['category'] ?? 'anime'}',
@@ -441,6 +542,126 @@ class _LocalProfileScreenState extends State<LocalProfileScreen> {
               : null,
         ),
       ),
+    );
+    if (mounted) _load();
+  }
+}
+
+class _LocalPosterTile extends StatelessWidget {
+  const _LocalPosterTile({
+    required this.entry,
+    required this.scheme,
+    required this.onTap,
+    required this.onDelta,
+  });
+
+  final Map<String, dynamic> entry;
+  final HiemalPalette scheme;
+  final VoidCallback onTap;
+  final ValueChanged<int> onDelta;
+
+  @override
+  Widget build(BuildContext context) {
+    final picture = entry['picture'] as String?;
+    final hasPicture = picture != null && picture.isNotEmpty && picture != 'null';
+    final placeholder = Container(
+      color: scheme.snowbank,
+      child: Icon(Icons.movie_outlined, size: 28, color: scheme.flurry),
+    );
+    final episodes = (entry['episodes'] as num?)?.toInt() ?? 0;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: HiemalPressable(
+            borderRadius: HiemalShape.tile,
+            onTap: onTap,
+            child: ClipRRect(
+              borderRadius: HiemalShape.tile,
+              child: hasPicture
+                  ? CachedNetworkImage(
+                      imageUrl: picture,
+                      fit: BoxFit.cover,
+                      memCacheWidth: 360,
+                      placeholder: (context, url) => placeholder,
+                      errorWidget: (context, url, error) => placeholder,
+                    )
+                  : placeholder,
+            ),
+          ),
+        ),
+        Positioned(
+          left: 6,
+          right: 6,
+          bottom: 6,
+          child: _LocalEpisodeControls(
+            episodes: episodes,
+            onDelta: onDelta,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _LocalEpisodeControls extends StatelessWidget {
+  const _LocalEpisodeControls({
+    required this.episodes,
+    required this.onDelta,
+  });
+
+  final int episodes;
+  final ValueChanged<int> onDelta;
+
+  Widget _step(IconData icon, int delta, String semanticLabel) {
+    return HiemalPressable(
+      onTap: () => onDelta(delta),
+      borderRadius: BorderRadius.circular(99),
+      semanticLabel: semanticLabel,
+      child: Container(
+        width: 28,
+        height: 28,
+        decoration: BoxDecoration(
+          color: const Color(0xD90A0A0A),
+          shape: BoxShape.circle,
+          border: Border.all(color: const Color(0x40FFFFFF)),
+        ),
+        child: Icon(icon, size: 16, color: Colors.white),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        _step(Icons.remove_rounded, -1, 'Decrease watched episodes'),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Container(
+            height: 28,
+            decoration: BoxDecoration(
+              color: const Color(0xD90A0A0A),
+              borderRadius: BorderRadius.circular(99),
+              border: Border.all(color: const Color(0x40FFFFFF)),
+            ),
+            child: Center(
+              child: Text(
+                'EP $episodes',
+                maxLines: 1,
+                overflow: TextOverflow.clip,
+                style: const TextStyle(
+                  fontFamily: 'Geist',
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 4),
+        _step(Icons.add_rounded, 1, 'Increase watched episodes'),
+      ],
     );
   }
 }

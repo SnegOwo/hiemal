@@ -20,7 +20,9 @@ import 'package:hiemal/pages/animedetailed/reviewpage.dart';
 import 'package:hiemal/pages/animedetailed/scorestatisticswidget.dart';
 import 'package:hiemal/pages/animedetailed/synopsiswidget.dart';
 import 'package:hiemal/pages/animedetailed/videoswidget.dart';
+import 'package:hiemal/pages/side_bar.dart' show UserProfService;
 import 'package:hiemal/pages/settings/anime_manga_settings.dart';
+import 'package:hiemal/screens/anime_share_screen.dart';
 import 'package:hiemal/screens/forumtopicsscreen.dart';
 import 'package:hiemal/screens/generalsearchscreen.dart';
 import 'package:hiemal/screens/moreinfo.dart';
@@ -29,11 +31,13 @@ import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/user/anime_manga_tab_pref.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:hiemal/util/center_section.dart';
+import 'package:hiemal/util/local_profile_service.dart';
 import 'package:hiemal/util/pathutils.dart';
 import 'package:hiemal/util/streamutils.dart';
 import 'package:hiemal/widgets/autosize_copy_text.dart';
 import 'package:hiemal/widgets/background.dart';
 import 'package:hiemal/widgets/common/image_preview.dart';
+import 'package:hiemal/widgets/common/anime_share_card.dart';
 import 'package:hiemal/widgets/common/share_builder.dart';
 import 'package:hiemal/widgets/customappbar.dart';
 import 'package:hiemal/widgets/custombutton.dart';
@@ -108,7 +112,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
   // both on continuous frost. Nothing here is collapse-driven, so no
   // scroll-offset rect can lag behind the content it must cover.
   static const _phoneToolbarHeight = kToolbarHeight;
-  static const _phoneArtReveal = 48.0;
+  static const _phoneArtReveal = 96.0;
   // 192 poster + 12 top pad + 12 bottom pad inside the sheet.
   static const _phoneSheetBaseHeight = 216.0;
   bool isCacheRefreshed = false;
@@ -1189,6 +1193,13 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
                                       autoFocus: false)),
                               icon: Icon(Icons.search)),
                         ),
+                        HiemalPressScale(
+                          child: IconButton(
+                            tooltip: 'Share card',
+                            onPressed: _openShareCard,
+                            icon: const Icon(Icons.ios_share_rounded),
+                          ),
+                        ),
                         _appMenuWidget(),
                       ],
                     ),
@@ -1325,6 +1336,13 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
                     newPage: GeneralSearchScreen(autoFocus: false)),
                 icon: Icon(Icons.search)),
           ),
+          HiemalPressScale(
+            child: IconButton(
+              tooltip: 'Share card',
+              onPressed: _openShareCard,
+              icon: const Icon(Icons.ios_share_rounded),
+            ),
+          ),
           _appMenuWidget(),
         ]);
   }
@@ -1343,7 +1361,31 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
             right: 0,
             top: 0,
             bottom: sheetHeight - HiemalShape.radiusCard,
-            child: _phoneHeaderArt,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                _phoneHeaderArt,
+                // Dissolve the artwork into the frost sheet at its bottom
+                // edge instead of cutting it off with a hard line.
+                IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: const [0.0, 0.55, 0.78, 1.0],
+                        colors: [
+                          Colors.transparent,
+                          Colors.transparent,
+                          palette.frost,
+                          palette.frost,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
           Positioned(
             left: 0,
@@ -1382,6 +1424,8 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
 
   List<AppbarMenuItem> get _buildMenuItems {
     return [
+      AppbarMenuItem('Share card', createIcon(Icons.auto_awesome_outlined))
+        ..onTap = _openShareCard,
       shareMenuItem()
         ..onTap = () => openShareBuilder(
               context,
@@ -1410,6 +1454,58 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
         AppbarMenuItem(S.current.Customize_tabs, Icon(Icons.edit_square),
             onTap: _editAnimeMangaTabs),
     ];
+  }
+
+  Future<void> _openShareCard() async {
+    final node = contentDetailed;
+    if (node == null) {
+      showToast('the details are still loading');
+      return;
+    }
+    String? username;
+    if (LocalProfileService.i.useLocal) {
+      username = LocalProfileService.i.profile?['name'] as String?;
+    } else if (user.status == AuthStatus.AUTHENTICATED) {
+      try {
+        username = (await UserProfService.i.userProf)?.name;
+      } catch (e) {
+        logHiemal(e);
+      }
+    }
+    final data = AnimeShareCardData.fromContent(
+      node,
+      category: widget.category,
+      title: animeTitle,
+      listStatus: _shareListStatus(),
+      username: username,
+    );
+    if (!mounted) return;
+    gotoPage(
+      context: context,
+      newPage: AnimeShareScreen(data: data),
+    );
+  }
+
+  dynamic _shareListStatus() {
+    if (LocalProfileService.i.useLocal) {
+      final entry = LocalProfileService.i.watched['$_id'];
+      if (entry is Map) {
+        final episodes = (entry['episodes'] as num?)?.toInt() ?? 0;
+        final score = (entry['score'] as num?)?.toInt();
+        return isAnime
+            ? MyAnimeListStatus(
+                status: entry['status'] as String?,
+                score: score,
+                numEpisodesWatched: episodes,
+              )
+            : MyMangaListStatus(
+                status: entry['status'] as String?,
+                score: score,
+                numChaptersRead: episodes,
+              );
+      }
+    }
+    return contentDetailed?.myListStatus;
   }
 
   Widget _floatingActionBtn() {
