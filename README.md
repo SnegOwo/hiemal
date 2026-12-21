@@ -30,6 +30,24 @@ AniList; no provider logos are used.
 > provider edge cases are still being hardened. Keep MyAnimeList as the source
 > of truth for now.
 
+## screenshots
+
+<div align="center">
+  <img src="store-assets/phone-01-home.png" width="23%" alt="this season, sorted — seasonal anime, rankings & news"/>
+  <img src="store-assets/phone-02-detail.png" width="23%" alt="know before you start — scores, studios and reviews"/>
+  <img src="store-assets/phone-03-profile.png" width="23%" alt="no account needed — your stats stay on this device"/>
+  <img src="store-assets/phone-04-explore.png" width="23%" alt="one search, every answer — anime, manga, people, clubs"/>
+  <br/>
+  <img src="store-assets/phone-05-settings.png" width="23%" alt="set it once, forget it — dubs, tabs, themes, storage"/>
+  <img src="store-assets/phone-06-forums.png" width="23%" alt="same show, same people — forums, clubs, episode threads"/>
+  <img src="store-assets/phone-07-connect.png" width="23%" alt="your list, everywhere — connect MyAnimeList, sync stays optional"/>
+  <br/>
+  <img src="store-assets/phone-08-switch.png" width="23%" alt="two libraries, one tap — keep MyAnimeList and AniList connected"/>
+  <img src="store-assets/phone-09-accounts.png" width="23%" alt="one sync, both ways — mirror edits, merge lists, or stay separate"/>
+  <img src="store-assets/phone-10-anilist.png" width="23%" alt="AniList in Hiemal — lists, scores and stats in one place"/>
+  <img src="store-assets/phone-11-potato.png" width="23%" alt="light on old phones — Potato Mode: flat, fast, reduced motion"/>
+</div>
+
 ## AniList support (experimental)
 
 AniList can be connected next to MyAnimeList from **Settings → Accounts & sync**.
@@ -65,24 +83,6 @@ Experimental caveats:
 - Manga “days read” is unknown on AniList and shows `?`.
 - A large first merge takes time: AniList media ids are batch-resolved and
   writes are paced (~1s) with `Retry-After` handling.
-
-## screenshots
-
-<div align="center">
-  <img src="store-assets/phone-01-home.png" width="23%" alt="this season, sorted — seasonal anime, rankings & news"/>
-  <img src="store-assets/phone-02-detail.png" width="23%" alt="know before you start — scores, studios and reviews"/>
-  <img src="store-assets/phone-03-profile.png" width="23%" alt="no account needed — your stats stay on this device"/>
-  <img src="store-assets/phone-04-explore.png" width="23%" alt="one search, every answer — anime, manga, people, clubs"/>
-  <br/>
-  <img src="store-assets/phone-05-settings.png" width="23%" alt="set it once, forget it — dubs, tabs, themes, storage"/>
-  <img src="store-assets/phone-06-forums.png" width="23%" alt="same show, same people — forums, clubs, episode threads"/>
-  <img src="store-assets/phone-07-connect.png" width="23%" alt="your list, everywhere — connect MyAnimeList, sync stays optional"/>
-  <br/>
-  <img src="store-assets/phone-08-switch.png" width="23%" alt="two libraries, one tap — keep MyAnimeList and AniList connected"/>
-  <img src="store-assets/phone-09-accounts.png" width="23%" alt="one sync, both ways — mirror edits, merge lists, or stay separate"/>
-  <img src="store-assets/phone-10-anilist.png" width="23%" alt="AniList in Hiemal — lists, scores and stats in one place"/>
-  <img src="store-assets/phone-11-potato.png" width="23%" alt="light on old phones — Potato Mode: flat, fast, reduced motion"/>
-</div>
 
 ## features
 
