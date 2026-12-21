@@ -5,6 +5,60 @@ metadata (`+N`) identifies a specific uploaded APK. For history before the
 Hiemal rename, see the upstream [DailyAL](https://github.com/JICA98/DailyAL)
 project.
 
+## 0.1.4-alpha - 2026-12-21
+
+### Added
+
+- **AniList support**: sign in with AniList alongside MyAnimeList, with
+  separate tokens. Lists, profile stats, search/detail adapters, OAuth
+  sign-in and profile links follow the active provider.
+- **Two-account sync**: edit and delete on both services, merge one-sided
+  entries with the newest-wins rule, auto-resume interrupted merges, and
+  quick-switch between profiles. Merges still wait for explicit confirmation.
+- **Profile stats share card**: open Profile -> Stats and tap the share icon
+  for a live 1080px preview. Toggle profile, totals, status split, formats,
+  score chart, genres, studios/authors, sources, "I liked it, they hated it"
+  and monthly activity; save PNG/JPG or open the Android share sheet.
+- **Potato Mode**: flat background, no blur/snow animation, shorter
+  transitions and smaller image decodes for older or low-RAM phones.
+- **One-time support prompt**: after five minutes of use, a single dialog
+  offers to star the repo or report a bug. Dismissing it retires the prompt.
+  The same dialog can be opened manually from **Settings → Support**.
+- **SUPER 0.1.4-alpha**: an animated rainbow pixel `SUPER` sits above the
+  version in Settings and About.
+- **Frost-wipe profile switching**: switching between AniList and
+  MyAnimeList shows the target service name under a frost sheet, then reveals
+  the new profile without a full app restart flash.
+
+### Changed
+
+- **Profile header**: the pinned name row and tab strip now read as one
+  opaque frosted header; scrolled charts no longer show through it.
+- **Profile switch**: provider changes now rebuild the app root in place
+  underneath the transition instead of calling Phoenix.
+- **Version**: app version is now `0.1.4-alpha` (build +5).
+- **Stat cards**: the MAL monthly card now has the same side margins as the
+  other profile stat cards.
+- **Stats share button**: the profile-stats share action now uses a picture
+  icon, distinct from the open-profile/browser icon.
+- **SUPER in Potato Mode**: the static fallback is aligned like the animated
+  badge and its ticker stops under reduced motion.
+
+### Fixed
+
+- "I liked it, they hated it" cards no longer overflow the rail by 69px.
+- AniList profile Source and Studio Distribution charts now have data.
+- Manga author distribution now requests the author names from MyAnimeList
+  and maps AniList staff entries.
+- Concurrent AniList list reads (profile stats + list page) now share one
+  request; list refreshes after an edit no longer duplicate the download.
+- The support prompt buttons wrap on narrow screens instead of overflowing.
+- Switching from MyAnimeList to AniList no longer leaves the old profile
+  visible. Profile reads now track provider/token/revision and cached
+  AniList profile data is dropped on switch; concurrent switches are guarded.
+- Profile switching now guards against overlapping taps while the new root is
+  built and revealed under the frost sheet.
+
 ## 0.1.3-alpha — 2026-12-19
 
 ### Added

@@ -2,6 +2,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:collection/collection.dart';
 import 'package:hiemal/api/credmal.dart';
 import 'package:hiemal/api/hiemalapi.dart';
+import 'package:hiemal/api/account_provider.dart';
 import 'package:hiemal/api/maluser.dart';
 import 'package:hiemal/cache/cachemanager.dart';
 import 'package:hiemal/constant.dart';
@@ -13,10 +14,13 @@ import 'package:hiemal/screens/characterscreen.dart';
 import 'package:hiemal/screens/generalsearchscreen.dart';
 import 'package:hiemal/screens/moreinfo.dart';
 import 'package:hiemal/screens/plainscreen.dart';
+import 'package:hiemal/screens/profile_stats_share_screen.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:hiemal/util/insight_service.dart';
 import 'package:hiemal/util/monthly_stats.dart';
+import 'package:hiemal/util/account_links.dart';
+import 'package:hiemal/util/profile_stats_share_data.dart';
 import 'package:hiemal/widgets/avatarwidget.dart';
 import 'package:hiemal/widgets/barchart.dart';
 import 'package:hiemal/widgets/customfuture.dart';
@@ -98,11 +102,14 @@ class _UserStatsScreenState extends State<UserStatsScreen>
   int _statsRequest = 0;
   Map<int, String?> _picturesById = {};
   late Future<UserProf?> _userProfFuture;
+  int _profileRevision = 0;
 
   @override
   void initState() {
     super.initState();
     _userProfFuture = _getUserProfileFuture();
+    _profileRevision = user.profileRevision;
+    user.addListener(_onUserChanged);
     // Post-frame: this page is built during the PageView swipe into the
     // stats tab; starting the Jikan fetch + full-list insights fetch in
     // initState competed with the swipe/sheet-open frames.
@@ -113,7 +120,28 @@ class _UserStatsScreenState extends State<UserStatsScreen>
     });
   }
 
+  void _onUserChanged() {
+    if (!mounted || !widget.isSelf) return;
+    if (user.profileRevision == _profileRevision) return;
+    _profileRevision = user.profileRevision;
+    _userProfFuture = widget.isSelf
+        ? MalUser.getUserInfo(
+            fields: const ["anime_statistics", "manga_statistics"],
+            fromCache: false)
+        : _getUserProfileFuture();
+    if (user.status == AuthStatus.AUTHENTICATED) _setUserInsights();
+    setState(() {});
+  }
+
+  @override
+  void dispose() {
+    user.removeListener(_onUserChanged);
+    super.dispose();
+  }
+
   void _setExternalData() async {
+    // Jikan is MAL data; AniList statistics already come from AniList.
+    if (user.provider == AccountProvider.anilist) return;
     // Jikan directly: ExternalApi (Tenrai) is dead and always returned
     // null, which zeroed every friend/self manga statistic here.
     try {
@@ -129,7 +157,7 @@ class _UserStatsScreenState extends State<UserStatsScreen>
     final request = ++_statsRequest;
     if (mounted) {
       setState(() {
-        _monthlyLoading = true;
+        _monthlyLoading = user.provider != AccountProvider.anilist;
         _monthlyStats = null;
         _monthlyHistory = null;
         _picturesById = {};
@@ -140,7 +168,10 @@ class _UserStatsScreenState extends State<UserStatsScreen>
     // asking for history, which is why the monthly card lagged every other
     // stat by a whole network round trip.
     _loadInsights(category, request);
-    _loadMonthlyStats(category, request);
+    // The MAL history feed (monthly stats) has no AniList equivalent.
+    if (user.provider != AccountProvider.anilist) {
+      _loadMonthlyStats(category, request);
+    }
   }
 
   Future<void> _loadInsights(String category, int request) async {
@@ -179,6 +210,7 @@ class _UserStatsScreenState extends State<UserStatsScreen>
 
   Future<(UserHistoryData?, Object?)> _fetchHistory(
       String username, String category) async {
+    if (user.provider == AccountProvider.anilist) return (null, null);
     try {
       return (await HiemalApi.i.getUserHistory(username, type: category), null);
     } catch (e) {
@@ -382,12 +414,16 @@ class _UserStatsScreenState extends State<UserStatsScreen>
         _categorySelector(),
         SB.lh10,
         _profileSection(userProf),
+        SB.lh10,
         // Normal stats stay in the first row. Monthly history is a secondary
         // view and lives below them, so a slow history request never pushes
         // the numbers the profile already has off the landing position.
         if (_monthlyLoading || _monthlyStats != null) ...[
-          SliverWrapper(_monthlyCard()),
-          SB.lh10,
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            sliver: SliverWrapper(_monthlyCard()),
+          ),
+          SB.lh20,
         ],
         if (_insights?.category == _category)
           SliverWrapper(HiemalStagger(
@@ -396,7 +432,7 @@ class _UserStatsScreenState extends State<UserStatsScreen>
               child: FormatSummary(
                   _insights!.distributionMap[Distribution.mediaType]!,
                   totalEntries: _insights!.entryCount))),
-        SB.lh10,
+        SB.lh20,
         AnimeMangaPlayingChart(
           key: ValueKey('playing-chart-$_category'),
           userProf: userProf,
@@ -526,7 +562,9 @@ class _UserStatsScreenState extends State<UserStatsScreen>
         ),
         SB.h20,
         SizedBox(
-          height: 260.0,
+          // Comfortable cards are 180 wide -> 252 image + card bar, title
+          // and genre rows. The old 260 box clipped that content by ~69px.
+          height: 344.0,
           child: _ILikeItTheyHateItList(insights),
         ),
       ],
@@ -614,18 +652,20 @@ class _UserStatsScreenState extends State<UserStatsScreen>
                 onStudioTap(studio, context);
               }
             }
-          : (ScoreItem item) {
-              final id = item.author?.author?.id;
-              if (id != null) {
-                gotoPage(
-                  context: context,
-                  newPage: CharacterScreen(
-                    id: id,
-                    charaCategory: 'person',
-                  ),
-                );
-              }
-            },
+          : user.provider == AccountProvider.anilist
+              ? null
+              : (ScoreItem item) {
+                  final id = item.author?.author?.id;
+                  if (id != null) {
+                    gotoPage(
+                      context: context,
+                      newPage: CharacterScreen(
+                        id: id,
+                        charaCategory: 'person',
+                      ),
+                    );
+                  }
+                },
       itemColumnName: _animeSelected ? S.current.Studios : S.current.Authors,
     );
   }
@@ -704,9 +744,55 @@ class _UserStatsScreenState extends State<UserStatsScreen>
     );
   }
 
+  void _openStatsShare(UserProf userProf) {
+    final insights = _insights;
+    if (insights == null || insights.category != _category) {
+      showToast('${S.current.Loading} ${S.current.Stats}');
+      return;
+    }
+    final soFar = _soFar(userProf).trim().split(RegExp(r'\s+'));
+    final rawHeadline = soFar.isEmpty ? '?' : soFar.first;
+    final parsed = int.tryParse(rawHeadline.replaceAll(',', ''));
+    final headline =
+        parsed == null ? rawHeadline : NumberFormat.decimalPattern().format(parsed);
+    var headlineLabel = soFar.length > 1 ? soFar.sublist(1).join(' ') : '';
+    if (!_animeSelected) {
+      headlineLabel = headlineLabel
+          .replaceAll('Chps', 'Chapters')
+          .replaceAll('Vols', 'Volumes');
+    }
+    final name = (userProf.name ?? '').trim().isNotEmpty
+        ? userProf.name!.trim()
+        : widget.username;
+    final data = buildProfileStatsShareData(
+      name: name,
+      avatarUrl: userProf.picture,
+      category: _category,
+      providerLabel: user.provider == AccountProvider.anilist
+          ? 'AniList'
+          : 'MyAnimeList',
+      headlineValue: headline,
+      headlineLabel: headlineLabel,
+      entries: _entries(userProf),
+      meanScore: _meanScore(userProf).trim(),
+      days: _days(userProf),
+      insights: insights,
+      monthly:
+          _monthlyStats?.category == _category ? _monthlyStats : null,
+    );
+    gotoPage(
+      context: context,
+      newPage: ProfileStatsShareScreen(data: data),
+    );
+  }
+
   SliverPadding _profileSection(UserProf userProf) {
     final gender = _gender(userProf);
     final p = HiemalPalette.of(context);
+    final isAniList = user.provider == AccountProvider.anilist;
+    final profileName = (userProf.name ?? '').trim().isNotEmpty
+        ? userProf.name!
+        : widget.username;
     final progress = _soFar(userProf).split(' ');
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: 12.0),
@@ -725,22 +811,28 @@ class _UserStatsScreenState extends State<UserStatsScreen>
                 titlePadding: const EdgeInsets.symmetric(horizontal: 10.0),
                 atStartExpanded: true,
                 additional: [
-                  if (widget.isSelf)
+                  if (widget.isSelf && _insights?.category == _category)
+                    IconButton.filledTonal(
+                        onPressed: () => _openStatsShare(userProf),
+                        tooltip: 'Share stats card',
+                        icon: const Icon(Icons.image_outlined)),
+                  if (widget.isSelf && !isAniList)
                     IconButton.filledTonal(
                         onPressed: () => launchURLWithConfirmation(
                             '${CredMal.htmlEnd}editprofile.php',
                             context: context),
                         icon: Icon(Icons.edit)),
-                  IconButton.filledTonal(
-                      onPressed: () =>
-                          showToast('${S.current.Gender}: $gender'),
-                      tooltip: gender,
-                      icon: Icon(
-                        _genderTypesMap[gender] ?? Icons.ac_unit,
-                      )),
+                  if (!isAniList)
+                    IconButton.filledTonal(
+                        onPressed: () =>
+                            showToast('${S.current.Gender}: $gender'),
+                        tooltip: gender,
+                        icon: Icon(
+                          _genderTypesMap[gender] ?? Icons.ac_unit,
+                        )),
                   IconButton.filledTonal(
                       onPressed: () => launchURLWithConfirmation(
-                            '${CredMal.htmlEnd}profile/${widget.username}',
+                            accountProfileUrl(profileName),
                             context: context,
                           ),
                       icon: Icon(Icons.open_in_browser))

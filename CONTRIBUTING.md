@@ -33,11 +33,15 @@ MAL_CLIENT_SECRET=<yours>
 Leave `MAL_CLIENT_SECRET` empty unless you registered a confidential `web` app.
 Never commit these files or any other secret — they are gitignored on purpose.
 
+AniList support is experimental. It uses a public implicit-grant client id
+(no client secret) and stores its token separately from MyAnimeList. See
+[TEST_PLAN.md](TEST_PLAN.md) for the manual dual-account checks.
+
 ## checks before opening a PR
 
 ```bash
 flutter analyze   # must stay at 0 errors
-flutter test      # full suite must pass
+flutter test --concurrency=1   # full suite must pass; 1 opt-in live test is skipped
 ```
 
 ## house rules
@@ -48,8 +52,12 @@ flutter test      # full suite must pass
   No accent hues, no decorative gradients, no shadows except the bottom
   pill's. Posters are the only colour. Tokens live in
   `lib/theme/design_system.dart` — screens read tokens, never raw hex.
+  The animated `SUPER` wordmark in Settings/About is the single deliberate
+  rainbow exception and must stay reduced-motion aware.
 - **Motion:** springs/opacity/transform only, reduced-motion respected,
   no new looping animations without a reason.
+- **Accounts:** sync edits must work for both providers when dual sync is on.
+  Keep tokens and real list data out of tests, screenshots and logs.
 - **UI changes need evidence:** include a before/after screenshot or a
   short screen recording in the PR.
 - **Localization:** English copy goes in `lib/l10n/intl_en.arb`, then

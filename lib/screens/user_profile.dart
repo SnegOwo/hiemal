@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:hiemal/api/account_provider.dart';
 import 'package:hiemal/api/credmal.dart';
 import 'package:hiemal/api/external_api.dart';
 import 'package:hiemal/api/maluser.dart';
@@ -15,6 +16,7 @@ import 'package:hiemal/screens/plainscreen.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:hiemal/util/local_profile_service.dart';
+import 'package:hiemal/util/account_links.dart';
 import 'package:hiemal/util/image_decode.dart';
 import 'package:hiemal/util/streamutils.dart';
 import 'package:hiemal/widgets/avatarwidget.dart';
@@ -56,27 +58,32 @@ final profileHeaders = [
       S.current.Friends,
       Icons.people_alt,
       (name, _, c, [identityInHeader]) =>
-          UserHeader().friendsWidget(name, scrollController: c)),
+          UserHeader().friendsWidget(name, scrollController: c),
+      malOnly: true),
   UserProfileType(
       S.current.Clubs,
       Icons.castle,
       (name, _, c, [identityInHeader]) =>
-          UserHeader().clubsWidget(name, scrollController: c)),
+          UserHeader().clubsWidget(name, scrollController: c),
+      malOnly: true),
   UserProfileType(
       S.current.About,
       Icons.info,
       (name, _, c, [identityInHeader]) =>
-          UserHeader().aboutWidget(name, true, c)),
+          UserHeader().aboutWidget(name, true, c),
+      malOnly: true),
   UserProfileType(
       S.current.Favorites,
       Icons.favorite,
       (name, _, c, [identityInHeader]) =>
-          UserHeader().favoritesWidget(name, scrollController: c)),
+          UserHeader().favoritesWidget(name, scrollController: c),
+      malOnly: true),
   UserProfileType(
       S.current.History,
       Icons.history,
       (name, _, c, [identityInHeader]) =>
-          UserHistoryWidget(username: name, scrollController: c)),
+          UserHistoryWidget(username: name, scrollController: c),
+      malOnly: true),
 ];
 
 PreferredSize profileHeaderWidget({
@@ -87,12 +94,13 @@ PreferredSize profileHeaderWidget({
 }) {
   // 50dp strip only: hosts overlay the profileTail fade over the body
   // below the bar (HiemalBelowBarFade), so an in-strip tail here would
-  // double-count as a blank band under the tabs.
+  // double-count as a blank band under the tabs. The strip itself is opaque
+  // frost edge-to-edge so scrolled content never shows through the tab row.
   return PreferredSize(
     preferredSize: const Size(double.infinity, 50.0),
-    child: HiemalFadeStrip(
-      pinned: true,
+    child: HiemalFadeStrip.pinnedBar(
       tail: 0,
+      solidToBottom: true,
       child: SizedBox(
         height: 50.0,
         child: StreamBuilder<int?>(
@@ -108,18 +116,33 @@ PreferredSize profileHeaderWidget({
               // The fade below the strip comes from HiemalFadeStrip above
               // (plus the host's HiemalBelowBarFade over the body).
               return LayoutBuilder(builder: (context, constraints) {
-                final slot = constraints.maxWidth / profileHeaders.length;
+                final single = profileHeaders.length == 1;
+                // A lone tab (AniList shows only Profile) reads better as a
+                // compact left-aligned tab than one centered across a full
+                // row.
+                final leftInset = single ? 20.0 : 0.0;
+                final slot = single
+                    ? 120.0
+                    : constraints.maxWidth / profileHeaders.length;
                 return Stack(children: [
                   Row(children: [
+                    if (single) const SizedBox(width: 20),
                     for (var i = 0; i < profileHeaders.length; i++)
-                      Expanded(
-                          child: _profileTab(i, currentPage == i, palette,
-                              profileHeaders, pageController, onTabTap)),
+                      if (single)
+                        SizedBox(
+                            width: slot,
+                            child: _profileTab(i, currentPage == i, palette,
+                                profileHeaders, pageController, onTabTap))
+                      else
+                        Expanded(
+                            child: _profileTab(i, currentPage == i, palette,
+                                profileHeaders, pageController, onTabTap)),
+                    if (single) const Spacer(),
                   ]),
                   AnimatedPositioned(
                     duration: reduce ? Duration.zero : HiemalMotion.standard,
                     curve: Curves.easeInOut,
-                    left: slot * (currentPage + .5) - 10,
+                    left: leftInset + slot * (currentPage + .5) - 10,
                     bottom: 2,
                     child: Container(
                       width: 20,
@@ -190,11 +213,15 @@ class UserProfileType {
   final ProfileTabBuilder widget;
   final IconData icon;
   final bool isSelf;
+  /// Mal-only tabs use endpoints AniList does not provide; they are hidden
+  /// while an AniList account is active.
+  final bool malOnly;
   UserProfileType(
     this.title,
     this.icon,
     this.widget, {
     this.isSelf = true,
+    this.malOnly = false,
   });
 }
 
@@ -218,12 +245,12 @@ class _UserProfilePageState extends State<UserProfilePage> {
   late StreamListener<int> _pageListner;
   final ValueNotifier<int> _currentPage = ValueNotifier(0);
   String category = 'anime';
-  List<UserProfileType> get _profileHeaders => widget.isSelf
-      ? profileHeaders
-      : [
-          _userPageType(),
-          ...profileHeaders,
-        ];
+  List<UserProfileType> get _profileHeaders {
+    final tabs = user.provider == AccountProvider.anilist
+        ? profileHeaders.where((tab) => !tab.malOnly).toList()
+        : profileHeaders;
+    return widget.isSelf ? tabs : [_userPageType(), ...tabs];
+  }
   ScrollController _controller = ScrollController();
   late Future<UserProf?> _userProfFuture;
   Timer? _profileTimer;
@@ -599,7 +626,7 @@ class _UserProfilePageState extends State<UserProfilePage> {
                     children: [
                       ShadowButton(
                         onPressed: () => launchURLWithConfirmation(
-                          '${CredMal.htmlEnd}profile/${prof.name}',
+                          accountProfileUrl('${prof.name}'),
                           context: context,
                         ),
                         child: iconAndText(

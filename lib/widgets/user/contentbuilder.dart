@@ -218,16 +218,18 @@ class _UserContentBuilderState extends State<UserContentBuilder>
           // where a ListView breaks intrinsic-dimension queries.
           child: SkeletonShimmer(
             const Padding(
-              padding: EdgeInsets.only(top: 25),
-              child: Column(
-                children: [
-                  SkeletonBox(height: 96),
-                  SizedBox(height: 12),
-                  SkeletonBox(height: 96),
-                  SizedBox(height: 12),
-                  SkeletonBox(height: 96),
-                ],
-              ),
+        padding: EdgeInsets.only(top: 25),
+        child: Column(
+          children: [
+            // Flexible rows let the placeholder shrink in short panes
+            // (e.g. the collapsed friend sheet) instead of overflowing.
+            Flexible(child: SkeletonBox(height: 96)),
+            SizedBox(height: 12),
+            Flexible(child: SkeletonBox(height: 96)),
+            SizedBox(height: 12),
+            Flexible(child: SkeletonBox(height: 96)),
+          ],
+        ),
             ),
           ),
         ),

@@ -62,7 +62,8 @@ void main() {
     await tester.pumpWidget(_host(const LocalProfileScreen()));
     await tester.pump(const Duration(milliseconds: 50));
     await tester.tap(find.text('settings'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.byType(SettingsPage), findsOneWidget);
   });

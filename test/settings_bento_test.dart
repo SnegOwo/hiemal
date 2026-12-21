@@ -36,13 +36,15 @@ void main() {
     expect(tester.takeException(), isNull);
     // Wide feature tile + paired compact entries all render once.
     expect(find.text(S.current.Theme_Settings), findsOneWidget);
-    expect(find.text(S.current.Dub_Settings), findsOneWidget);
-    expect(find.text(S.current.Replay_onboarding), findsOneWidget);
-    expect(find.text(S.current.Backup_And_Restore), findsOneWidget);
-    // Disc-leading list-heavy rows render their full-width tiles.
-    expect(
-        find.byWidgetPredicate(
-            (w) => w is OptionTile && w.discLeading && w.text != null),
-        findsNWidgets(3));
+  expect(find.text(S.current.Dub_Settings), findsOneWidget);
+  expect(find.text(S.current.Replay_onboarding), findsOneWidget);
+  expect(find.text(S.current.Backup_And_Restore), findsOneWidget);
+  expect(find.text('Accounts & sync'), findsOneWidget);
+  expect(find.text('Performance'), findsOneWidget);
+  // Disc-leading list-heavy rows render their full-width tiles.
+  expect(
+      find.byWidgetPredicate(
+          (w) => w is OptionTile && w.discLeading && w.text != null),
+      findsNWidgets(6));
   });
 }

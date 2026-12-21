@@ -122,7 +122,7 @@ void main() {
     expect(tester.getTopLeft(find.text('b')).dx, lessThan(before));
   });
 
-  testWidgets('profile tab strip has gradient container (no solid color)',
+  testWidgets('profile tab strip is a solid frost bar (no horizontal fade)',
       (tester) async {
     final tapped = <int>[];
     await tester.pumpWidget(MaterialApp(
@@ -152,10 +152,10 @@ void main() {
     final gradients = _gradients(tester, strip);
     expect(gradients.length, 1);
     expect(gradients.single.colors.first, HiemalPalette.dark.frost);
-    expect(gradients.single.colors.last.alpha, 0);
+    // Solid to the strip's bottom edge so scrolled content cannot show
+    // through the profile tabs.
+    expect(gradients.single.stops, [0, 1, 1]);
     expect(find.descendant(of: strip, matching: find.byType(ShaderMask)),
-        findsOneWidget);
-    expect(find.descendant(of: strip, matching: find.byType(ColoredBox)),
         findsNothing);
 
     await tester.tap(find.text('Friends'));

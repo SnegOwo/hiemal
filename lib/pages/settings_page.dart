@@ -2,6 +2,7 @@ import 'package:hiemal/cache/cachemanager.dart';
 import 'package:hiemal/constant.dart';
 import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/pages/settings/about.dart';
+import 'package:hiemal/pages/settings/accounts_sync.dart';
 import 'package:hiemal/pages/settings/anime_manga_settings.dart';
 import 'package:hiemal/pages/settings/backup_restore.dart';
 import 'package:hiemal/pages/settings/cachesettings.dart';
@@ -12,6 +13,7 @@ import 'package:hiemal/pages/settings/langsettings.dart';
 import 'package:hiemal/pages/settings/list_pref_settings.dart';
 import 'package:hiemal/pages/settings/notifsettings.dart';
 import 'package:hiemal/pages/settings/optiontile.dart';
+import 'package:hiemal/pages/settings/performance_settings.dart';
 import 'package:hiemal/pages/settings/settingheader.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/pages/settings/themesettings.dart';
@@ -22,6 +24,8 @@ import 'package:hiemal/widgets/hiemal/fade_strip.dart';
 import 'package:hiemal/widgets/custombutton.dart';
 import 'package:hiemal/widgets/hiemal/pressable.dart';
 import 'package:hiemal/widgets/hiemal/stagger.dart';
+import 'package:hiemal/widgets/hiemal/super_badge.dart';
+import 'package:hiemal/widgets/hiemal/star_prompt.dart';
 import 'package:hiemal/main.dart';
 import 'dart:io';
 import 'package:hiemal/user/user.dart';
@@ -101,6 +105,19 @@ class _SettingsPageState extends State<SettingsPage> {
         desc: S.current.Theme_setting_desc_v2,
         iconData: Icons.color_lens,
         contentBuilder: (context, onUiChange) => ThemeSettings(),
+      ),
+      _SettingsItem(
+        text: 'Accounts & sync',
+        desc: 'Connect MyAnimeList and AniList, switch profiles and sync lists.',
+        iconData: Icons.swap_horiz_rounded,
+        contentBuilder: (context, onUiChange) => const AccountsSyncPage(),
+      ),
+      _SettingsItem(
+        text: 'Performance',
+        desc: 'Potato mode for older or low-RAM phones.',
+        iconData: Icons.speed_rounded,
+        contentBuilder: (context, onUiChange) =>
+            const PerformanceSettingsPage(),
       ),
       if (kDebugMode)
         _SettingsItem(
@@ -385,6 +402,16 @@ class _SettingsPageState extends State<SettingsPage> {
   List<Widget> _buildCompactSettingOptions(BuildContext context) {
     final rows = <Widget>[
       _versionCard(() => gotoPage(context: context, newPage: const AboutPage())),
+      const SettingHeader('Account', inset: 4),
+      OptionTile(
+          text: 'Accounts & sync',
+          iconData: Icons.swap_horiz_rounded,
+          desc: 'Connect MyAnimeList and AniList, switch profiles and sync lists.',
+          discLeading: true,
+          onPressed: () =>
+              gotoPage(context: context, newPage: const AccountsSyncPage())),
+      const SettingHeader('Support', inset: 4),
+      _supportTile(),
       const SettingHeader('Personalization', inset: 4),
       _featureTile(
         Icons.color_lens,
@@ -440,6 +467,13 @@ class _SettingsPageState extends State<SettingsPage> {
             () => _replayOnboarding(context)),
       ]),
       const SettingHeader('App & data', inset: 4),
+      OptionTile(
+          text: 'Performance',
+          iconData: Icons.speed_rounded,
+          desc: 'Potato mode for older or low-RAM phones.',
+          discLeading: true,
+          onPressed: () =>
+              gotoPage(context: context, newPage: const PerformanceSettingsPage())),
       if (kDebugMode)
         OptionTile(
           text: 'Cache Settings',
@@ -544,6 +578,16 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
+  Widget _supportTile() {
+    return OptionTile(
+      text: 'Support Hiemal',
+      iconData: Icons.star_rounded,
+      desc: 'Star the repo or report a bug.',
+      discLeading: true,
+      onPressed: () => StarPrompt.showAndHandle(context),
+    );
+  }
+
   /// The wide feature tile: bigger disc, type and height than a plain row.
   Widget _featureTile(
       IconData icon, String label, String desc, VoidCallback open) {
@@ -586,10 +630,20 @@ class _SettingsPageState extends State<SettingsPage> {
               fontFamily: 'Geist', color: p.flurry, fontWeight: FontWeight.w500))),
           Icon(Icons.arrow_forward_rounded, color: p.flurry),
         ]),
-        const SizedBox(height: 20),
-        FittedBox(fit: BoxFit.scaleDown, child: Text(appVersion,
-            style: TextStyle(fontFamily: 'Poppins', fontWeight: FontWeight.w700,
-                fontSize: 46, height: 1.1, letterSpacing: -1.8, color: p.glacier))),
+        const SizedBox(height: 14),
+        const SuperBadge(size: 18),
+        const SizedBox(height: 2),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(appVersion,
+              style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontWeight: FontWeight.w700,
+                  fontSize: 46,
+                  height: 1.1,
+                  letterSpacing: -1.8,
+                  color: p.glacier)),
+        ),
       ]),
     ))));
   }

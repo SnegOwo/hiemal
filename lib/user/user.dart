@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:hiemal/api/account_provider.dart';
 import 'package:hiemal/api/auth/auth.dart';
 import 'package:hiemal/api/auth/authresp.dart';
 import 'package:hiemal/generated/l10n.dart';
@@ -22,27 +24,134 @@ enum AuthStatus { UNAUTHENTICATED, AUTHENTICATED, INPROGRESS }
 
 class User with ChangeNotifier {
   AuthStatus status;
-  AuthResponse? authResponse;
+  AuthResponse? malAuthResponse;
+  AuthResponse? anilistAuthResponse;
+  bool malAuthValid = false;
+  bool anilistAuthValid = false;
+  /// Active account service. Persisted with the user JSON so the app knows
+  /// where list reads/writes go after a restart.
+  AccountProvider provider;
+  /// When both accounts are connected, mirror every list edit to both.
+  bool syncBothAccounts;
+  /// Show the quick account-switch buttons (top bar + profile header).
+  bool showAccountSwitch;
+  /// Low-end performance mode (no blur/snow, smaller images).
+  bool potatoMode;
+  /// Bumped after a list mutation so cached profile screens can refetch
+  /// without an app restart. Not persisted.
+  int profileRevision = 0;
   UserTheme theme;
   UserThemeV2? themeV2;
   String? themeNameV2;
   UserPreferences pref;
 
   User({
-    this.authResponse,
     required this.pref,
     this.status = AuthStatus.UNAUTHENTICATED,
+    this.provider = AccountProvider.mal,
+    this.syncBothAccounts = true,
+    this.showAccountSwitch = true,
+    this.potatoMode = false,
     required this.theme,
     this.themeV2,
     this.themeNameV2,
   });
 
+  /// The active provider's token. Existing call sites that read the active
+  /// session keep working; auth code sets the per-provider fields directly.
+  AuthResponse? get authResponse => provider == AccountProvider.anilist
+      ? anilistAuthResponse
+      : malAuthResponse;
+
+  set authResponse(AuthResponse? value) {
+    final hasToken = (value?.accessToken ?? '').isNotEmpty;
+    if (provider == AccountProvider.anilist) {
+      anilistAuthResponse = value;
+      anilistAuthValid = hasToken;
+    } else {
+      malAuthResponse = value;
+      malAuthValid = hasToken;
+    }
+  }
+
+  bool get hasMalAccount => (malAuthResponse?.accessToken ?? '').isNotEmpty;
+  bool get hasAniListAccount =>
+      (anilistAuthResponse?.accessToken ?? '').isNotEmpty;
+  bool get isMalConnected => hasMalAccount && malAuthValid;
+  bool get isAniListConnected => hasAniListAccount && anilistAuthValid;
+  bool get hasBothAccounts => isMalConnected && isAniListConnected;
+  bool get hasAnyAccount => isMalConnected || isAniListConnected;
+  bool isConnected(AccountProvider p) =>
+      p == AccountProvider.anilist ? isAniListConnected : isMalConnected;
+  bool get isActiveConnected => isConnected(provider);
+
+  /// Kept for older call sites: whether a valid MAL session exists,
+  /// regardless of which profile is currently displayed.
+  bool get isMalAuthenticated => isMalConnected;
+
+  /// Recompute [status] from the stored accounts (does not notify).
+  void restoreSessionStatus() {
+    if (isActiveConnected) {
+      status = AuthStatus.AUTHENTICATED;
+    } else if (isMalConnected) {
+      provider = AccountProvider.mal;
+      status = AuthStatus.AUTHENTICATED;
+    } else if (isAniListConnected) {
+      provider = AccountProvider.anilist;
+      status = AuthStatus.AUTHENTICATED;
+    } else {
+      status = AuthStatus.UNAUTHENTICATED;
+    }
+  }
+
+  /// A provider rejected or lost its grant. Tokens stay for diagnostics, but
+  /// the account is no longer used until re-authenticated. If it was active,
+  /// fall back to the other connected account.
+  void markAccountUnavailable(AccountProvider p) {
+    if (p == AccountProvider.anilist) {
+      anilistAuthValid = false;
+    } else {
+      malAuthValid = false;
+    }
+    final wasActive = provider == p;
+    if (wasActive || !isActiveConnected) restoreSessionStatus();
+    unawaited(setIntance(updateAuth: false, shouldNotify: false));
+    notifyListeners();
+  }
+
+  Future<void> switchProvider(AccountProvider target) async {
+    if (target == provider || !isConnected(target)) return;
+    provider = target;
+    status = AuthStatus.AUTHENTICATED;
+    await setIntance(updateAuth: false, shouldNotify: false);
+    notifyProfileChanged();
+  }
+
+  Future<void> disconnectAccount(AccountProvider target) async {
+    if (target == AccountProvider.anilist) {
+      anilistAuthResponse = null;
+      anilistAuthValid = false;
+    } else {
+      malAuthResponse = null;
+      malAuthValid = false;
+    }
+    if (!isActiveConnected) restoreSessionStatus();
+    await setIntance(updateAuth: true, shouldNotify: false);
+    notifyProfileChanged();
+  }
+
   void updateUserStatus() {
     notifyListeners();
   }
 
+  /// Tell listeners (profile/stats screens) that list-derived profile data
+  /// changed.
+  void notifyProfileChanged() {
+    profileRevision++;
+    notifyListeners();
+  }
+
   static Future<User> getInstance() async {
-    final authFuture = kIsWeb ? null : _getAuthResponse();
     var sharedPref = await SharedPreferences.getInstance();
     final raw = sharedPref.getString("user");
     User newUser;
@@ -54,21 +163,53 @@ class User with ChangeNotifier {
       logHiemal('stored user unreadable, starting from defaults: $e');
       newUser = User.fromJson(null);
     }
-    if (authFuture != null) {
-      newUser.authResponse = await authFuture;
+    if (!kIsWeb) {
+      await _loadAuthResponses(newUser);
     }
+    newUser.restoreSessionStatus();
     return newUser;
   }
 
-  static Future<AuthResponse> _getAuthResponse() async {
+  static bool _expired(AuthResponse response) {
+    final created = response.createdTime;
+    final expires = response.expiresIn;
+    return created != null &&
+        expires != null &&
+        created.add(Duration(seconds: expires)).isBefore(DateTime.now());
+  }
+
+  static Future<void> _loadAuthResponses(User newUser) async {
     var ss = FlutterSecureStorage();
-    try {
-      return AuthResponse.fromJson(
-          jsonDecode(await ss.read(key: "authResponse") ?? "{}"));
-    } catch (e) {
-      logHiemal('stored auth response unreadable: $e');
-      return AuthResponse.fromJson({});
+    Future<AuthResponse?> read(String key) async {
+      try {
+        final raw = await ss.read(key: key);
+        if (raw == null || raw.isEmpty) return null;
+        final response = AuthResponse.fromJson(jsonDecode(raw));
+        return (response.accessToken ?? '').isEmpty ? null : response;
+      } catch (e) {
+        logHiemal('stored auth response unreadable ($key): $e');
+        return null;
+      }
     }
+
+    var mal = await read('authResponse_mal');
+    var anilist = await read('authResponse_anilist');
+    if (mal == null && anilist == null) {
+      // Pre-dual-account installs stored one token under "authResponse".
+      final legacy = await read('authResponse');
+      if (legacy != null) {
+        if (newUser.provider == AccountProvider.anilist) {
+          anilist = legacy;
+        } else {
+          mal = legacy;
+        }
+      }
+    }
+    newUser.malAuthResponse = mal;
+    newUser.malAuthValid = mal != null;
+    newUser.anilistAuthResponse = anilist;
+    // AniList has no refresh tokens: an expired one-year token is unusable.
+    newUser.anilistAuthValid = anilist != null && !_expired(anilist);
   }
 
   Future<User> runPostInitialization() async {
@@ -107,7 +248,12 @@ class User with ChangeNotifier {
     var ss = FlutterSecureStorage();
     await sharedPref.setString("user", jsonEncode(this));
     if (!kIsWeb && updateAuth) {
-      await ss.write(key: "authResponse", value: jsonEncode(this.authResponse));
+      await ss.write(
+          key: "authResponse_mal",
+          value: jsonEncode(malAuthResponse ?? AuthResponse()));
+      await ss.write(
+          key: "authResponse_anilist",
+          value: jsonEncode(anilistAuthResponse ?? AuthResponse()));
     }
     if (kDebugMode) logHiemal("Updated User Instance -> ${this.toJson()}");
     if (shouldNotify) {
@@ -120,11 +266,8 @@ class User with ChangeNotifier {
   }
 
   Future<void> refreshAuthStatus() async {
-    final authResponse = await _getAuthResponse();
-    this.authResponse = authResponse;
-    status = authResponse.accessToken == null
-        ? AuthStatus.UNAUTHENTICATED
-        : AuthStatus.AUTHENTICATED;
+    await _loadAuthResponses(this);
+    restoreSessionStatus();
     await setIntance(shouldNotify: false, updateAuth: false);
   }
 
@@ -173,10 +316,19 @@ class User with ChangeNotifier {
       userTheme = UserTheme.fromJson(json['theme_v3']);
     }
     if (json != null) {
+      final providerName = json["provider"];
+      final provider = AccountProvider.values.firstWhere(
+        (value) => value.name == providerName,
+        orElse: () => AccountProvider.mal,
+      );
       return User(
         theme: userTheme,
         pref: UserPreferences.fromJson(json["preferences"]),
         status: getAuthStatus(json["auth_status"] ?? 0),
+        provider: provider,
+        syncBothAccounts: json["sync_both_accounts"] != false,
+        showAccountSwitch: json["show_account_switch"] != false,
+        potatoMode: json["potato_mode"] == true,
         themeV2: UserThemeV2.fromJson(json['theme_v2'] ?? {}),
         themeNameV2: json['theme_name_v2'],
       );
@@ -191,6 +343,10 @@ class User with ChangeNotifier {
   Map<String, dynamic> toJson() {
     return {
       "auth_status": status.index,
+      "provider": provider.name,
+      "sync_both_accounts": syncBothAccounts,
+      "show_account_switch": showAccountSwitch,
+      "potato_mode": potatoMode,
       "preferences": pref.toJson(),
       "theme_v3": theme.toJson(),
     };

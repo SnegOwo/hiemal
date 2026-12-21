@@ -67,6 +67,7 @@ build/
 *.apk
 trailer/*.mp4
 ios/Flutter/ephemeral/
+test/failures/
 
 # Website kept local for later release
 /website/
@@ -99,4 +100,3 @@ trailer/render.ps1
 trailer/assets/
 
 ios/Flutter/ephemeral/
-

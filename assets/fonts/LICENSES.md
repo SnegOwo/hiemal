@@ -12,6 +12,7 @@ open licenses. Summary (see each project's repo for the full text):
 | Open Sans | SIL Open Font License 1.1 |
 | Quicksand | SIL Open Font License 1.1 |
 | Roboto | Apache License 2.0 — Google |
+| Press Start 2P | SIL Open Font License 1.1 — CodeMan38 |
 | MyDubListIcons | bundled custom icon font (MyDubList project); all rights reserved by its creators |
 
 Only Geist and Poppins are the app's UI fonts; the rest are legacy

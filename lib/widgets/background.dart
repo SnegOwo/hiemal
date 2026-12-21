@@ -5,6 +5,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:hiemal/main.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/theme/theme.dart';
+import 'package:hiemal/util/perf_mode.dart';
 import 'package:flutter/material.dart';
 
 import 'fadingeffect.dart';
@@ -48,12 +49,17 @@ class Background extends StatelessWidget {
 
   @override
   Widget build(BuildContext c) {
+    final baseColor = bgColor ?? Theme.of(context).scaffoldBackgroundColor;
+    // Potato mode: a flat canvas instead of a decoded background image and
+    // grain layer. Saves both decode work and per-frame painting.
+    if (PerfMode.potato) {
+      return ColoredBox(color: baseColor);
+    }
     final decodeWidth = _decodeWidth;
     final frost = HiemalPalette.of(context).frost;
     final grain = user.pref.grainEnabled
         ? _GrainPainter(Theme.of(context).colorScheme.onSurface)
         : null;
-    final baseColor = bgColor ?? Theme.of(context).scaffoldBackgroundColor;
     return Stack(
       fit: StackFit.passthrough,
       children: [

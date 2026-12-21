@@ -9,9 +9,12 @@ import 'package:hiemal/notifservice.dart';
 import 'package:hiemal/screens/homescreen.dart';
 import 'package:hiemal/screens/openscreen.dart';
 import 'package:hiemal/theme/theme.dart';
+import 'package:hiemal/api/account_sync.dart';
 import 'package:hiemal/user/user.dart';
+import 'package:hiemal/util/perf_mode.dart';
 import 'package:hiemal/util/app_scroll_behavior.dart';
 import 'package:hiemal/widgets/common/desktop_shortcuts.dart';
+import 'package:hiemal/widgets/hiemal/star_prompt.dart';
 import 'package:hiemal/util/error/error_reporting.dart';
 import 'package:hiemal/util/pathutils.dart';
 import 'package:hiemal/update/update_check.dart';
@@ -191,6 +194,11 @@ class MyApp extends StatelessWidget {
     return StateFullFutureWidget<User>(
         future: () async {
           final user = await User.getInstance();
+          PerfMode.setPotato(user.potatoMode);
+          if (user.potatoMode) {
+            PaintingBinding.instance.imageCache.maximumSizeBytes = 48 << 20;
+            PaintingBinding.instance.imageCache.maximumSize = 200;
+          }
           if (user.pref.showDubStatus) {
             await DubInfoManager().ensureLoaded();
           }
@@ -199,6 +207,7 @@ class MyApp extends StatelessWidget {
         loadingChild: loadingStartup,
         done: (snap) {
           user = snap.data!;
+          AccountSync.instance.syncIfDirty();
           return DynamicColorBuilder(
               builder: (ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
             final colorScheme = currentColorScheme(
@@ -219,8 +228,11 @@ class MyApp extends StatelessWidget {
               scrollBehavior: const AppScrollBehavior(),
               builder: (context, child) => UpdatePrompt(
                 navigatorKey: navigatorKey,
-                child:
-                    DesktopShortcuts(child: child ?? const SizedBox.shrink()),
+                child: StarPrompt(
+                  navigatorKey: navigatorKey,
+                  child: DesktopShortcuts(
+                      child: child ?? const SizedBox.shrink()),
+                ),
               ),
               title: 'Hiemal',
               localizationsDelegates: [

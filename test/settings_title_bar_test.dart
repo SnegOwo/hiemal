@@ -111,9 +111,9 @@ void main() {
       await expectLater(find.byType(SettingsPage),
           matchesGoldenFile('goldens/settings_compact_rest${inset.toInt()}.png'));
 
-      if (inset == 24.0) {
-        await tester.drag(
-            find.byType(CustomScrollView).first, const Offset(0, -300));
+if (inset == 24.0) {
+await tester.drag(
+find.byType(CustomScrollView).first, const Offset(0, -700));
         for (var i = 0; i < 10; i++) {
           await tester.pump(const Duration(milliseconds: 100));
         }
@@ -167,9 +167,9 @@ void main() {
     expect(title.bottom, lessThanOrEqualTo(24 + kToolbarHeight));
     expect(title.bottom, lessThanOrEqualTo(backdropRect.bottom));
 
-    // Scroll a tile up under the title row.
-    await tester.drag(
-        find.byType(CustomScrollView).first, const Offset(0, -300));
+// Scroll a tile up under the title row.
+await tester.drag(
+find.byType(CustomScrollView).first, const Offset(0, -700));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
@@ -246,13 +246,13 @@ void main() {
 
     // Scroll the left menu so a tile passes under the title row.
     await tester.drag(
-        find.byType(CustomScrollView).first, const Offset(0, -300));
+        find.byType(CustomScrollView).first, const Offset(0, -420));
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
     final tile = tester.getRect(find.descendant(
         of: find.byType(CustomScrollView).first,
-        matching: find.text(S.current.Theme_Settings)));
+        matching: find.text('Accounts & sync')));
     expect(tile.top, lessThan(bar.bottom),
         reason: 'tile must actually pass under the bar: $tile in $bar');
     expect(_barRectOf(tester, leftBar), bar,

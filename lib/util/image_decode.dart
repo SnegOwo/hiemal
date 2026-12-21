@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/widgets.dart';
+import 'package:hiemal/util/perf_mode.dart';
 
 /// Width to decode a network image at so it is not decoded far larger than it
 /// is shown. Rounded up in 64 px steps so small layout changes do not decode
@@ -13,7 +14,9 @@ int? decodeWidthFor(BuildContext context, {double? width, double? height}) {
   final fromHeight = (height != null && height.isFinite) ? height * 0.8 : 0.0;
   final logical = max(fromWidth, fromHeight);
   if (logical <= 0) return null;
-  final pixels = logical * MediaQuery.devicePixelRatioOf(context);
+  final pixels = logical *
+      MediaQuery.devicePixelRatioOf(context) *
+      PerfMode.imageScale;
   return ((pixels / 64).ceil() * 64).clamp(64, 2048).toInt();
 }
 

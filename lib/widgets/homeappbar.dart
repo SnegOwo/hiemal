@@ -5,6 +5,7 @@ import 'package:hiemal/user/user.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/util/image_decode.dart';
 import 'package:hiemal/widgets/custombutton.dart';
+import 'package:hiemal/widgets/hiemal/profile_switch_button.dart';
 import 'package:hiemal/widgets/home/bookmarks_widget.dart';
 import 'package:hiemal/widgets/home/anime_calendar.dart';
 import 'package:hiemal_commons/commons.dart';
@@ -85,6 +86,7 @@ class _AppBarHomeState extends State<AppBarHome> {
                   radius: 48.0,
                 ),
               ),
+          const ProfileSwitchButton(),
           Expanded(child: SB.z),
           _appBarActions(),
         ],
