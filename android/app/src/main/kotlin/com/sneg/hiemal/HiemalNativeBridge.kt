@@ -1,6 +1,7 @@
 package com.sneg.hiemal
 
 import android.Manifest
+import android.app.ActivityManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
@@ -32,8 +33,12 @@ class HiemalNativeBridge(
 
     init {
         channel.setMethodCallHandler { call, result ->
-            when (call.method) {
-                "encodeJpeg" -> {
+      when (call.method) {
+        "isLowRamDevice" -> {
+          val am = appContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+          result.success(am?.isLowRamDevice == true)
+        }
+        "encodeJpeg" -> {
                     try {
                         val bytes = call.argument<ByteArray>("bytes")
                         val quality = (call.argument<Int>("quality") ?: 92).coerceIn(1, 100)

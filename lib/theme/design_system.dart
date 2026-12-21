@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:hiemal/util/perf_mode.dart';
 import 'package:flutter/services.dart';
 
 /// Hiemal design tokens. Screens read these, never raw hex values.
@@ -165,11 +166,14 @@ class HiemalMotion {
       staggerItem * (index.clamp(0, staggerMaxItems));
 
   static bool reduceMotion(BuildContext context) =>
-      MediaQuery.maybeDisableAnimationsOf(context) ?? reduceMotionGlobal;
+      PerfMode.potato ||
+      (MediaQuery.maybeDisableAnimationsOf(context) ?? reduceMotionGlobal);
 
   /// For route builders, where there is no widget context to ask.
-  static bool get reduceMotionGlobal => WidgetsBinding
-      .instance.platformDispatcher.accessibilityFeatures.disableAnimations;
+  static bool get reduceMotionGlobal =>
+      PerfMode.potato ||
+      WidgetsBinding
+          .instance.platformDispatcher.accessibilityFeatures.disableAnimations;
 }
 
 /// §6 Haptics. Skipped where there is no motor to tick.

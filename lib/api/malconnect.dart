@@ -58,17 +58,17 @@ class MalConnect {
     if (!usePlainOld) {
       headers["X-MAL-Client-ID"] = CredMal.clientId;
       headers["Accept"] = "application/json";
-      if (user.status == AuthStatus.AUTHENTICATED) {
+      if (user.isMalAuthenticated) {
         try {
-          if (MalAuth.checkIfTokenExpired(user.authResponse!)) {
+          if (MalAuth.checkIfTokenExpired(user.malAuthResponse!)) {
             await MalAuth.refreshToken();
           }
         } catch (e) {
           logHiemal(e);
         }
-        headers["Authorization"] = user.authResponse!.tokenType! +
+        headers["Authorization"] = user.malAuthResponse!.tokenType! +
             " " +
-            user.authResponse!.accessToken!;
+            user.malAuthResponse!.accessToken!;
       }
     }
 
@@ -126,14 +126,14 @@ class MalConnect {
     if (!withNoHeaders) {
       headers["X-MAL-Client-ID"] = CredMal.clientId;
       headers["Accept"] = "application/json";
-      if (user.status == AuthStatus.AUTHENTICATED) {
+      if (user.isMalAuthenticated) {
         try {
-          if (MalAuth.checkIfTokenExpired(user.authResponse!)) {
+          if (MalAuth.checkIfTokenExpired(user.malAuthResponse!)) {
             await MalAuth.refreshToken();
           }
-          headers["Authorization"] = user.authResponse!.tokenType! +
+          headers["Authorization"] = user.malAuthResponse!.tokenType! +
               " " +
-              user.authResponse!.accessToken!;
+              user.malAuthResponse!.accessToken!;
         } catch (e) {
           logHiemal(e);
         }
@@ -224,16 +224,17 @@ class MalConnect {
     Map<String, String> headers = Map();
     headers["X-MAL-Client-ID"] = CredMal.clientId;
     headers["Accept"] = "application/json";
-    if (user.status == AuthStatus.AUTHENTICATED) {
+    if (user.isMalAuthenticated) {
       try {
-        if (MalAuth.checkIfTokenExpired(user.authResponse!)) {
+        if (MalAuth.checkIfTokenExpired(user.malAuthResponse!)) {
           await MalAuth.refreshToken();
         }
       } catch (e) {
         logHiemal(e);
       }
-      headers["Authorization"] =
-          user.authResponse!.tokenType! + " " + user.authResponse!.accessToken!;
+      headers["Authorization"] = user.malAuthResponse!.tokenType! +
+          " " +
+          user.malAuthResponse!.accessToken!;
     }
     return headers;
   }
@@ -249,16 +250,17 @@ class MalConnect {
     }
     headers["X-MAL-Client-ID"] = CredMal.clientId;
     headers["Accept"] = "application/json";
-    if (user.status == AuthStatus.AUTHENTICATED) {
+    if (user.isMalAuthenticated) {
       try {
-        if (MalAuth.checkIfTokenExpired(user.authResponse!)) {
+        if (MalAuth.checkIfTokenExpired(user.malAuthResponse!)) {
           await MalAuth.refreshToken();
         }
       } catch (e) {
         logHiemal(e);
       }
-      headers["Authorization"] =
-          user.authResponse!.tokenType! + " " + user.authResponse!.accessToken!;
+      headers["Authorization"] = user.malAuthResponse!.tokenType! +
+          " " +
+          user.malAuthResponse!.accessToken!;
     }
     return http.put(Uri.parse(url), body: body, headers: headers);
   }

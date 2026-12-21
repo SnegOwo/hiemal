@@ -6,26 +6,65 @@
 
 **track what u watch. pick up where u left off. that's it.**
 
-a calm, monochrome MyAnimeList client for anime & manga.
-zero accent hues — the artwork brings every colour, hiemal keeps the room quiet.
+anime & manga tracker for Android · MyAnimeList first · AniList optional (experimental)
 
 [![Website](https://img.shields.io/badge/website-hiemal.vercel.app-black?style=flat-square)](https://hiemal.vercel.app/)
 [![Flutter](https://img.shields.io/badge/built%20with-flutter-02569B?style=flat-square&logo=flutter&logoColor=white)](#)
 [![License: MIT](https://img.shields.io/badge/license-MIT-black?style=flat-square)](/LICENSE)
 [![Platform](https://img.shields.io/badge/platform-android-111111?style=flat-square)](#getting-started)
-[![Version](https://img.shields.io/badge/version-0.1.3--alpha-2A2A2A?style=flat-square)](#getting-started)
+[![Version](https://img.shields.io/badge/version-0.1.4--alpha-2A2A2A?style=flat-square)](#getting-started)
 
-🌐 **[hiemal.vercel.app](https://hiemal.vercel.app/)** · 📖 **[docs](https://hiemal.vercel.app/docs)** · 📝 **[changelog](CHANGELOG.md)**
+<img src="store-assets/feature-graphic-anilist.gif" alt="Hiemal 0.1.4-alpha — AniList support is experimental" width="800"/>
 
-<img src="store-assets/feature-graphic.png" alt="Hiemal — anime & manga, without the noise" width="640"/>
+[hiemal.vercel.app](https://hiemal.vercel.app/) · [docs](https://hiemal.vercel.app/docs) · [changelog](CHANGELOG.md) · [test plan](TEST_PLAN.md)
 
 </div>
 
-A community fork of [DailyAL](https://github.com/JICA98/DailyAL) by Jica98,
-continued by Sneg. Unofficial — not affiliated with or endorsed by
-MyAnimeList, and it does not use their logo.
+Hiemal is a quiet, monochrome anime and manga tracker. Use it with a local
+profile, a MyAnimeList account, or both MyAnimeList and AniList connected at
+the same time. An unofficial fork of [DailyAL](https://github.com/JICA98/DailyAL)
+by Jica98, continued by Sneg. Not affiliated with or endorsed by MyAnimeList or
+AniList; no provider logos are used.
 
----
+> **AniList support is experimental.** It works, but mappings, merges and
+> provider edge cases are still being hardened. Keep MyAnimeList as the source
+> of truth for now.
+
+## AniList support (experimental)
+
+AniList can be connected next to MyAnimeList from **Settings → Accounts & sync**.
+The active profile controls the list, profile stats, links and quick switch.
+
+- Sign in to AniList with its implicit-grant OAuth flow. The public AniList
+  client id is in the app; no client secret is bundled.
+- View, search, sort and filter AniList lists; edit status, score, progress,
+  notes, volumes and dates; delete entries.
+- Keep both lists in sync: every edit and delete goes to both accounts when
+  **Keep both lists in sync** is on.
+- Merge with confirmation: one-sided entries are added to the other account and
+  shared entries use the most recent update. Merges pause for AniList rate
+  limits and resume after an interruption.
+- Profile stats and charts derive from the list when AniList statistics are
+  incomplete. Source, studio and manga-author distributions work.
+- Switch profiles with the quick switch button, the profile header Switch pill,
+  or **Settings → Accounts & sync**. Switch uses a frost wipe that names the
+  target service.
+- Profile stats can be exported from **Profile → Stats → share icon** as a
+  customisable 1080px card (PNG/JPG). Every section can be toggled.
+
+<img src="store-assets/feature-graphic-anilist.png" alt="Hiemal AniList support — static promo" width="640"/>
+
+Experimental caveats:
+
+- AniList entries without a MAL id cannot be edited through the MAL mapping.
+- Adult-flagged or missing mappings are skipped, not forced; merge reports them.
+- Newest-wins can refresh MyAnimeList timestamps on a later merge.
+- Deletions made outside the app are re-added by the next merge.
+- MAL tags, priority and rewatch values are not mapped to AniList.
+- `POINT_100` scores round when shown as MAL 0–10 scores.
+- Manga “days read” is unknown on AniList and shows `?`.
+- A large first merge takes time: AniList media ids are batch-resolved and
+  writes are paced (~1s) with `Retry-After` handling.
 
 ## screenshots
 
@@ -37,68 +76,68 @@ MyAnimeList, and it does not use their logo.
   <br/>
   <img src="store-assets/phone-05-settings.png" width="23%" alt="set it once, forget it — dubs, tabs, themes, storage"/>
   <img src="store-assets/phone-06-forums.png" width="23%" alt="same show, same people — forums, clubs, episode threads"/>
-  <img src="store-assets/phone-07-connect.png" width="23%" alt="your list, everywhere — connect myanimelist, sync stays optional"/>
-</div>
-
-<div align="center">
-  <img src="trailer/hiemal-trailer.gif" alt="Hiemal trailer" width="640"/>
+  <img src="store-assets/phone-07-connect.png" width="23%" alt="your list, everywhere — connect MyAnimeList, sync stays optional"/>
+  <br/>
+  <img src="store-assets/phone-08-switch.png" width="23%" alt="two libraries, one tap — keep MyAnimeList and AniList connected"/>
+  <img src="store-assets/phone-09-accounts.png" width="23%" alt="one sync, both ways — mirror edits, merge lists, or stay separate"/>
+  <img src="store-assets/phone-10-anilist.png" width="23%" alt="AniList in Hiemal — lists, scores and stats in one place"/>
+  <img src="store-assets/phone-11-potato.png" width="23%" alt="light on old phones — Potato Mode: flat, fast, reduced motion"/>
 </div>
 
 ## features
 
-- **seasonal, ranked, discovered** — seasonal anime with a pick-year-and-season flow, top rankings, news, animated genre boards, studios and recommendations. The calendar keeps it quiet: time only when the episode number is unknown, countdown tucked inside its pill.
-- **rich detail pages** — big poster, synopsis, episodes, characters & voice actors, videos, stats and forums. Poster hero flights from the rails, with a tilt toward your thumb.
-- **your lists, your way** — inline episode/score editing, real sorting (popularity uses actual member counts, asc/desc are true reverses), filters and custom home sections. Reorder by drag handle or long press in settings; the order persists.
-- **home-screen widgets** — a compact **Hiemal Watching** card (4×2, poster, episode progress, one-tap open) and **Hiemal Next Up** (3×1, next airing episode), both in the same frost/black style with rounded posters.
-- **share cards** — open any anime or manga, tap the share icon or menu → **Share card**, choose which scores, ranks, genres, studio, synopsis and personal list data appear, then save a PNG/JPG to Pictures/Hiemal or send it through the system share sheet. Card height follows the selected fields.
-- **2-column poster mode** — switch a list to cover-only posters in two columns with episode −/+ controls on every poster; available in the MyAnimeList list and the local `your lists` screen.
-- **monthly watch timeline** — a focused current-month card with a draggable month strip, episode/chapter totals and the top title for each month. Normal stats stay above it.
-- **live search suggestions** — poster, title and category while you type; selecting a suggestion opens the detail page. The current search query is cached for the session so dismissing the keyboard doesn't flash the list.
-- **new-episode alerts** — “Episode 12 of … is out” for your watching list: grouped digests, daily cap and quiet hours 23:00–08:00. Never spammy.
-- **updates without leaving the app** — check for a newer APK from About; the dialog includes release notes. A public GitHub Releases lookup backs up the website manifest.
-- **no account needed** — use a local profile on the device, exportable at any time. MyAnimeList sync is optional.
-- **friends, clubs & forums** — the MAL community inside the app, with animated profile stats.
-- **monochrome by design** — frost, black and greys only; depth is one grey step plus a hairline. Springs, staggers and crossfades everywhere, with reduced-motion support.
-- **quiet frost touches** — the frost horse drifts behind Settings → About → Special Thanks. Leave Settings untouched for eight seconds and frost crystallisation creeps in; touch anything and it thaws.
-- **android first** — Android is the supported target. The Linux and Windows shells in this repo are kept for CI and desktop parity, but are not tested or supported as end-user builds.
+- **your lists, your way** — inline episode/score editing, sorting, filters,
+  custom home sections, 2-column poster mode and a local profile.
+- **AniList + MyAnimeList** — separate sign-ins, dual-write edits and deletes,
+  confirmed list merge, quick profile switching and provider-aware links.
+- **profile stats** — list-derived totals, score/genre/source/studio/author
+  charts, monthly history on MAL, and a one-tap share card.
+- **frost wipe switching** — switch profiles with the target service name under
+  a frost sheet instead of a full app restart flash.
+- **SUPER 0.1.4** — an animated pixel rainbow `SUPER` sits above the version in
+  Settings and About. It respects reduced motion and Potato Mode.
+- **support** — a one-time prompt offers to star the repo or report a bug; the
+  same prompt can be opened any time from **Settings → Support**.
+- **Potato Mode** — flat background, no blur/snow animation, shorter transitions
+  and smaller image decodes for older or low-RAM phones.
+- **home-screen widgets** — Hiemal Watching (4×2) and Hiemal Next Up (3×1).
+- **share cards** — anime/manga detail cards and profile stats cards, saved to
+  `Pictures/Hiemal` or sent through Android's share sheet.
+- **new-episode alerts** — grouped digests with a daily cap and quiet hours.
+- **updates and no account needed** — in-app APK checks, local profile, and
+  optional MyAnimeList/AniList sync.
 
-## what's new in 0.1.3-alpha
+## what's new in 0.1.4-alpha
 
-- **home-screen widgets** — `Hiemal Watching` (4×2, compact, one entry fills
-  the card) and `Hiemal Next Up` (3×1, the next airing episode), both in the
-  app's frost style with rounded posters. Widgets refresh when the app syncs
-  and open the matching detail page when tapped.
-- **share cards** — a full card image from any anime/manga detail page with
-  toggleable MAL score, rank, popularity, members, episodes/chapters, genres,
-  studio/author, synopsis and your own score/status/progress. Save as PNG or
-  JPG or share directly; the height follows the fields you keep.
-- **2-column poster mode** — one tap turns the MyAnimeList list or the local
-  `your lists` screen into two columns of cover-only posters with episode
-  −/+ controls on each poster.
-- **detail header** — taller backdrop with a soft frost fade at the bottom,
-  preferring the wide MAL background artwork when available.
-- **local list refresh** — local list changes now appear immediately without
-  restarting the app.
-- **widget correctness** — versioned, URL-aware poster cache (the right art
-  every time) and no fake next-episode countdowns for finished shows.
+- **AniList support (experimental)** — connect AniList beside MyAnimeList,
+  mirror edits, merge lists, switch profiles and use AniList profile stats.
+- **profile stats share card** — fully customisable card from Profile → Stats.
+- **SUPER 0.1.4** — animated rainbow pixel wordmark above the version.
+- **frost wipe profile switch** — no more Phoenix restart flash.
+- **support prompt** — dismissable one-time prompt plus a permanent Settings
+  entry under **Support**.
+- **fixes** — profile no longer shows the previous provider after switching;
+  MAL monthly card width matches the other stat cards; stats share button has
+  its own image icon; SUPER stays aligned in Potato Mode; graph and list-loading
+  fixes; AniList list requests are coalesced and profiles cached.
 
 Full release notes are in [CHANGELOG.md](CHANGELOG.md).
 
 ## getting started
 
-Grab the latest published **Android APK** from
-[Releases](../../releases/latest) and install it — no API key or account is
-needed to browse or use a local profile. Sign in with MyAnimeList only if you
-want sync. The current release is **0.1.3-alpha**.
+Install the latest APK from [Releases](../../releases/latest). No API key or
+account is needed to browse or use a local profile. Sign in to MyAnimeList, and
+optionally AniList, from **Settings → Accounts & sync**.
 
 From source (Flutter SDK; exact toolchain recorded in `versions`):
 
 ```bash
 flutter pub get
-flutter run -d <device>      # or: flutter emulators --launch <avd>
-flutter build apk --release  # → build/app/outputs/flutter-apk/app-release.apk
-flutter analyze              # must stay at 0 errors
-flutter test
+flutter run -d <device>
+flutter build apk --debug
+flutter build apk --release
+flutter analyze              # 0 errors; existing warnings/infos remain
+flutter test --concurrency=1
 ```
 
 | Component | Version |
@@ -111,9 +150,19 @@ flutter test
 | compileSdk / targetSdk | 36 |
 | minSdk | 24 |
 
-Release builds are signed with a local, gitignored keystore. Never commit
-`*.jks`, `*.keystore`, `key.properties*`, `android/local.properties` or env
-files.
+Release builds use a local, gitignored keystore.
+
+## accounts, sync & privacy
+
+- Tokens are stored in `flutter_secure_storage`, one per provider.
+- Hiemal ships MyAnimeList's public client id and AniList's public implicit
+  client id. Neither is a secret; no client secret is bundled.
+- Developer env overrides (`assets/local/env.local`, `.env*`) are gitignored.
+  Never commit keystores, `key.properties*`, `local.properties` or env files.
+- Merges require explicit confirmation. Removing one account leaves the other
+  connected; the active profile follows the remaining account.
+- Security reports: [SECURITY.md](SECURITY.md). Manual verification:
+  [TEST_PLAN.md](TEST_PLAN.md).
 
 ## under the hood
 
@@ -121,33 +170,30 @@ files.
 | --- | --- |
 | design system | `lib/theme/design_system.dart`, `lib/widgets/hiemal/` |
 | home / explore | `lib/pages/homepage.dart`, `lib/pages/explorepage.dart`, `lib/widgets/home/` |
-| section shell / tab transition | `lib/screens/homescreen.dart`, `lib/widgets/home_tab_stack.dart` |
+| section shell / transitions | `lib/screens/homescreen.dart`, `lib/widgets/home_tab_stack.dart` |
 | detail pages | `lib/screens/contentdetailedscreen.dart`, `lib/pages/animedetailed/` |
 | local profile | `lib/util/local_profile_service.dart` |
 | monthly stats | `lib/util/monthly_stats.dart`, `lib/widgets/user/monthly_stats_card.dart` |
+| profile stats share card | `lib/util/profile_stats_share_data.dart`, `lib/widgets/common/profile_stats_share_card.dart` |
+| AniList | `lib/api/anilist/`, `lib/api/account_sync.dart` |
 | episode notifications | `lib/notifservice.dart`, `lib/util/episode_alert_planner.dart` |
 | update checker | `lib/update/update_check.dart` |
-| local API | `hiemal-api/` (in-process by default; `hiemal-rust-api/` is the optional deployment) |
+| local API | `hiemal-api/` (in-process; `hiemal-rust-api/` optional) |
 
-Data sources: MyAnimeList API v2, Tenrai (`api.tenrai.org`), Jikan and
-LiveChart (airing schedule). Hiemal ships with MyAnimeList's **public** client
-id — no client secret is bundled. Developers can override it with a gitignored
-env file for testing; never commit credentials.
+Data sources: MyAnimeList API v2, AniList GraphQL, Tenrai, Jikan and LiveChart.
 
 ## contributing
 
-Contributions are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md) for setup,
-checks and house rules. Everyone follows the
-[code of conduct](CODE_OF_CONDUCT.md); security issues go through
-[SECURITY.md](SECURITY.md), privately.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup, checks and house rules; all
+contributors follow the [code of conduct](CODE_OF_CONDUCT.md). Security issues
+go through [SECURITY.md](SECURITY.md).
 
-For any problem or question, contact me at
-**[contact@sneg.dev](mailto:contact@sneg.dev)**.
+Contact: **[contact@sneg.dev](mailto:contact@sneg.dev)**.
 
-## thanks ❤️
+## thanks
 
-**DailyAL** for the road this fork grew from · **MyAnimeList** for the API ·
-**Mochy** for design inspiration · the anime community for being amazing.
+**DailyAL** for the road this fork grew from · **MyAnimeList** and **AniList**
+for their APIs · **Mochy** for design inspiration · the anime community.
 
 ## license
 

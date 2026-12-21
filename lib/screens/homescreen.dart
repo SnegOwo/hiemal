@@ -19,6 +19,7 @@ import 'package:hiemal/screens/generalsearchscreen.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:hiemal/util/local_profile_service.dart';
+import 'package:hiemal/util/potato_mode.dart';
 import 'package:hiemal/util/responsive_helper.dart';
 import 'package:hiemal/util/linux_desktop_helper.dart';
 import 'package:hiemal/widgets/background.dart';
@@ -190,6 +191,12 @@ class _HomeScreenState extends State<HomeScreen> {
           }
           _onSelected(targetIndex);
         });
+      }
+      if (!hasNewFeatures &&
+          widget.uri == null &&
+          widget.notifNode == null &&
+          widget.loadWidget == null) {
+        maybeSuggestPotato(context);
       }
     });
   }
