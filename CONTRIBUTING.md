@@ -1,9 +1,9 @@
-# contributing to hiemal ❄️
+# contributing to hiemal
 
 thanks for wanting to help. hiemal is a small, focused app — contributions
 that keep it calm, fast and monochrome are very welcome.
 
-## before u start
+## before you start
 
 - **Flutter SDK** with the pinned Android toolchain in `android/`
   (Gradle 9.5, AGP 9.3, Kotlin 2.4, compileSdk 36, Java 17).
@@ -34,8 +34,7 @@ Leave `MAL_CLIENT_SECRET` empty unless you registered a confidential `web` app.
 Never commit these files or any other secret — they are gitignored on purpose.
 
 AniList support is experimental. It uses a public implicit-grant client id
-(no client secret) and stores its token separately from MyAnimeList. See
-[TEST_PLAN.md](TEST_PLAN.md) for the manual dual-account checks.
+(no client secret) and stores its token separately from MyAnimeList.
 
 ## checks before opening a PR
 
@@ -69,7 +68,7 @@ flutter test --concurrency=1   # full suite must pass; 1 opt-in live test is ski
 
 1. Branch from `main`, keep the change focused.
 2. Fill in the PR template (what changed, how you verified it).
-3. CI should be green: analyze + tests.
+3. Make sure `flutter analyze` and `flutter test` pass locally.
 
 ## cutting a release
 
@@ -89,4 +88,4 @@ Open an issue with steps to reproduce, expected vs actual behavior, and a
 screenshot/video when it helps. For anything security-sensitive, see
 [SECURITY.md](SECURITY.md) instead — don't post secrets in public issues.
 
-Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md). Be kind. ❄️
+Everyone here follows the [code of conduct](CODE_OF_CONDUCT.md). Be kind.

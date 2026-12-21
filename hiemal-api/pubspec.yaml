@@ -1,5 +1,5 @@
 name: hiemal_api
-description: A sample command-line application.
+description: Local HTTP API that serves MyAnimeList data for the Hiemal app.
 version: 1.0.0
 publish_to: none
 # homepage: https://www.example.com

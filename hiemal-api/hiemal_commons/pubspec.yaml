@@ -1,5 +1,5 @@
 name: hiemal_commons
-description: A starting point for Dart libraries or applications.
+description: Data models shared by hiemal_api and the Hiemal app.
 version: 1.0.0
 # homepage: https://www.example.com
 

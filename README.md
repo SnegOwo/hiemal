@@ -16,73 +16,47 @@ anime & manga tracker for Android · MyAnimeList first · AniList optional (expe
 
 <img src="store-assets/feature-graphic-anilist.gif" alt="Hiemal 0.1.4-alpha — AniList support is experimental" width="800"/>
 
-[hiemal.vercel.app](https://hiemal.vercel.app/) · [docs](https://hiemal.vercel.app/docs) · [changelog](CHANGELOG.md) · [test plan](TEST_PLAN.md)
+[hiemal.vercel.app](https://hiemal.vercel.app/) · [docs](https://hiemal.vercel.app/docs) · [changelog](CHANGELOG.md)
 
 </div>
 
-Hiemal is a quiet, monochrome anime and manga tracker. Use it with a local
-profile, a MyAnimeList account, or both MyAnimeList and AniList connected at
-the same time. An unofficial fork of [DailyAL](https://github.com/JICA98/DailyAL)
-by Jica98, continued by Sneg. Not affiliated with or endorsed by MyAnimeList or
-AniList; no provider logos are used.
+Hiemal is a quiet (shhhhh), monochrome (tuff) anime and manga tracker. Use it with a local profile, a MyAnimeList account, a AniList account or even both, MyAnimeList and AniList connected at the same time. An unofficial fork of [DailyAL](https://github.com/JICA98/DailyAL)
+by Jica98 (thanks to him!!), continued by Sneg (me). Not affiliated with or endorsed by MyAnimeList or AniList and no provider logos are used.
 
 > **AniList support is experimental.** It works, but mappings, merges and
 > provider edge cases are still being hardened. Keep MyAnimeList as the source
-> of truth for now.
+> of truth for now (if you can ofc).
 
 ## screenshots
 
 <div align="center">
-  <img src="store-assets/phone-01-home.png" width="23%" alt="this season, sorted — seasonal anime, rankings & news"/>
-  <img src="store-assets/phone-02-detail.png" width="23%" alt="know before you start — scores, studios and reviews"/>
-  <img src="store-assets/phone-03-profile.png" width="23%" alt="no account needed — your stats stay on this device"/>
-  <img src="store-assets/phone-04-explore.png" width="23%" alt="one search, every answer — anime, manga, people, clubs"/>
+  <img src="store-assets/phone-01-home.png" width="23%" alt="Home screen with seasonal anime"/>
+  <img src="store-assets/phone-02-detail.png" width="23%" alt="Anime detail page"/>
+  <img src="store-assets/phone-03-profile.png" width="23%" alt="Profile stats"/>
+  <img src="store-assets/phone-04-explore.png" width="23%" alt="Explore and search"/>
   <br/>
-  <img src="store-assets/phone-05-settings.png" width="23%" alt="set it once, forget it — dubs, tabs, themes, storage"/>
-  <img src="store-assets/phone-06-forums.png" width="23%" alt="same show, same people — forums, clubs, episode threads"/>
-  <img src="store-assets/phone-07-connect.png" width="23%" alt="your list, everywhere — connect MyAnimeList, sync stays optional"/>
+  <img src="store-assets/phone-05-settings.png" width="23%" alt="Settings"/>
+  <img src="store-assets/phone-06-forums.png" width="23%" alt="Forums"/>
+  <img src="store-assets/phone-07-connect.png" width="23%" alt="Connect MyAnimeList"/>
   <br/>
-  <img src="store-assets/phone-08-switch.png" width="23%" alt="two libraries, one tap — keep MyAnimeList and AniList connected"/>
-  <img src="store-assets/phone-09-accounts.png" width="23%" alt="one sync, both ways — mirror edits, merge lists, or stay separate"/>
-  <img src="store-assets/phone-10-anilist.png" width="23%" alt="AniList in Hiemal — lists, scores and stats in one place"/>
-  <img src="store-assets/phone-11-potato.png" width="23%" alt="light on old phones — Potato Mode: flat, fast, reduced motion"/>
+  <img src="store-assets/phone-08-switch.png" width="23%" alt="Switch between MyAnimeList and AniList"/>
+  <img src="store-assets/phone-09-accounts.png" width="23%" alt="Account sync screen"/>
+  <img src="store-assets/phone-10-anilist.png" width="23%" alt="AniList list in Hiemal"/>
+  <img src="store-assets/phone-11-potato.png" width="23%" alt="Potato Mode"/>
 </div>
 
 ## AniList support (experimental)
 
-AniList can be connected next to MyAnimeList from **Settings → Accounts & sync**.
+Connect AniList next to MyAnimeList from **Settings → Accounts & sync**.
 The active profile controls the list, profile stats, links and quick switch.
+View, search, sort, filter and edit AniList lists, including status, score,
+progress, notes, volumes and dates. With **Keep both lists in sync** on, edits
+and deletes go to both accounts. Merges need confirmation, use the newest
+update for shared entries, and resume after a rate limit or interruption.
 
-- Sign in to AniList with its implicit-grant OAuth flow. The public AniList
-  client id is in the app; no client secret is bundled.
-- View, search, sort and filter AniList lists; edit status, score, progress,
-  notes, volumes and dates; delete entries.
-- Keep both lists in sync: every edit and delete goes to both accounts when
-  **Keep both lists in sync** is on.
-- Merge with confirmation: one-sided entries are added to the other account and
-  shared entries use the most recent update. Merges pause for AniList rate
-  limits and resume after an interruption.
-- Profile stats and charts derive from the list when AniList statistics are
-  incomplete. Source, studio and manga-author distributions work.
-- Switch profiles with the quick switch button, the profile header Switch pill,
-  or **Settings → Accounts & sync**. Switch uses a frost wipe that names the
-  target service.
-- Profile stats can be exported from **Profile → Stats → share icon** as a
-  customisable 1080px card (PNG/JPG). Every section can be toggled.
+Known limits (open issue/pr or contact me contact@sneg.dev, if you know how to fix it please): entries without a MAL id cannot be edited through the MAL path (sadly :(, idk how to fix  it), adult or unmatched entries are skipped and reported; deletions made outside the app are re-added by the next merge; MAL tags, priority and rewatch values are not mapped; `POINT_100` scores round when shown as MAL 0-10 scores; manga days read are unknown on AniList; a large first merge takes time because AniList media ids are batch-resolved and writes are paced.
 
 <img src="store-assets/feature-graphic-anilist.png" alt="Hiemal AniList support — static promo" width="640"/>
-
-Experimental caveats:
-
-- AniList entries without a MAL id cannot be edited through the MAL mapping.
-- Adult-flagged or missing mappings are skipped, not forced; merge reports them.
-- Newest-wins can refresh MyAnimeList timestamps on a later merge.
-- Deletions made outside the app are re-added by the next merge.
-- MAL tags, priority and rewatch values are not mapped to AniList.
-- `POINT_100` scores round when shown as MAL 0–10 scores.
-- Manga “days read” is unknown on AniList and shows `?`.
-- A large first merge takes time: AniList media ids are batch-resolved and
-  writes are paced (~1s) with `Retry-After` handling.
 
 ## features
 
@@ -140,15 +114,15 @@ flutter analyze              # 0 errors; existing warnings/infos remain
 flutter test --concurrency=1
 ```
 
-| Component | Version |
-| --- | --- |
-| Flutter | 3.38.7 (recorded in `versions`) |
-| Gradle | 9.5 |
-| Android Gradle Plugin | 9.3.1 |
-| Kotlin | 2.4.20 |
-| Java | 17 |
-| compileSdk / targetSdk | 36 |
-| minSdk | 24 |
+| Component              | Version                         |
+| ---------------------- | ------------------------------- |
+| Flutter                | 3.38.7 (recorded in `versions`) |
+| Gradle                 | 9.5                             |
+| Android Gradle Plugin  | 9.3.1                           |
+| Kotlin                 | 2.4.20                          |
+| Java                   | 17                              |
+| compileSdk / targetSdk | 36                              |
+| minSdk                 | 24                              |
 
 Release builds use a local, gitignored keystore.
 
@@ -161,24 +135,23 @@ Release builds use a local, gitignored keystore.
   Never commit keystores, `key.properties*`, `local.properties` or env files.
 - Merges require explicit confirmation. Removing one account leaves the other
   connected; the active profile follows the remaining account.
-- Security reports: [SECURITY.md](SECURITY.md). Manual verification:
-  [TEST_PLAN.md](TEST_PLAN.md).
+- Security reports: [SECURITY.md](SECURITY.md).
 
 ## under the hood
 
-| area | where |
-| --- | --- |
-| design system | `lib/theme/design_system.dart`, `lib/widgets/hiemal/` |
-| home / explore | `lib/pages/homepage.dart`, `lib/pages/explorepage.dart`, `lib/widgets/home/` |
-| section shell / transitions | `lib/screens/homescreen.dart`, `lib/widgets/home_tab_stack.dart` |
-| detail pages | `lib/screens/contentdetailedscreen.dart`, `lib/pages/animedetailed/` |
-| local profile | `lib/util/local_profile_service.dart` |
-| monthly stats | `lib/util/monthly_stats.dart`, `lib/widgets/user/monthly_stats_card.dart` |
-| profile stats share card | `lib/util/profile_stats_share_data.dart`, `lib/widgets/common/profile_stats_share_card.dart` |
-| AniList | `lib/api/anilist/`, `lib/api/account_sync.dart` |
-| episode notifications | `lib/notifservice.dart`, `lib/util/episode_alert_planner.dart` |
-| update checker | `lib/update/update_check.dart` |
-| local API | `hiemal-api/` (in-process; `hiemal-rust-api/` optional) |
+| area                        | where                                                                                        |
+| --------------------------- | -------------------------------------------------------------------------------------------- |
+| design system               | `lib/theme/design_system.dart`, `lib/widgets/hiemal/`                                        |
+| home / explore              | `lib/pages/homepage.dart`, `lib/pages/explorepage.dart`, `lib/widgets/home/`                 |
+| section shell / transitions | `lib/screens/homescreen.dart`, `lib/widgets/home_tab_stack.dart`                             |
+| detail pages                | `lib/screens/contentdetailedscreen.dart`, `lib/pages/animedetailed/`                         |
+| local profile               | `lib/util/local_profile_service.dart`                                                        |
+| monthly stats               | `lib/util/monthly_stats.dart`, `lib/widgets/user/monthly_stats_card.dart`                    |
+| profile stats share card    | `lib/util/profile_stats_share_data.dart`, `lib/widgets/common/profile_stats_share_card.dart` |
+| AniList                     | `lib/api/anilist/`, `lib/api/account_sync.dart`                                              |
+| episode notifications       | `lib/notifservice.dart`, `lib/util/episode_alert_planner.dart`                               |
+| update checker              | `lib/update/update_check.dart`                                                               |
+| local API                   | `hiemal-api/` (in-process; `hiemal-rust-api/` optional)                                      |
 
 Data sources: MyAnimeList API v2, AniList GraphQL, Tenrai, Jikan and LiveChart.
 
