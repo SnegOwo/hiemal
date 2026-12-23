@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  rust-api:
+    name: Rust API (cargo test + clippy)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: hiemal-rust-api
+    steps:
+      - uses: actions/checkout@v4
+
+      # aws-lc-sys (via aws-sdk-dynamodb) needs cmake and NASM, and the
+      # vendored openssl-sys build needs a full perl with EU::MakeMaker.
+      - name: System build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake nasm perl pkg-config libssl-dev
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: hiemal-rust-api
+
+      - name: cargo test
+        run: cargo test
+
+      - name: cargo clippy
+        run: cargo clippy --all-targets
+
+  flutter:
+    name: Flutter (analyze + test)
+    runs-on: ubuntu-latest
+    # The app baseline is currently red on main (675 analyzer issues and one
+    # flaky widget test), so these steps report instead of gating. Remove the
+    # continue-on-error once that baseline is clean.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
