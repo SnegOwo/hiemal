@@ -87,3 +87,35 @@ async fn validate_reponse(response: Response) -> String {
         panic!("Error saving image");
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn signed_url_response_uses_the_supabase_casing() {
+        let response = SignedURLResponse {
+            signed_url: "/object/sign/user-bgs/public/1.image?token=abc".to_string(),
+        };
+        let value = serde_json::to_value(&response).unwrap();
+        assert_eq!(
+            value["signedURL"],
+            json!("/object/sign/user-bgs/public/1.image?token=abc")
+        );
+        assert!(value.get("signed_url").is_none());
+    }
+
+    #[test]
+    fn signed_url_response_parses_the_supabase_casing() {
+        let response: SignedURLResponse =
+            serde_json::from_value(json!({"signedURL": "/object/sign/x"})).unwrap();
+        assert_eq!(response.signed_url, "/object/sign/x");
+    }
+
+    #[test]
+    fn signed_url_response_rejects_snake_case_payloads() {
+        let result = serde_json::from_value::<SignedURLResponse>(json!({"signed_url": "/x"}));
+        assert!(result.is_err());
+    }
+}

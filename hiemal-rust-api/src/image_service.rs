@@ -64,3 +64,48 @@ fn check_image_type(image_type: &String) {
 fn public_image(image_id: &String) -> String {
     format!("public/{}.image", image_id)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn public_image_builds_the_storage_path() {
+        assert_eq!(
+            public_image(&"avatar".to_string()),
+            "public/avatar.image".to_string()
+        );
+        assert_eq!(
+            public_image(&"user-42".to_string()),
+            "public/user-42.image".to_string()
+        );
+    }
+
+    #[test]
+    fn public_image_keeps_ids_verbatim() {
+        assert_eq!(
+            public_image(&"../escape".to_string()),
+            "public/../escape.image".to_string()
+        );
+    }
+
+    #[test]
+    fn check_image_type_accepts_user_backgrounds() {
+        check_image_type(&"user-bgs".to_string());
+    }
+
+    #[test]
+    #[should_panic(expected = "Invalid image type")]
+    fn check_image_type_rejects_other_buckets() {
+        check_image_type(&"avatars".to_string());
+    }
+
+    #[test]
+    fn image_service_can_be_built_without_network_access() {
+        let service = crate::test_support::image_service();
+        assert_eq!(
+            service.storage_service.config.secrets.subastorage_url,
+            "https://storage.example.test"
+        );
+    }
+}

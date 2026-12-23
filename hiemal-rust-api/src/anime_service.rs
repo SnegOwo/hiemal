@@ -305,3 +305,234 @@ fn create_map_using_fields(
     }
     map
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::{MainPicture, Node};
+
+    fn fields(names: &[&str]) -> Vec<String> {
+        names.iter().map(|name| name.to_string()).collect()
+    }
+
+    fn full_link() -> AnimeLink {
+        AnimeLink {
+            title: Some("Fullmetal Alchemist".to_string()),
+            picture: Some("https://cdn/p.jpg".to_string()),
+            year: Some("2009".to_string()),
+            synonyms: Some(vec!["FMA".to_string(), "Hagane".to_string()]),
+            mean: 9.1,
+            mal_id: Some("5114".to_string()),
+            anilist_id: Some("5114".to_string()),
+            kitsu_id: Some("11".to_string()),
+            anime_planet: Some("fma".to_string()),
+        }
+    }
+
+    fn node(id: i64) -> Node {
+        Node {
+            id,
+            title: format!("Anime {}", id),
+            main_picture: MainPicture {
+                medium: "m.jpg".to_string(),
+                large: "l.jpg".to_string(),
+            },
+        }
+    }
+
+    fn related(id: i64, relation_type: RelationType) -> RelatedAnime {
+        RelatedAnime {
+            node: node(id),
+            relation_type,
+            relation_type_formatted: "Formatted".to_string(),
+        }
+    }
+
+    fn graph_nodes(ids: &[i64]) -> HashSet<ContentNodeDTO> {
+        ids.iter()
+            .map(|id| ContentNodeDTO {
+                id: *id,
+                ..Default::default()
+            })
+            .collect()
+    }
+
+    #[tokio::test]
+    async fn valid_relation_keeps_every_graph_relation() {
+        let service = crate::test_support::anime_service();
+        let allowed = [
+            RelationType::Sequel,
+            RelationType::Prequel,
+            RelationType::AlternativeSetting,
+            RelationType::AlternativeVersion,
+            RelationType::SideStory,
+            RelationType::ParentStory,
+            RelationType::Summary,
+            RelationType::FullStory,
+            RelationType::SpinOff,
+        ];
+        for relation_type in allowed {
+            assert!(service.valid_relation(&relation_type, false));
+            assert!(service.valid_relation(&relation_type, true));
+        }
+    }
+
+    #[tokio::test]
+    async fn valid_relation_drops_characters_and_gates_others() {
+        let service = crate::test_support::anime_service();
+        assert!(!service.valid_relation(&RelationType::Character, false));
+        assert!(!service.valid_relation(&RelationType::Character, true));
+        assert!(!service.valid_relation(&RelationType::Other, false));
+        assert!(service.valid_relation(&RelationType::Other, true));
+    }
+
+    #[tokio::test]
+    async fn get_unvisited_edges_returns_empty_without_relations() {
+        let service = crate::test_support::anime_service();
+        assert!(service.get_unvisited_edges(1, None, true).is_empty());
+        assert!(service
+            .get_unvisited_edges(1, Some(vec![]), true)
+            .is_empty());
+    }
+
+    #[tokio::test]
+    async fn get_unvisited_edges_filters_relations_and_sets_the_source() {
+        let service = crate::test_support::anime_service();
+        let edges = service.get_unvisited_edges(
+            1,
+            Some(vec![
+                related(2, RelationType::Sequel),
+                related(3, RelationType::Character),
+                related(4, RelationType::Other),
+                related(5, RelationType::SideStory),
+            ]),
+            false,
+        );
+        let targets: Vec<i64> = edges.iter().map(|edge| edge.target).collect();
+        assert_eq!(targets, vec![2, 5]);
+        assert!(edges.iter().all(|edge| edge.source == 1));
+        assert_eq!(
+            serde_json::to_value(&edges[0].relation_type).unwrap(),
+            serde_json::json!("sequel")
+        );
+    }
+
+    #[tokio::test]
+    async fn get_unvisited_edges_includes_other_relations_when_allowed() {
+        let service = crate::test_support::anime_service();
+        let edges = service.get_unvisited_edges(
+            1,
+            Some(vec![related(4, RelationType::Other)]),
+            true,
+        );
+        assert_eq!(edges.len(), 1);
+        assert_eq!(edges[0].target, 4);
+    }
+
+    #[tokio::test]
+    async fn filter_by_nodes_drops_edges_to_known_nodes() {
+        let service = crate::test_support::anime_service();
+        let edges = vec![
+            Edge {
+                source: 1,
+                target: 2,
+                relation_type: RelationType::Sequel,
+            },
+            Edge {
+                source: 1,
+                target: 3,
+                relation_type: RelationType::Sequel,
+            },
+        ];
+        let kept = service.filter_by_nodes(edges, &graph_nodes(&[2]));
+        assert_eq!(kept.len(), 1);
+        assert_eq!(kept[0].target, 3);
+    }
+
+    #[tokio::test]
+    async fn filter_by_nodes_keeps_everything_without_nodes() {
+        let service = crate::test_support::anime_service();
+        let edges = vec![Edge {
+            source: 1,
+            target: 2,
+            relation_type: RelationType::Sequel,
+        }];
+        assert_eq!(service.filter_by_nodes(edges, &graph_nodes(&[])).len(), 1);
+    }
+
+    #[test]
+    fn create_map_using_fields_projects_every_requested_field() {
+        let rows = create_map_using_fields(
+            vec![full_link()],
+            &fields(&[
+                "title",
+                "malId",
+                "anilistId",
+                "kitsuId",
+                "animePlanet",
+                "picture",
+                "year",
+                "synonyms",
+                "mean",
+            ]),
+        );
+        assert_eq!(rows.len(), 1);
+        let row = &rows[0];
+        assert_eq!(row.len(), 9);
+        assert_eq!(row["title"], "Fullmetal Alchemist");
+        assert_eq!(row["malId"], "5114");
+        assert_eq!(row["anilistId"], "5114");
+        assert_eq!(row["kitsuId"], "11");
+        assert_eq!(row["animePlanet"], "fma");
+        assert_eq!(row["picture"], "https://cdn/p.jpg");
+        assert_eq!(row["year"], "2009");
+        assert_eq!(row["synonyms"], "FMA,Hagane");
+        assert_eq!(row["mean"], "9.1");
+    }
+
+    #[test]
+    fn create_map_using_fields_only_returns_requested_fields() {
+        let rows = create_map_using_fields(vec![full_link()], &fields(&["title", "malId"]));
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].len(), 2);
+        assert!(rows[0].get("synonyms").is_none());
+    }
+
+    #[test]
+    fn create_map_using_fields_skips_missing_values() {
+        let mut link = full_link();
+        link.title = None;
+        link.synonyms = None;
+        link.year = None;
+
+        let rows = create_map_using_fields(vec![link], &fields(&["title", "synonyms", "year", "mean"]));
+        assert_eq!(rows[0].len(), 1);
+        assert_eq!(rows[0]["mean"], "9.1");
+    }
+
+    #[test]
+    fn create_map_using_fields_ignores_unknown_fields() {
+        let rows = create_map_using_fields(vec![full_link()], &fields(&["notAField"]));
+        assert!(rows[0].is_empty());
+    }
+
+    #[test]
+    fn create_map_using_fields_keeps_one_row_per_link() {
+        let rows = create_map_using_fields(vec![full_link(), full_link()], &fields(&["title"]));
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0]["title"], rows[1]["title"]);
+    }
+
+    #[test]
+    fn create_map_using_fields_without_links_returns_nothing() {
+        let rows = create_map_using_fields(vec![], &fields(&["title"]));
+        assert!(rows.is_empty());
+    }
+
+    #[test]
+    fn create_map_using_fields_without_fields_returns_empty_rows() {
+        let rows = create_map_using_fields(vec![full_link()], &fields(&[]));
+        assert_eq!(rows.len(), 1);
+        assert!(rows[0].is_empty());
+    }
+}

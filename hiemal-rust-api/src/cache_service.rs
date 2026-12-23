@@ -178,3 +178,74 @@ fn deserialize_item<T: DeserializeOwned + Clone>(
     let vector: Vec<T> = serde_json::from_str(&json).unwrap();
     Some(vector[0].clone())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn item(entries: &[(&str, &str)]) -> HashMap<String, AttributeValue> {
+        let mut item: HashMap<String, AttributeValue> = HashMap::new();
+        item.insert(
+            "pk".to_string(),
+            AttributeValue::S("CACHE#anime_5114".to_string()),
+        );
+        for (key, value) in entries {
+            item.insert(key.to_string(), AttributeValue::S(value.to_string()));
+        }
+        item
+    }
+
+    #[test]
+    fn ttl_is_added_on_top_of_the_current_time() {
+        let service = crate::test_support::cache_service();
+        let before = chrono::Utc::now().timestamp();
+        let ttl = service.add_ttl_in_secs_to_current_time(3600);
+        let after = chrono::Utc::now().timestamp();
+        assert!(ttl >= before + 3600);
+        assert!(ttl <= after + 3600);
+    }
+
+    #[test]
+    fn ttl_of_zero_expires_immediately() {
+        let service = crate::test_support::cache_service();
+        let before = chrono::Utc::now().timestamp();
+        let ttl = service.add_ttl_in_secs_to_current_time(0);
+        let after = chrono::Utc::now().timestamp();
+        assert!(ttl >= before);
+        assert!(ttl <= after);
+    }
+
+    #[test]
+    fn ttl_supports_a_month_long_cache_window() {
+        let service = crate::test_support::cache_service();
+        let month = 3600 * 24 * 30;
+        let before = chrono::Utc::now().timestamp();
+        let ttl = service.add_ttl_in_secs_to_current_time(month);
+        assert_eq!(ttl - before, month);
+    }
+
+    #[test]
+    fn deserialize_item_reads_the_first_cached_element() {
+        let payload = serde_json::to_string(&vec![json!({"id": 5114})]).unwrap();
+        let value: Option<serde_json::Value> = deserialize_item(item(&[("cached_data", &payload)]));
+        assert_eq!(value.unwrap()["id"], json!(5114));
+    }
+
+    #[test]
+    fn deserialize_item_accepts_the_legacy_data_key() {
+        let payload = serde_json::to_string(&vec![json!({"signedURL": "/object/sign/x"})]).unwrap();
+        let value: Option<serde_json::Value> = deserialize_item(item(&[("data", &payload)]));
+        assert_eq!(value.unwrap()["signedURL"], json!("/object/sign/x"));
+    }
+
+    #[test]
+    fn deserialize_item_round_trips_a_typed_struct() {
+        let payload = serde_json::to_string(&vec![json!({"id": 1, "title": "Cached"})]).unwrap();
+        let value: Option<crate::model::Anime> =
+            deserialize_item(item(&[("cached_data", &payload)]));
+        let anime = value.unwrap();
+        assert_eq!(anime.id, 1);
+        assert_eq!(anime.title, "Cached");
+    }
+}

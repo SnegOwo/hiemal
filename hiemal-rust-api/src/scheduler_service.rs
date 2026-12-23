@@ -59,3 +59,34 @@ fn prepare_url() -> String {
     let url = format!("http://0.0.0.0:{}/schedules", port);
     url
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn schedule_request_targets_the_local_schedules_route() {
+        std::env::remove_var("PORT");
+        assert_eq!(prepare_url(), "http://0.0.0.0:8001/schedules");
+
+        std::env::set_var("PORT", "9000");
+        assert_eq!(prepare_url(), "http://0.0.0.0:9000/schedules");
+
+        std::env::set_var("BEARER_SECRET", "scheduler-secret");
+        let request = prepare_request();
+        assert_eq!(request.method(), reqwest::Method::POST);
+        assert_eq!(request.url().as_str(), "http://0.0.0.0:9000/schedules");
+        assert_eq!(
+            request
+                .headers()
+                .get("Authorization")
+                .unwrap()
+                .to_str()
+                .unwrap(),
+            "Bearer scheduler-secret"
+        );
+
+        std::env::remove_var("PORT");
+        std::env::remove_var("BEARER_SECRET");
+    }
+}

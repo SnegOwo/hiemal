@@ -16,6 +16,8 @@ mod model;
 mod model_dto;
 mod routes;
 mod scheduler_service;
+#[cfg(test)]
+mod test_support;
 
 pub struct AppState {
     pub config: Config,
