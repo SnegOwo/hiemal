@@ -31,7 +31,7 @@ pub async fn auth(
         (StatusCode::UNAUTHORIZED, Json(json_error))
     });
 
-    let secret = data.config.secrets.bearer_secret.as_ref();
+    let secret: &str = data.config.secrets.bearer_secret.as_str();
     match token_result {
         Ok(token) => {
             if token == secret {

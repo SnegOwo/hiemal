@@ -14,7 +14,6 @@ use crate::config::{Config, Secrets};
 use crate::file_storage_service::FileStorageService;
 use crate::image_service::ImageService;
 use crate::mal_api::MalAPI;
-use crate::model::AnimeLink;
 
 pub(crate) fn dynamo_client() -> aws_sdk_dynamodb::Client {
     let config = aws_sdk_dynamodb::Config::builder()
@@ -77,19 +76,5 @@ pub(crate) fn image_service() -> ImageService {
             config: config.clone(),
         },
         cache_service: CacheService { config },
-    }
-}
-
-pub(crate) fn anime_link(title: Option<&str>, synonyms: Option<Vec<&str>>, mean: f64) -> AnimeLink {
-    AnimeLink {
-        title: title.map(|t| t.to_string()),
-        picture: None,
-        year: None,
-        synonyms: synonyms.map(|s| s.into_iter().map(|v| v.to_string()).collect()),
-        mean,
-        mal_id: None,
-        anilist_id: None,
-        kitsu_id: None,
-        anime_planet: None,
     }
 }
