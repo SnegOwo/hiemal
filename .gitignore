@@ -52,6 +52,7 @@ app.*.map.json
 
 android/app/proguard-rules.prop
 CLAUDE.md
+AGENTS.md
 
 # Linux Packaging
 linux/packaging/AppDir/
