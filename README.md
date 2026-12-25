@@ -12,9 +12,9 @@ anime & manga tracker for Android · MyAnimeList first · AniList optional (expe
 [![Flutter](https://img.shields.io/badge/built%20with-flutter-02569B?style=flat-square&logo=flutter&logoColor=white)](#)
 [![License: MIT](https://img.shields.io/badge/license-MIT-black?style=flat-square)](/LICENSE)
 [![Platform](https://img.shields.io/badge/platform-android-111111?style=flat-square)](#getting-started)
-[![Version](https://img.shields.io/badge/version-0.1.5--alpha-2A2A2A?style=flat-square)](#getting-started)
+[![Version](https://img.shields.io/badge/version-0.1.6--alpha-2A2A2A?style=flat-square)](#getting-started)
 
-<img src="store-assets/feature-graphic-blizzard.gif" alt="hiemal 0.1.5-alpha, the BLIZZARD edition" width="800"/>
+<img src="store-assets/feature-graphic-blizzard.gif" alt="hiemal 0.1.6-alpha, the BLIZZARD edition" width="800"/>
 
 [hiemal.vercel.app](https://hiemal.vercel.app/) · [docs](https://hiemal.vercel.app/docs) · [changelog](CHANGELOG.md)
 
@@ -37,8 +37,8 @@ by Jica98 (thanks to him!!), continued by Sneg (me). Not affiliated with or endo
   <br/>
   <img src="store-assets/phone-12-calendar.png" width="23%" alt="Anime calendar with the next episode and a timeline"/>
   <img src="store-assets/phone-05-settings.png" width="23%" alt="Settings"/>
-  <img src="store-assets/phone-06-forums.png" width="23%" alt="Forums"/>
-  <img src="store-assets/phone-07-connect.png" width="23%" alt="Connect MyAnimeList"/>
+  <img src="store-assets/phone-13-widgets.png" width="23%" alt="Home-screen widgets"/>
+  <img src="store-assets/phone-07-ice.png" width="23%" alt="Onboarding, with the ice shattering"/>
   <br/>
   <img src="store-assets/phone-08-switch.png" width="23%" alt="Switch between MyAnimeList and AniList"/>
   <img src="store-assets/phone-09-accounts.png" width="23%" alt="Account sync screen"/>
@@ -79,16 +79,30 @@ Known limits (open issue/pr or contact me contact@sneg.dev, if you know how to f
   same prompt can be opened any time from **Settings → Support**.
 - **Potato Mode** — flat background, no blur/snow animation, shorter transitions
   and smaller image decodes for older or low-RAM phones.
-- **home-screen widgets** — Hiemal Watching (4×2) and Hiemal Next Up (3×1).
+- **home-screen widgets** — what airs next on its own poster, and a row of what
+  you're watching. make them bigger, you get more posters.
 - **share cards** — anime/manga detail cards and profile stats cards, saved to
   `Pictures/Hiemal` or sent through Android's share sheet.
 - **new-episode alerts** — grouped digests with a daily cap and quiet hours.
 - **no account needed** — local profile by default, MyAnimeList and AniList
   when you want them.
 
-## what's new in 0.1.5-alpha
+## what's new in 0.1.6-alpha
 
-the **BLIZZARD** one. i spent it on how the app feels:
+still **BLIZZARD**. mostly the things that annoyed me on my own phone:
+
+- new home-screen widgets, the old ones were ugly
+- the first launch starts frozen. touch it
+- settings don't lag anymore
+- profile scrolls with your finger, not twice as fast
+- the anime/manga switch slides, and fits on small screens
+- the "what's new" popup is one small card now, nobody read the old one
+
+on 0.1.5? hiemal tells you, tap **Update now** and that's it.
+
+## what was new in 0.1.5-alpha
+
+i spent it on how the app feels:
 
 - hiemal updates itself now, no more apk hunting on github
 - a real anime calendar, with a countdown to the next episode
@@ -96,8 +110,8 @@ the **BLIZZARD** one. i spent it on how the app feels:
 - a new setup, a new sign-in screen, and animations you can actually see
 - the detail page stops jumping back to the first tab
 
-on 0.1.4? install this one over it, don't uninstall first. your lists and
-logins stay. it's the last time you do it by hand.
+still on 0.1.4? install the newest one over it, don't uninstall first. your
+lists and logins stay. it's the last time you do it by hand.
 
 ## what was new in 0.1.4-alpha
 
