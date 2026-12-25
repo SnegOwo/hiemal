@@ -5,6 +5,31 @@ metadata (`+N`) identifies a specific uploaded APK. For history before the
 Hiemal rename, see the upstream [DailyAL](https://github.com/JICA98/DailyAL)
 project.
 
+## Unreleased (0.1.7, HANABI)
+
+The New Year one. Things to make, and things to show people.
+
+### Added
+
+- **Your 3x3.** Nine favourites in a grid, filled from your scores. Drag to
+  swap, tap to change, shuffle, share.
+- **Your year in anime.** From December 10 to the end of January, on your
+  profile. Made of your own posters, worked out on your phone.
+- **Pick for me.** The dice on your plan-to-watch list. It spins, it stops, you
+  watch.
+- **Filter by the score you gave**, or by what you haven't scored yet.
+- **Trailers on hold.** Turn it on in User Preferences, then hold a poster.
+- AniList links and MAL profiles open in Hiemal. User Preferences has a
+  shortcut to let Android do it.
+- `HANABI` replaces `BLIZZARD` next to the version.
+- A few things nobody will tell you about.
+
+### Fixed
+
+- Friend profiles: a real page with a way back, a list whose tabs agree with
+  what they show, real counts, and their picture.
+- Changing tab on a profile folded the header and left a big hole.
+- Alerts could stay behind after a local list had nothing left to watch.
 ## 0.1.6-alpha - 2026-12-25
 
 Still BLIZZARD. The things that annoyed you in 0.1.5, plus new widgets.
