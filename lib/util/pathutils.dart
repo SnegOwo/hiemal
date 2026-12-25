@@ -99,8 +99,11 @@ class HiemalPathUtils {
   static Future<Widget?> handleUri(Uri? uri, [BuildContext? context]) async {
     Widget? widget;
     if (uri != null) {
-      if (uri.host.endsWith('anilist.co')) {
-        final malUri = await _malUriForAniList(uri);
+      final marked = uri.pathSegments.tryAt() == 'anilist';
+      if (marked || uri.host.endsWith('anilist.co')) {
+        final malUri = await _malUriForAniList(marked
+            ? Uri(pathSegments: uri.pathSegments.skip(1))
+            : uri);
         return malUri == null ? null : _contentDetailed(malUri);
       }
       switch (uri.pathSegments.tryAt()) {

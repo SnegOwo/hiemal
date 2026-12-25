@@ -35,6 +35,16 @@ void main() {
     expect((page as ContentDetailedScreen).category, 'manga');
   });
 
+  test('and still does when only the path of it arrives', () async {
+    // What MainActivity marks and Flutter then hands to an app already open.
+    final page = await http.runWithClient(
+      () => HiemalPathUtils.handleUri(Uri.parse('/anilist/anime/151384/Kaguya')),
+      () => MockClient((_) async =>
+          http.Response('{"data":{"Media":{"idMal":52198}}}', 200)),
+    );
+    expect((page! as ContentDetailedScreen).id, 52198);
+  });
+
   test('an AniList title that MAL lacks opens nothing', () async {
     final page = await http.runWithClient(
       () => HiemalPathUtils.handleUri(Uri.parse('https://anilist.co/anime/5')),
