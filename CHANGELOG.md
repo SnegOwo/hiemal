@@ -5,6 +5,23 @@ metadata (`+N`) identifies a specific uploaded APK. For history before the
 Hiemal rename, see the upstream [DailyAL](https://github.com/JICA98/DailyAL)
 project.
 
+## Unreleased
+
+### Changed
+
+- **New home-screen widgets.** Next Up shows when the next episode airs, on its
+  own poster. Watching is a row of posters with your progress, more of them the
+  wider you make it. Both follow light and dark.
+- Adaptations are proper cards, with titles you can read.
+- The support popup now says that the ice wants to be tapped.
+
+### Fixed
+
+- Settings was slow on some phones, going in, out and around.
+- Profile scrolled at twice the speed of your finger until the header folded.
+- The anime/manga switch got squished on smaller screens.
+- One gap between the profile cards was three times the others.
+
 ## 0.1.5-alpha - 2026-12-25
 
 The BLIZZARD one. Mostly about how the app feels.
