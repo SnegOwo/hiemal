@@ -22,6 +22,7 @@ import 'package:hiemal/widgets/common/image_preview.dart';
 import 'package:hiemal/widgets/custombutton.dart';
 import 'package:hiemal/widgets/hiemal/pressable.dart';
 import 'package:hiemal/widgets/home/nodebadge.dart';
+import 'package:hiemal/widgets/home/trailer_peek.dart';
 import 'package:shimmer/shimmer.dart';
 import 'package:hiemal/widgets/user/contentlistwidget.dart';
 import 'package:hiemal/widgets/user/stats_screen.dart';
@@ -487,7 +488,11 @@ class AnimeGridCard extends StatelessWidget {
           selected?.value = context;
           if (onTap != null) onTap!();
         },
-        onLongPress: url == null ? null : () => zoomInImage(context, url),
+        onLongPress: url == null
+            ? null
+            : () => user.pref.trailerPeek && category.equals('anime')
+                ? peekTrailer(context, node, poster: url)
+                : zoomInImage(context, url),
         customBorder: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(borderRadius)),
         child: url != null

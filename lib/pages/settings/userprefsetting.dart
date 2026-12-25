@@ -214,6 +214,17 @@ class _UserPrefSettingsState extends State<UserPrefSettings> {
             ),
           ),
           OptionTile(
+            text: 'Trailers on hold',
+            iconData: Icons.play_circle_outline_rounded,
+            multiLine: false,
+            desc: 'Hold a poster to play its trailer, muted.',
+            onPressed: () => changeTrailerPeek(!user.pref.trailerPeek),
+            trailing: ToggleButton(
+              toggleValue: user.pref.trailerPeek,
+              onToggled: changeTrailerPeek,
+            ),
+          ),
+          OptionTile(
             text: S.current.Show_priority_in_anime_manga_list,
             iconData: Icons.priority_high,
             multiLine: false,
@@ -469,6 +480,12 @@ class _UserPrefSettingsState extends State<UserPrefSettings> {
 
   changeShowAnimeMangaCard(bool showAnimeMangaCard) {
     user.pref.showAnimeMangaCard = showAnimeMangaCard;
+    user.setIntance();
+    setState(() {});
+  }
+
+  void changeTrailerPeek(bool value) {
+    user.pref.trailerPeek = value;
     user.setIntance();
     setState(() {});
   }

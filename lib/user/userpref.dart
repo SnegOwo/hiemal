@@ -55,6 +55,9 @@ class UserPreferences {
   int startUpPageTablet; // Startup page for tablet (0-7)
   LinkType preferredLinkType;
   bool allowYoutubePlayer;
+
+  /// Holding a poster plays its trailer.
+  bool trailerPeek;
   String preferredFont;
   UserPreferences({
     required this.firstTime,
@@ -97,6 +100,7 @@ class UserPreferences {
     required this.showAnimeMangaCard,
     required this.preferredLinkType,
     required this.allowYoutubePlayer,
+    this.trailerPeek = false,
     required this.preferredFont,
   });
 
@@ -275,6 +279,7 @@ class UserPreferences {
               orElse: () => LinkType.streaming,
             ),
             allowYoutubePlayer: json['allowYoutubePlayer'] ?? false,
+            trailerPeek: json['trailerPeek'] ?? false,
             showAnimeMangaCard: json['showAnimeMangaCard'] ?? false,
             preferredFont: json['preferredFont'] ?? 'Poppins',
             animeMangaPagePreferences: _animeMangaPagePreferences ??
@@ -365,6 +370,7 @@ class UserPreferences {
       'startUpPageMobile': startUpPageMobile,
       'startUpPageTablet': startUpPageTablet,
       'allowYoutubePlayer': allowYoutubePlayer,
+      'trailerPeek': trailerPeek,
       'preferredLinkType': preferredLinkType.name,
       'preferredFont': preferredFont,
     };

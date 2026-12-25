@@ -151,6 +151,20 @@ class AniListUser {
     return map;
   }
 
+  /// The YouTube id of an anime's trailer, by its MAL id.
+  static Future<String?> trailerOf(int malId) async {
+    final data = await AniListClient.query(
+      'query (\$id: Int) { Media(idMal: \$id, type: ANIME) { trailer { id site } } }',
+      {'id': malId},
+    );
+    final media = data['Media'];
+    final trailer = media is Map ? media['trailer'] : null;
+    if (trailer is! Map || trailer['site'] != 'youtube') return null;
+    final id = '${trailer['id'] ?? ''}';
+    // It ends up in a web page, so nothing but an id gets through.
+    return RegExp(r'^[\w-]{6,20}$').hasMatch(id) ? id : null;
+  }
+
   /// The MAL id of an AniList title, or null when MAL doesn't have it.
   static Future<int?> malIdOf(int aniListId, {required String category}) async {
     final data = await AniListClient.query(
