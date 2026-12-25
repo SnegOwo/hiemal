@@ -10,6 +10,7 @@ import 'package:hiemal/api/credanilist.dart';
 import 'package:hiemal/api/maluser.dart';
 import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/main.dart';
+import 'package:hiemal/screens/intro/intro_try.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/widgets/hiemal/frost_pane.dart';
 import 'package:hiemal/widgets/hiemal/pressable.dart';
@@ -27,7 +28,7 @@ import 'package:flutter/material.dart';
 
 import '../../constant.dart';
 
-/// Hiemal onboarding: welcome -> connect MAL -> preferences -> ready.
+/// Hiemal onboarding: welcome -> try it -> your list -> look -> ready.
 
 class IntroScreen extends StatefulWidget {
   final int index;
@@ -55,6 +56,7 @@ class _IntroScreenState extends State<IntroScreen>
   bool _isPrivate = false;
   bool _profileCreated = false;
   bool _darkMode = true;
+  bool _wiped = false;
   String _avatar = 'person';
   String? _pickedPicture;
   final TextEditingController _nameController = TextEditingController();
@@ -247,8 +249,6 @@ class _IntroScreenState extends State<IntroScreen>
     }
   }
 
-  void _toggleTheme() => setState(() => _darkMode = !_darkMode);
-
   Future<void> _finish() async {
     user.theme.themeMode = _darkMode ? UserThemeMode.Dark : UserThemeMode.Light;
     user.pref.firstTime = false;
@@ -358,7 +358,7 @@ class _IntroScreenState extends State<IntroScreen>
       case 0:
         return _welcomePage(scheme);
       case 1:
-        return _choicePage(scheme);
+        return _tryPage(scheme);
       case 2:
         return _isPrivate ? _privatePage(scheme) : _connectPage(scheme);
       case 3:
@@ -525,159 +525,112 @@ class _IntroScreenState extends State<IntroScreen>
   Widget _welcomePage(HiemalPalette scheme) {
     return _pageBody(scheme, [
       // First thing anyone does in Hiemal: wipe the ice off its name.
-      Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: scheme.drift,
-          borderRadius: HiemalShape.card,
-        ),
-        foregroundDecoration: BoxDecoration(
-          borderRadius: HiemalShape.card,
-          border: Border.all(color: scheme.rime),
-        ),
-        child: HiemalFrostPane(
-          child: SizedBox(
-            width: double.infinity,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(24, 30, 24, 26),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Image(image: appLogoImage, width: 76, height: 76),
-                  const SizedBox(height: 26),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: _bigTitle('hiemal', scheme, size: 68),
-                  ),
-                ],
+      Listener(
+        onPointerMove: (_) {
+          if (!_wiped) setState(() => _wiped = true);
+        },
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: scheme.drift,
+            borderRadius: HiemalShape.card,
+          ),
+          foregroundDecoration: BoxDecoration(
+            borderRadius: HiemalShape.card,
+            border: Border.all(color: scheme.rime),
+          ),
+          child: Stack(children: [
+            HiemalFrostPane(
+              child: Container(
+                height: 340,
+                width: double.infinity,
+                padding: const EdgeInsets.fromLTRB(24, 28, 24, 22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    // The file has a black square behind the mark.
+                    ClipOval(
+                        child: Image(
+                            image: appLogoImage, width: 84, height: 84)),
+                    const SizedBox(height: 20),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: _bigTitle('hiemal', scheme, size: 78),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
+            if (!HiemalMotion.reduceMotion(context))
+              PositionedDirectional(
+                top: 18,
+                end: 18,
+                child: IgnorePointer(
+                  child: AnimatedOpacity(
+                    opacity: _wiped ? 0 : 1,
+                    duration: HiemalMotion.large,
+                    child: Container(
+                      padding: const EdgeInsets.fromLTRB(10, 7, 14, 7),
+                      decoration: BoxDecoration(
+                        color: scheme.glacier,
+                        borderRadius: HiemalShape.pill,
+                      ),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(Icons.swipe_rounded,
+                            size: 17, color: scheme.frost),
+                        const SizedBox(width: 7),
+                        Text('wipe the ice',
+                            style: TextStyle(
+                              fontFamily: 'Geist',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: scheme.frost,
+                            )),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+          ]),
         ),
       ),
       const SizedBox(height: 26),
       _subtitle(S.current.intro_welcome_subtitle, scheme),
-      const SizedBox(height: 28),
-      _HiemalCard(
-        scheme: scheme,
-        child: Row(
-          children: [
-            Icon(Icons.ac_unit_rounded, color: scheme.glacier, size: 22),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                S.current.intro_welcome_card,
-                style: TextStyle(
-                  fontFamily: 'Geist',
-                  fontSize: 14,
-                  height: 1.35,
-                  fontWeight: FontWeight.w500,
-                  color: scheme.flurry,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
     ]);
   }
 
-  Widget _choicePage(HiemalPalette scheme) {
+  Widget _tryPage(HiemalPalette scheme) {
     return _pageBody(scheme, [
-      _bigTitle(S.current.intro_choice_title, scheme),
+      _bigTitle('try it.', scheme),
       const SizedBox(height: 10),
-      _subtitle(S.current.intro_choice_subtitle, scheme),
-      const SizedBox(height: 26),
-      _SyncSweep(
-        child: _choiceCard(
-          scheme: scheme,
-          art: SettingArt.link,
-          title: 'connect an account',
-          desc: 'your list, scores and progress, synced from mal or anilist.',
-          selected: !_isPrivate,
-          onTap: () {
-            setState(() {
-              _isPrivate = false;
-            });
-            _goTo(2);
-          },
-        ),
-      ),
-      const SizedBox(height: 10),
-      _choiceCard(
-        scheme: scheme,
-        art: SettingArt.layers,
-        title: S.current.intro_local_title,
-        desc: S.current.intro_local_desc,
-        selected: _isPrivate,
-        onTap: () {
-          setState(() {
-            _isPrivate = true;
-          });
-          _goTo(2);
-        },
-      ),
+      _subtitle('watched an episode? one tap, done.', scheme),
+      const SizedBox(height: 22),
+      const IntroTryCard(),
     ]);
   }
 
-  Widget _choiceCard({
-    required HiemalPalette scheme,
-    required SettingArt art,
-    required String title,
-    required String desc,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return HiemalPressable(
-      borderRadius: HiemalShape.card,
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: HiemalMotion.standard,
-        curve: HiemalMotion.air,
-        width: double.infinity,
-        padding: const EdgeInsets.all(HiemalShape.padCard),
-        decoration: BoxDecoration(
-          color: scheme.drift,
-          borderRadius: HiemalShape.card,
-          border: Border.all(
-            color: selected ? scheme.ice : scheme.rimeStrong,
-            width: selected ? 1.5 : 1,
-          ),
-        ),
-        child: Row(
-          children: [
-            _ArtState(art: art, size: 44, on: selected),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title,
-                      style: TextStyle(
-                        fontFamily: 'Geist',
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.4,
-                        color: scheme.glacier,
-                      )),
-                  const SizedBox(height: 2),
-                  Text(desc,
-                      style: TextStyle(
-                        fontFamily: 'Geist',
-                        fontSize: 13,
-                        height: 1.3,
-                        fontWeight: FontWeight.w500,
-                        color: scheme.flurry,
-                      )),
-                ],
-              ),
-            ),
-            if (selected)
-              Icon(Icons.check_rounded, color: scheme.ice, size: 20),
-          ],
-        ),
-      ),
-    );
+  /// Who keeps the list: one of the two sites, or only this phone.
+  Widget _keeperPills(HiemalPalette scheme) {
+    Widget pill(String label, bool selected, VoidCallback pick) => _ChoicePill(
+          scheme: scheme,
+          label: label,
+          selected: selected,
+          onTap: () {
+            if (!_connecting) setState(pick);
+          },
+        );
+    return Wrap(spacing: 8, runSpacing: 8, children: [
+      for (final (label, provider) in const [
+        ('MyAnimeList', AccountProvider.mal),
+        ('AniList', AccountProvider.anilist),
+      ])
+        pill(label, !_isPrivate && _connectProvider == provider, () {
+          _isPrivate = false;
+          _connectProvider = provider;
+        }),
+      pill(S.current.intro_local_profile, _isPrivate, () => _isPrivate = true),
+    ]);
   }
 
   Widget _privatePage(HiemalPalette scheme) {
@@ -686,7 +639,9 @@ class _IntroScreenState extends State<IntroScreen>
       _bigTitle(S.current.intro_private_title, scheme),
       const SizedBox(height: 12),
       _subtitle(S.current.intro_private_subtitle, scheme),
-      const SizedBox(height: 26),
+      const SizedBox(height: 18),
+      _keeperPills(scheme),
+      const SizedBox(height: 18),
       _HiemalCard(
         scheme: scheme,
         child: Column(
@@ -762,7 +717,8 @@ class _IntroScreenState extends State<IntroScreen>
                             size: 16, color: scheme.glacier),
                   ),
                   const SizedBox(width: 10),
-                  Text(
+                  Expanded(
+                      child: Text(
                       _pickedPicture != null
                           ? S.current.intro_photo_added
                           : S.current.intro_add_photo,
@@ -771,7 +727,7 @@ class _IntroScreenState extends State<IntroScreen>
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                         color: scheme.flurry,
-                      )),
+                      ))),
                 ],
               ),
             ),
@@ -869,34 +825,8 @@ class _IntroScreenState extends State<IntroScreen>
               : S.current.intro_connect_subtitle,
           scheme),
       const SizedBox(height: 18),
-      Row(children: [
-        Expanded(
-          child: _ChoicePill(
-            scheme: scheme,
-            label: 'MyAnimeList',
-            selected: _connectProvider == AccountProvider.mal,
-            onTap: () {
-              if (!_connecting) {
-                setState(() => _connectProvider = AccountProvider.mal);
-              }
-            },
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: _ChoicePill(
-            scheme: scheme,
-            label: 'AniList',
-            selected: _connectProvider == AccountProvider.anilist,
-            onTap: () {
-              if (!_connecting) {
-                setState(() => _connectProvider = AccountProvider.anilist);
-              }
-            },
-          ),
-        ),
-      ]),
-      const SizedBox(height: 26),
+      _keeperPills(scheme),
+      const SizedBox(height: 18),
       _SyncSweep(
         enabled: !_isConnected,
         child: _HiemalCard(
@@ -1041,7 +971,22 @@ class _IntroScreenState extends State<IntroScreen>
       _bigTitle(S.current.intro_prefs_title, scheme),
       const SizedBox(height: 12),
       _subtitle(S.current.intro_prefs_subtitle, scheme),
-      const SizedBox(height: 26),
+      const SizedBox(height: 22),
+      Row(children: [
+        for (final dark in const [true, false]) ...[
+          if (!dark) const SizedBox(width: 10),
+          Expanded(
+            child: _LookCard(
+              dark: dark,
+              selected: _darkMode == dark,
+              label: dark ? S.current.Dark : S.current.Light,
+              ring: scheme.glacier,
+              onTap: () => setState(() => _darkMode = dark),
+            ),
+          ),
+        ],
+      ]),
+      const SizedBox(height: 10),
       _HiemalCard(
         scheme: scheme,
         child: Column(
@@ -1071,38 +1016,6 @@ class _IntroScreenState extends State<IntroScreen>
                         ))
                     .toList(),
               ),
-            ),
-            const SizedBox(height: 22),
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(S.current.intro_look,
-                          style: TextStyle(
-                            fontFamily: 'Geist',
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: scheme.glacier,
-                          )),
-                      const SizedBox(height: 2),
-                      Text(S.current.intro_look_desc,
-                          style: TextStyle(
-                            fontFamily: 'Geist',
-                            fontSize: 12,
-                            fontWeight: FontWeight.w500,
-                            color: scheme.flurry,
-                          )),
-                    ],
-                  ),
-                ),
-                _ThemeToggle(
-                  scheme: scheme,
-                  dark: _darkMode,
-                  onTap: _toggleTheme,
-                ),
-              ],
             ),
           ],
         ),
@@ -1206,7 +1119,9 @@ class _IntroScreenState extends State<IntroScreen>
               _isPrivate
                   ? S.current.intro_ready_local
                   : _isConnected
-                      ? S.current.intro_ready_connected
+                      ? (user.provider == AccountProvider.anilist
+                          ? 'your anilist is connected. go watch something.'
+                          : S.current.intro_ready_connected)
                       : S.current.intro_ready_offline,
               scheme),
           0.18,
@@ -1215,27 +1130,23 @@ class _IntroScreenState extends State<IntroScreen>
       _celebrateSlide(
           _HiemalCard(
             scheme: scheme,
-            child: Row(
+            child: !_isPrivate && _isConnected
+                ? _connectedCard(scheme)
+                : Row(
               children: [
                 Icon(
                     _isPrivate
                         ? Icons.sd_card_rounded
-                        : (_isConnected
-                            ? Icons.cloud_done_rounded
-                            : Icons.cloud_off_rounded),
+                        : Icons.cloud_off_rounded,
                     color: scheme.glacier),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                       _isPrivate
                           ? '${S.current.intro_local_profile} - ${LocalProfileService.i.profile?['name'] ?? ''}'
-                          : (_isConnected
-                              ? (user.provider == AccountProvider.anilist
-                                  ? 'Connected to AniList'
-                                  : S.current.intro_ready_mal_connected)
-                              : (_connectProvider == AccountProvider.anilist
-                                  ? 'anilist - not connected'
-                                  : S.current.intro_ready_mal_not_connected)),
+                          : (_connectProvider == AccountProvider.anilist
+                              ? 'anilist - not connected'
+                              : S.current.intro_ready_mal_not_connected),
                       style: TextStyle(
                         fontFamily: 'Geist',
                         fontSize: 15,
@@ -1666,33 +1577,106 @@ class _CircleAction extends StatelessWidget {
   }
 }
 
-class _ThemeToggle extends StatelessWidget {
-  final HiemalPalette scheme;
-  final bool dark;
-  final VoidCallback onTap;
-  const _ThemeToggle({
-    required this.scheme,
+/// A little Hiemal in the look it stands for.
+class _LookCard extends StatelessWidget {
+  const _LookCard({
     required this.dark,
+    required this.selected,
+    required this.label,
+    required this.ring,
     required this.onTap,
   });
 
+  final bool dark;
+  final bool selected;
+  final String label;
+  final Color ring;
+  final VoidCallback onTap;
+
   @override
   Widget build(BuildContext context) {
-    return HiemalPressable(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: HiemalMotion.standard,
-        curve: HiemalMotion.air,
-        width: 54,
-        height: 54,
-        decoration: BoxDecoration(
-          color: scheme.snowbank,
-          shape: BoxShape.circle,
-          border: Border.all(color: scheme.rime),
-        ),
-        // A crescent at night, a full disc by day.
-        child: Center(
-          child: _ArtState(art: SettingArt.moon, size: 30, on: !dark),
+    final p = dark ? HiemalPalette.dark : HiemalPalette.light;
+    Widget line(double width, Color color) => Container(
+          width: width,
+          height: 7,
+          decoration:
+              BoxDecoration(color: color, borderRadius: HiemalShape.pill),
+        );
+    return Semantics(
+      selected: selected,
+      child: HiemalPressable(
+        borderRadius: HiemalShape.card,
+        semanticLabel: label,
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: HiemalMotion.standard,
+          curve: HiemalMotion.air,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: p.frost,
+            borderRadius: HiemalShape.card,
+            border: Border.all(color: selected ? ring : p.rime, width: 2),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Theme(
+                data: hiemalThemeData(hiemalColorScheme(
+                    dark ? Brightness.dark : Brightness.light)),
+                // A crescent at night, a full disc by day.
+                child: _ArtState(art: SettingArt.moon, size: 38, on: !dark),
+              ),
+              const SizedBox(height: 14),
+              for (final width in const [54.0, 34.0])
+                Container(
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: p.drift,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: p.rime),
+                  ),
+                  child: Row(children: [
+                    Container(
+                      width: 22,
+                      height: 30,
+                      decoration: BoxDecoration(
+                        color: p.snowbank,
+                        borderRadius: BorderRadius.circular(7),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                        child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        line(width, p.glacier),
+                        const SizedBox(height: 6),
+                        line(26, p.flurry),
+                      ],
+                    )),
+                  ]),
+                ),
+              const SizedBox(height: 6),
+              Row(children: [
+                Expanded(
+                  child: Text(label.toLowerCase(),
+                      style: TextStyle(
+                        fontFamily: 'Geist',
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: p.glacier,
+                      )),
+                ),
+                AnimatedOpacity(
+                  opacity: selected ? 1 : 0,
+                  duration: HiemalMotion.standard,
+                  child:
+                      Icon(Icons.check_rounded, size: 20, color: p.glacier),
+                ),
+              ]),
+            ],
+          ),
         ),
       ),
     );
