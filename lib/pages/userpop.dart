@@ -35,11 +35,15 @@ class UserPopSlideOpenPage extends StatefulWidget {
   final VoidCallback? onUiChange;
   final String? username;
   final bool isSelf;
+
+  /// Known from wherever this was opened, for when the profile has none.
+  final String? picture;
   const UserPopSlideOpenPage({
     super.key,
     this.onUiChange,
     this.username,
     required this.isSelf,
+    this.picture,
   });
 
   @override
@@ -477,7 +481,7 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
             .clamp(0.0, 1.0);
     final seqFade = scroll < _collapseDistance * 0.5 ? expandedFade : miniT;
     final reduce = HiemalMotion.reduceMotion(context);
-    final pic = prof?.picture;
+    final pic = prof?.picture ?? widget.picture;
     // CachedNetworkImage widget (not a DecorationImage provider): the
     // provider form decoded at full resolution, had no placeholder or
     // error fallback, and silently showed a blank circle on any load
@@ -721,7 +725,7 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
     // Name/meta live in the morphing title (see _headerTitle); this
     // background only carries the banner and the top pills, both fading
     // out over the first 72px of scroll (pills by 56px).
-    final pic = userProf?.picture;
+    final pic = userProf?.picture ?? widget.picture;
     final bannerUrl = (pic != null && pic.isNotEmpty) ? pic : imageData;
     final bannerOpacity = (1 - _collapseT(scroll)) * .55;
     final pillOpacity = (1 - (scroll / _pillFadeDistance).clamp(0.0, 1.0));

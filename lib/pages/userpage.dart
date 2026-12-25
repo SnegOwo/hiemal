@@ -16,6 +16,7 @@ import 'package:hiemal/screens/plainscreen.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:hiemal/util/local_profile_service.dart';
 import 'package:hiemal/util/account_links.dart';
+import 'package:hiemal/util/list_status.dart';
 import 'package:hiemal/util/streamutils.dart';
 import 'package:hiemal/widgets/avatarwidget.dart';
 import 'package:hiemal/widgets/custombutton.dart';
@@ -262,30 +263,19 @@ class _UserPageState extends State<UserPage> with TickerProviderStateMixin {
     _updateUserPrefCache();
   }
 
-  void _setTabListener() {
-    controller?.addListener(() {
-      _setTabIndexInCache(controller!.index);
-    });
-  }
-
   void _initTabController(int initalIndex) {
-    _setTabController(initalIndex);
-    _setTabListener();
-    if (initalIndex == 0) {
-      _userPrefFromCache.then((_) {
-        _setTabController(_userPagePref.tabIndex ?? 0);
-        _setTabListener();
-      });
-    }
-  }
-
-  void _setTabController(int initalIndex) {
-    final previous = controller;
-    controller = TabController(
+    // One controller for the life of the page. The tab bar and the lists each
+    // hold on to theirs, so a second one would leave them disagreeing.
+    final tabs = controller = TabController(
         length: tabLength, vsync: this, initialIndex: initalIndex);
-    if (previous != null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => previous.dispose());
-    }
+    tabs.addListener(() => _setTabIndexInCache(tabs.index));
+    if (initalIndex != 0) return;
+    _userPrefFromCache.then((_) {
+      if (!mounted) return;
+      setState(() {
+        tabs.index = (_userPagePref.tabIndex ?? 0).clamp(0, tabs.length - 1);
+      });
+    });
   }
 
   Future<void> get _userPrefFromCache async {
@@ -596,11 +586,28 @@ class _UserPageState extends State<UserPage> with TickerProviderStateMixin {
     }
   }
 
+  /// The whole list knows how many there are of each status, so the other tabs
+  /// need not say 0 until they are opened.
+  void _countStatuses(List<BaseNode> whole) {
+    final counts = {...?_listener.currentValue};
+    if (counts.isEmpty) return;
+    for (final status in counts.keys.toList()) {
+      if (status != 'all') counts[status] = 0;
+    }
+    for (final node in whole) {
+      final name = listStatusOf(node)?.status;
+      if (counts.containsKey(name)) counts[name!] = (counts[name] ?? 0) + 1;
+    }
+    _listener.update(counts);
+  }
+
   Future<List<BaseNode>> _getContentListFuture(
     CustomSearchInput input,
     String e,
   ) async {
     final status = "all".equals(e) ? null : e;
+    // The page can turn to the other kind while this is on its way.
+    final asked = category;
     final sortFilterDisplay = input.sortFilterDisplay;
     Future<SearchResult> future;
     bool _canBeFetchedFromAPI =
@@ -637,6 +644,13 @@ class _UserPageState extends State<UserPage> with TickerProviderStateMixin {
     }
     final contentResult = await future;
     var list = contentResult.data ?? [];
+    if (mounted &&
+        asked == category &&
+        status == null &&
+        input.offset == 0 &&
+        (!_canBeFetchedFromAPI || list.length < pageSize)) {
+      _countStatuses(list);
+    }
     bool isSorted = false;
     final _isAnime = category.equals('anime');
     final orderMap =

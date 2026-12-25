@@ -144,7 +144,8 @@ class UserHeader {
             if (friendUsername != null) {
               showUserPage(
                   context: MyApp.navigatorKey.currentContext!,
-                  username: friendUsername);
+                  username: friendUsername,
+                  picture: friend.user?.images?.jpg?.imageUrl);
             }
           },
           onLongPress: () {

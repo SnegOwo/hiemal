@@ -113,7 +113,11 @@ void main() {
                     'main_picture': {'medium': _pic, 'large': _pic},
                     'media_type': 'tv',
                   },
-                  'list_status': {'status': 'watching', 'score': 8},
+                  'list_status': {
+                    'status': 'watching',
+                    'score': 8,
+                    'num_episodes_watched': 3
+                  },
                 }
               ],
               'paging': {},
@@ -133,7 +137,11 @@ void main() {
                     'main_picture': {'medium': _pic, 'large': _pic},
                     'media_type': 'manga',
                   },
-                  'list_status': {'status': 'reading', 'score': 9},
+                  'list_status': {
+                    'status': 'reading',
+                    'score': 9,
+                    'is_rereading': false
+                  },
                 }
               ],
               'paging': {},
@@ -516,5 +524,20 @@ void main() {
             reason: 'stats hero overlaps the So far caption');
       }
     }
+  });
+
+  testWidgets('the tab bar and the lists always agree, and counts are real',
+      (tester) async {
+    user = User.fromJson({'auth_status': AuthStatus.AUTHENTICATED.index});
+    _swallowImageErrors();
+    await _pumpSheet(tester, _friendClient(), width: 400, height: 900);
+    while (tester.takeException() != null) {}
+    final bar = tester.widget<TabBar>(find.byType(TabBar));
+    final lists = tester.widget<TabBarView>(find.byType(TabBarView));
+    expect(bar.controller, same(lists.controller));
+    // One title in progress, known from the first tab alone. (The page
+    // remembers anime or manga from the test before.)
+    expect(find.textContaining(RegExp(r'^(watching|reading) \(1\)$')),
+        findsOneWidget);
   });
 }

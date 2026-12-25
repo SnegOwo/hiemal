@@ -1475,10 +1475,15 @@ gotoAuthPage() {
   );
 }
 
-void showUserPage({required BuildContext context, required String username}) {
+/// [picture] is shown until the profile has loaded, or when it has none.
+void showUserPage(
+    {required BuildContext context,
+    required String username,
+    String? picture}) {
   gotoPage(
       context: context,
-      newPage: UserPopSlideOpenPage(username: username, isSelf: false));
+      newPage: UserPopSlideOpenPage(
+          username: username, isSelf: false, picture: picture));
 }
 
 class HtmlW extends StatefulWidget {

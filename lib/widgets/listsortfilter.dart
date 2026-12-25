@@ -10,6 +10,7 @@ import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/main.dart';
 import 'package:hiemal/screens/contentdetailedscreen.dart';
 import 'package:hiemal/screens/generalsearchscreen.dart';
+import 'package:hiemal/util/list_status.dart';
 import 'package:hiemal/widgets/custombutton.dart';
 import 'package:hiemal/widgets/search/filtermodal.dart';
 import 'package:hiemal/widgets/user/contentbuilder.dart';
@@ -73,13 +74,7 @@ FilterOption get myScoreFilter => FilterOption(
     );
 
 bool _matchesMyScore(BaseNode node, String? wanted) {
-  final status = node.content?.myListStatus ?? node.myListStatus;
-  final score = switch (status) {
-    MyAnimeListStatus() => status.score,
-    MyMangaListStatus() => status.score,
-    _ => null,
-  } ??
-      0;
+  final score = listStatusOf(node)?.score ?? 0;
   if (wanted == _notScored) return score == 0;
   final least = int.tryParse(wanted?.replaceAll('+', '') ?? '');
   return least != null && score >= least;

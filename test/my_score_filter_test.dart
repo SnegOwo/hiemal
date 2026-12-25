@@ -28,6 +28,12 @@ void main() {
       _anime(2, mine: 8, mean: 9.5),
       _anime(3, mine: 0, mean: 9.9),
       _anime(4),
+      // Some answers put it on the entry and leave an empty one inside.
+      BaseNode(
+        myListStatus: MyAnimeListStatus(status: 'watching', score: 9),
+        content: AnimeDetailed(
+            id: 5, title: 'Show 5', myListStatus: MyAnimeListStatus()),
+      ),
     ];
     final option = myScoreFilter..value = value;
     final display = SortFilterDisplay(
@@ -44,7 +50,7 @@ void main() {
   }
 
   test('filters by the score you gave, not the average', () async {
-    expect(await filter('8+'), [1, 2]);
+    expect(await filter('8+'), [1, 2, 5]);
     expect(await filter('10'), [1]);
     expect(await filter('Not scored'), [3, 4]);
   });
