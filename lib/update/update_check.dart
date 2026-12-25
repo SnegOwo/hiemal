@@ -1,8 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:hiemal/theme/design_system.dart';
+import 'package:hiemal/update/app_installer.dart';
+import 'package:hiemal/update/update_dialog.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -11,8 +14,8 @@ import 'package:url_launcher/url_launcher.dart';
 /// Where the Android updater looks for the latest release.
 ///
 /// The manifest is JSON: `{"version": "0.1.4-alpha", "url": "https://...",
-/// "notes": "one line or several lines of release notes"}`. `version` and
-/// `url` are required; `notes` is optional and shown in the update dialog.
+/// "sha256": "...", "notes": "one or several lines"}`. `version` and `url` are
+/// required. `sha256` is checked against the download, `notes` are shown.
 const String updateManifestUrl =
     'https://hiemal.vercel.app/android/latest.json';
 
@@ -30,11 +33,15 @@ class AppUpdate {
     required this.version,
     required this.url,
     this.notes = '',
+    this.sha256,
   });
 
   final String version;
   final String url;
   final String notes;
+
+  /// Hex digest of the APK, when the source publishes one.
+  final String? sha256;
 
   /// Returns null unless [json] carries non-empty `version` and `url`.
   static AppUpdate? fromJson(Map<String, dynamic> json) {
@@ -51,8 +58,26 @@ class AppUpdate {
       version: version,
       url: url,
       notes: notes is String ? notes : '',
+      sha256: _digest(json['sha256']),
     );
   }
+}
+
+String? _digest(Object? value) {
+  if (value is! String) return null;
+  final hex = value.toLowerCase().replaceFirst('sha256:', '');
+  return RegExp(r'^[0-9a-f]{64}$').hasMatch(hex) ? hex : null;
+}
+
+/// The app only ever installs from its own releases.
+bool isTrustedUpdateUrl(String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null || uri.scheme != 'https' || uri.userInfo.isNotEmpty) {
+    return false;
+  }
+  return uri.host == 'hiemal.vercel.app' ||
+      (uri.host == 'github.com' &&
+          uri.path.startsWith('/SnegOwo/hiemal/releases/'));
 }
 
 /// Fetches the update manifest, or null when it is unreachable or malformed.
@@ -95,6 +120,7 @@ Future<AppUpdate?> _fetchLatestRelease(http.Client client) async {
   final assets = decoded['assets'];
   if (tag is! String || tag.isEmpty || assets is! List) return null;
   String? url;
+  String? sha256;
   for (final asset in assets) {
     if (asset is! Map) continue;
     final name = asset['name'];
@@ -104,6 +130,7 @@ Future<AppUpdate?> _fetchLatestRelease(http.Client client) async {
         candidate is String &&
         candidate.isNotEmpty) {
       url = candidate;
+      sha256 = _digest(asset['digest']);
       break;
     }
   }
@@ -114,6 +141,7 @@ Future<AppUpdate?> _fetchLatestRelease(http.Client client) async {
     version: version,
     url: url,
     notes: body is String ? body : '',
+    sha256: sha256,
   );
 }
 
@@ -172,7 +200,10 @@ Future<void> checkForUpdates(
   }
 
   final result = await _showUpdateDialog(context, update);
-  await prefs.setString(_notifiedVersionKey, update.version);
+  // An update that Android is installing may still be cancelled there.
+  if (result != 'installing') {
+    await prefs.setString(_notifiedVersionKey, update.version);
+  }
   if (result == 'open') {
     await launchUrl(Uri.parse(update.url),
         mode: LaunchMode.externalApplication);
@@ -187,11 +218,14 @@ void _showSnack(BuildContext context, String message) {
 Future<String?> _showUpdateDialog(BuildContext context, AppUpdate update) {
   return showGeneralDialog<String>(
     context: context,
-    barrierDismissible: true,
+    barrierDismissible: false,
     barrierLabel: 'update',
     barrierColor: Colors.black54,
-    transitionDuration: const Duration(milliseconds: 340),
-    pageBuilder: (context, _, __) => _UpdateDialog(update: update),
+    transitionDuration: HiemalMotion.large,
+    pageBuilder: (context, _, __) => UpdateDialog(
+      update: update,
+      installer: Platform.isAndroid ? AppInstaller() : null,
+    ),
     transitionBuilder: (context, animation, _, child) {
       final curved = CurvedAnimation(
         parent: animation,
@@ -245,128 +279,4 @@ class _UpdatePromptState extends State<UpdatePrompt> {
 
   @override
   Widget build(BuildContext context) => widget.child;
-}
-
-class _UpdateDialog extends StatelessWidget {
-  const _UpdateDialog({required this.update});
-
-  final AppUpdate update;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = HiemalPalette.of(context);
-    final hasNotes = update.notes.trim().isNotEmpty;
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
-        child: Material(
-          color: p.frost,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-            side: BorderSide(color: p.rime),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: MediaQuery.sizeOf(context).height * 0.72,
-            ),
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(24, 22, 24, 22),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: p.snowbank,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(Icons.system_update_alt_rounded,
-                        color: p.glacier, size: 22),
-                  ),
-                  const SizedBox(height: 14),
-                  Text(
-                    'A new update is here',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Poppins',
-                      fontSize: 22,
-                      fontWeight: FontWeight.w700,
-                      color: p.glacier,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  Text(
-                    'hiemal ${update.version} is ready to install.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: 'Geist',
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: p.flurry,
-                    ),
-                  ),
-                  if (hasNotes) ...[
-                    const SizedBox(height: 16),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: p.drift,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: p.rime),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            "What's new",
-                            style: TextStyle(
-                              fontFamily: 'Geist',
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.6,
-                              color: p.glacier,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            update.notes.trim(),
-                            style: TextStyle(
-                              fontFamily: 'Geist',
-                              fontSize: 13,
-                              height: 1.35,
-                              fontWeight: FontWeight.w500,
-                              color: p.flurry,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 20),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      FilledButton.icon(
-                        onPressed: () => Navigator.of(context).pop('open'),
-                        icon: const Icon(Icons.download_rounded, size: 18),
-                        label: Text('Get update'),
-                      ),
-                      const SizedBox(width: 10),
-                      TextButton(
-                        onPressed: () => Navigator.of(context).pop(),
-                        child: const Text('Later'),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }

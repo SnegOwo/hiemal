@@ -30,8 +30,39 @@ class HiemalNativeBridge(
     private val main = Handler(Looper.getMainLooper())
     private val io = Executors.newSingleThreadExecutor()
     private val channel = MethodChannel(messenger, CHANNEL)
+    private val updates = MethodChannel(messenger, UPDATE_CHANNEL)
 
     init {
+        HiemalUpdater.onStatus = { status ->
+            main.post { updates.invokeMethod("installStatus", status) }
+        }
+        updates.setMethodCallHandler { call, result ->
+            val path = call.argument<String>("path")
+            when (call.method) {
+                "canInstall" -> result.success(HiemalUpdater.canInstall(appContext))
+                "openInstallSettings" -> {
+                    HiemalUpdater.openInstallSettings(appContext)
+                    result.success(null)
+                }
+                "problemWith", "install" -> io.execute {
+                    try {
+                        // Only the app's own cache is ever installed from.
+                        val file = File(path ?: "").canonicalFile
+                        require(file.startsWith(appContext.cacheDir.canonicalFile))
+                        val answer = if (call.method == "install") {
+                            HiemalUpdater.install(appContext, file)
+                            null
+                        } else {
+                            HiemalUpdater.problemWith(appContext, file, call.argument("sha256"))
+                        }
+                        main.post { result.success(answer) }
+                    } catch (e: Exception) {
+                        main.post { result.error("install_failed", e.message, null) }
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
         channel.setMethodCallHandler { call, result ->
       when (call.method) {
         "isLowRamDevice" -> {
@@ -171,5 +202,6 @@ class HiemalNativeBridge(
 
     companion object {
         const val CHANNEL = "com.sneg.hiemal/native"
+        const val UPDATE_CHANNEL = "com.sneg.hiemal/update"
     }
 }
