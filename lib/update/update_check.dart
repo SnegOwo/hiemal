@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/update/app_installer.dart';
 import 'package:hiemal/update/update_dialog.dart';
+import 'package:hiemal/widgets/hiemal/frost_dialog.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -216,30 +216,14 @@ void _showSnack(BuildContext context, String message) {
 }
 
 Future<String?> _showUpdateDialog(BuildContext context, AppUpdate update) {
-  return showGeneralDialog<String>(
+  return showFrostDialog<String>(
     context: context,
-    barrierDismissible: false,
-    barrierLabel: 'update',
-    barrierColor: Colors.black54,
-    transitionDuration: HiemalMotion.large,
-    pageBuilder: (context, _, __) => UpdateDialog(
+    label: 'update',
+    dismissible: false,
+    builder: (_) => UpdateDialog(
       update: update,
       installer: Platform.isAndroid ? AppInstaller() : null,
     ),
-    transitionBuilder: (context, animation, _, child) {
-      final curved = CurvedAnimation(
-        parent: animation,
-        curve: Curves.easeOutCubic,
-        reverseCurve: Curves.easeInCubic,
-      );
-      return FadeTransition(
-        opacity: curved,
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 0.9, end: 1).animate(curved),
-          child: child,
-        ),
-      );
-    },
   );
 }
 

@@ -23,6 +23,8 @@ enum SettingArt {
   star,
   door,
   layers,
+  calendar,
+  download,
 }
 
 /// A settings tile whose drawing moves while it is pressed, and once when it
@@ -103,12 +105,8 @@ class _SettingTileState extends State<SettingTile>
   @override
   Widget build(BuildContext context) {
     final p = HiemalPalette.of(context);
-    final art = RepaintBoundary(
-      child: CustomPaint(
-        size: Size.square(widget.artSize),
-        painter: _ArtPainter(widget.art, _curve, p),
-      ),
-    );
+    final art =
+        SettingArtwork(art: widget.art, size: widget.artSize, motion: _curve);
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -185,6 +183,28 @@ class _SettingTileState extends State<SettingTile>
       ),
     );
   }
+}
+
+/// One drawing on its own, driven from outside.
+class SettingArtwork extends StatelessWidget {
+  const SettingArtwork({
+    super.key,
+    required this.art,
+    required this.size,
+    required this.motion,
+  });
+
+  final SettingArt art;
+  final double size;
+  final Animation<double> motion;
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+        child: CustomPaint(
+          size: Size.square(size),
+          painter: _ArtPainter(art, motion, HiemalPalette.of(context)),
+        ),
+      );
 }
 
 /// Every drawing lives in a unit square; `t` runs 0 (rest) to 1 (pressed).
@@ -362,6 +382,23 @@ class _ArtPainter extends CustomPainter {
         line(.36 + x, .5, .84 + x * .6, .5);
         line(.68 + x * .6, .34, .84 + x * .6, .5);
         line(.68 + x * .6, .66, .84 + x * .6, .5);
+      case SettingArt.calendar:
+        box(.08, .14, .84, .78, dim);
+        line(.3, .06, .3, .2);
+        line(.7, .06, .7, .2);
+        // The day slides along the week.
+        for (var i = 0; i < 3; i++) {
+          canvas.drawCircle(Offset(.28 + .22 * i, .42), .035, fill);
+        }
+        box(.2 + .44 * t, .58, .17, .2, fill);
+      case SettingArt.download:
+        line(.14, .72, .14, .88, dim);
+        line(.14, .88, .86, .88, dim);
+        line(.86, .72, .86, .88, dim);
+        final y = .12 * t;
+        line(.5, .1 + y, .5, .58 + y);
+        line(.3, .4 + y, .5, .6 + y);
+        line(.7, .4 + y, .5, .6 + y);
       case SettingArt.layers:
         for (var i = 2; i >= 0; i--) {
           final y = .36 + (i - .5) * (.13 + .07 * t);

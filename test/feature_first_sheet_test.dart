@@ -36,7 +36,34 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byType(SingleChildScrollView), findsNothing);
       expect(find.byType(ListView), findsNothing);
-      expect(find.text('got it'), findsOneWidget);
+      // Every page has to fit, down to the choices at the end.
+      while (find.text('next').evaluate().isNotEmpty) {
+        await tester.tap(find.text('next'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('next').evaluate().length +
+            find.text('got it').evaluate().length, 1);
+      }
+      expect(find.text('got it').hitTestable(), findsOneWidget);
     });
   }
+
+  testWidgets('shows once per version, for old and new users', (tester) async {
+    expect(await shouldShowWhatsNew(), isTrue);
+    final key = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(MaterialApp(
+      navigatorKey: key,
+      localizationsDelegates: const [S.delegate],
+      home: const Scaffold(),
+    ));
+    key.currentState!.push(
+        MaterialPageRoute<void>(builder: (_) => const FeatureShowCase()));
+    await tester.pumpAndSettle();
+    key.currentState!.pop();
+    await tester.pumpAndSettle();
+    expect(await shouldShowWhatsNew(), isFalse);
+
+    SharedPreferences.setMockInitialValues({'whats_new_seen': '0.1.4-alpha'});
+    expect(await shouldShowWhatsNew(), isTrue);
+  });
 }

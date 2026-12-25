@@ -43,7 +43,12 @@ void main() {
   expect(find.text('Performance'), findsOneWidget);
   // Every signed-out destination has a tile of its own.
   for (final art in SettingArt.values) {
-    if (art == SettingArt.door || art == SettingArt.layers) continue;
+    if (const {
+      SettingArt.door,
+      SettingArt.layers,
+      SettingArt.calendar,
+      SettingArt.download,
+    }.contains(art)) continue;
     expect(find.byWidgetPredicate((w) => w is SettingTile && w.art == art),
         findsOneWidget,
         reason: art.name);

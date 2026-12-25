@@ -25,6 +25,7 @@ import 'package:hiemal/util/linux_desktop_helper.dart';
 import 'package:hiemal/widgets/background.dart';
 import 'package:hiemal/util/scroll_to_top.dart';
 import 'package:hiemal/widgets/bottomnavbar.dart';
+import 'package:hiemal/widgets/hiemal/frost_dialog.dart';
 import 'package:hiemal/widgets/home_tab_stack.dart';
 import 'package:hiemal/widgets/home/anime_calendar.dart';
 import 'package:hiemal/widgets/home/bookmarks_widget.dart';
@@ -139,6 +140,7 @@ class _HomeScreenState extends State<HomeScreen> {
     _warmPages.add(pageIndex);
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      var whatsNew = false;
       await setupScheduledNotifications();
       HiemalApi.i.scheduleForMalIds.then((value) => logHiemal('loaded'));
       if (widget.uri != null) {
@@ -160,16 +162,14 @@ class _HomeScreenState extends State<HomeScreen> {
       } else if (widget.loadWidget != null) {
         gotoPage(context: context, newPage: widget.loadWidget!);
       } else {
-        if (hasNewFeatures) {
-          showCupertinoDialog(
-              context: context,
-              barrierDismissible: true,
-              builder: (context) => AnimatedPadding(
-                    padding: MediaQuery.of(context).viewInsets,
-                    duration: const Duration(milliseconds: 100),
-                    curve: Curves.decelerate,
-                    child: FeatureShowCase(),
-                  ));
+        whatsNew = await shouldShowWhatsNew();
+        if (!mounted) return;
+        if (whatsNew) {
+          showFrostDialog(
+            context: context,
+            label: S.current.New_features,
+            builder: (_) => const FeatureShowCase(),
+          );
         }
       }
 
@@ -194,7 +194,7 @@ class _HomeScreenState extends State<HomeScreen> {
           _onSelected(targetIndex);
         });
       }
-      if (!hasNewFeatures &&
+      if (!whatsNew &&
           widget.uri == null &&
           widget.notifNode == null &&
           widget.loadWidget == null) {

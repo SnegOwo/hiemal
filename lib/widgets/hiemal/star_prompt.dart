@@ -1,9 +1,9 @@
 import 'dart:async';
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/widgets/hiemal/fade_blur.dart';
+import 'package:hiemal/widgets/hiemal/frost_dialog.dart';
 import 'package:hiemal/widgets/hiemal/ice_block.dart';
 import 'package:hiemal/widgets/hiemal/pressable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -23,36 +23,10 @@ class StarPrompt extends StatefulWidget {
   static const String issuesUrl = 'https://tally.so/r/9Ndz0K';
 
   static Future<String?> showNow(BuildContext context) {
-    return showGeneralDialog<String>(
+    return showFrostDialog<String>(
       context: context,
-      barrierDismissible: true,
-      barrierLabel: 'star',
-      barrierColor: Colors.black54,
-      transitionDuration: HiemalMotion.large,
-      pageBuilder: (context, _, __) => const _StarDialog(),
-      transitionBuilder: (context, animation, _, child) {
-        if (HiemalMotion.reduceMotion(context)) {
-          return FadeTransition(opacity: animation, child: child);
-        }
-        // The app frosts over behind the card, which rises into focus.
-        return AnimatedBuilder(
-          animation: animation,
-          builder: (context, child) {
-            final t = HiemalMotion.air.transform(animation.value);
-            return BackdropFilter(
-              filter: ui.ImageFilter.blur(sigmaX: 10 * t, sigmaY: 10 * t),
-              child: Opacity(
-                opacity: t,
-                child: Transform.translate(
-                  offset: Offset(0, 48 * (1 - t)),
-                  child: Transform.scale(scale: .92 + .08 * t, child: child),
-                ),
-              ),
-            );
-          },
-          child: child,
-        );
-      },
+      label: 'star',
+      builder: (_) => const _StarDialog(),
     );
   }
 

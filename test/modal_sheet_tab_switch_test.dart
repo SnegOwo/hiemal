@@ -1,6 +1,7 @@
 import 'package:hiemal/constant.dart';
 import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/main.dart';
+import 'package:hiemal/pages/settings/about.dart' show appVersion;
 import 'package:hiemal/screens/homescreen.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:hiemal/widgets/bottomnavbar.dart';
@@ -67,7 +68,7 @@ Future<void> _settleSheet(WidgetTester tester) async {
 
 void main() {
   setUp(() async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'whats_new_seen': appVersion});
     FlutterSecureStorage.setMockInitialValues({});
     dotenv.testLoad(
       fileInput: 'MAL_CLIENT_ID=test\nAPP_CONFIG_URL=https://config.test',
