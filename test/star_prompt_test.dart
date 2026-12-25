@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hiemal/constant.dart';
+import 'package:hiemal/widgets/hiemal/ice_block.dart';
 import 'package:hiemal/widgets/hiemal/star_prompt.dart';
 
 void main() {
@@ -24,5 +25,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(await result, 'close');
     expect(find.text('Enjoying Hiemal?'), findsNothing);
+  });
+
+  testWidgets('three taps break the ice, and the choices never wait for it',
+      (tester) async {
+    final navigatorKey = GlobalKey<NavigatorState>();
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      navigatorKey: navigatorKey,
+      theme: hiemalThemeData(hiemalColorScheme(Brightness.dark)),
+      home: const Scaffold(),
+    ));
+    final result = StarPrompt.showNow(navigatorKey.currentContext!);
+    await tester.pumpAndSettle();
+    for (final line in ['it cracked! again', 'one more']) {
+      await tester.tap(find.byType(HiemalIceBlock));
+      await tester.pumpAndSettle();
+      expect(find.text(line), findsOneWidget);
+    }
+    await tester.tap(find.byType(HiemalIceBlock));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('free!'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.ensureVisible(find.text('Star the repo'));
+    await tester.tap(find.text('Star the repo'));
+    await tester.pumpAndSettle();
+    expect(await result, 'star');
   });
 }

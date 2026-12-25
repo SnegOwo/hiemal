@@ -1,7 +1,11 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:hiemal/theme/design_system.dart';
+import 'package:hiemal/widgets/hiemal/fade_blur.dart';
+import 'package:hiemal/widgets/hiemal/ice_block.dart';
+import 'package:hiemal/widgets/hiemal/pressable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -24,20 +28,29 @@ class StarPrompt extends StatefulWidget {
       barrierDismissible: true,
       barrierLabel: 'star',
       barrierColor: Colors.black54,
-      transitionDuration: const Duration(milliseconds: 340),
+      transitionDuration: HiemalMotion.large,
       pageBuilder: (context, _, __) => const _StarDialog(),
       transitionBuilder: (context, animation, _, child) {
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-          reverseCurve: Curves.easeInCubic,
-        );
-        return FadeTransition(
-          opacity: curved,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.9, end: 1).animate(curved),
-            child: child,
-          ),
+        if (HiemalMotion.reduceMotion(context)) {
+          return FadeTransition(opacity: animation, child: child);
+        }
+        // The app frosts over behind the card, which rises into focus.
+        return AnimatedBuilder(
+          animation: animation,
+          builder: (context, child) {
+            final t = HiemalMotion.air.transform(animation.value);
+            return BackdropFilter(
+              filter: ui.ImageFilter.blur(sigmaX: 10 * t, sigmaY: 10 * t),
+              child: Opacity(
+                opacity: t,
+                child: Transform.translate(
+                  offset: Offset(0, 48 * (1 - t)),
+                  child: Transform.scale(scale: .92 + .08 * t, child: child),
+                ),
+              ),
+            );
+          },
+          child: child,
         );
       },
     );
@@ -50,7 +63,8 @@ class StarPrompt extends StatefulWidget {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_key, true);
     if (result == 'issue') {
-      await launchUrl(Uri.parse(issuesUrl), mode: LaunchMode.externalApplication);
+      await launchUrl(Uri.parse(issuesUrl),
+          mode: LaunchMode.externalApplication);
     } else if (result == 'star') {
       await launchUrl(Uri.parse(repoUrl), mode: LaunchMode.externalApplication);
     }
@@ -88,79 +102,139 @@ class _StarPromptState extends State<StarPrompt> {
   Widget build(BuildContext context) => widget.child;
 }
 
-class _StarDialog extends StatelessWidget {
+class _StarDialog extends StatefulWidget {
   const _StarDialog();
+
+  @override
+  State<_StarDialog> createState() => _StarDialogState();
+}
+
+class _StarDialogState extends State<_StarDialog> {
+  int _hits = 0;
+
+  String get _line => switch (_hits) {
+        _ when HiemalMotion.reduceMotion(context) => _thawed,
+        0 => 'someone is stuck in the ice. tap to help',
+        1 => 'it cracked! again',
+        2 => 'one more',
+        _ => _thawed,
+      };
+  static const _thawed = 'free! a star keeps the project warm';
 
   @override
   Widget build(BuildContext context) {
     final p = HiemalPalette.of(context);
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 460),
-        child: Material(
-          color: p.frost,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(24),
-            side: BorderSide(color: p.rime),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(28, 24, 28, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Image.asset(
-                  'assets/images/frieren_star.png',
-                  height: 180,
-                  fit: BoxFit.contain,
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Enjoying Hiemal?',
-                  style: TextStyle(
-                    fontFamily: 'Poppins',
-                    fontSize: 24,
-                    fontWeight: FontWeight.w700,
-                    color: p.glacier,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Star the repo if you like it, or tell us what is broken.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontFamily: 'Geist',
-                    fontSize: 14,
-                    color: p.flurry,
-                  ),
-                ),
-                const SizedBox(height: 22),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: 10,
-                  runSpacing: 10,
+    return SafeArea(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Material(
+              color: p.drift,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(HiemalShape.radiusSheet),
+                side: BorderSide(color: p.rime),
+              ),
+              child: SingleChildScrollView(
+                // Shards fly past the block, and past the card.
+                clipBehavior: Clip.none,
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    FilledButton.icon(
-                      onPressed: () => Navigator.of(context).pop('star'),
-                      icon: const Icon(Icons.star_rounded,
-                          color: Color(0xFFFFD54F)),
-                      label: const Text('Star the repo'),
+                    HiemalIceBlock(
+                      height: 210,
+                      onHit: (hits) => setState(() => _hits = hits),
+                      child: Image.asset(
+                        'assets/images/frieren_star.png',
+                        fit: BoxFit.contain,
+                      ),
                     ),
-                    OutlinedButton(
-                      onPressed: () => Navigator.of(context).pop('issue'),
-                      child: const Text('Report an issue'),
+                    const SizedBox(height: 20),
+                    Text(
+                      'Enjoying Hiemal?',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 26,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -.8,
+                        color: p.glacier,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    AnimatedSwitcher(
+                      duration: HiemalMotion.standard,
+                      transitionBuilder: HiemalFadeBlur.switcher,
+                      child: Text(
+                        _line,
+                        key: ValueKey(_line),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: 'Geist',
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500,
+                          color: p.flurry,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 22),
+                    _choice(p, 'Star the repo', 'star',
+                        icon: Icons.star_rounded, primary: true),
+                    const SizedBox(height: 10),
+                    _choice(p, 'Report an issue', 'issue'),
+                    const SizedBox(height: 4),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop('close'),
+                      child: Text('get away evil pop-up!!',
+                          style:
+                              TextStyle(fontFamily: 'Geist', color: p.flurry)),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: () => Navigator.of(context).pop('close'),
-                  child: Text('get away evil pop-up!!',
-                      style: TextStyle(fontFamily: 'Geist', color: p.flurry)),
-                ),
-              ],
+              ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _choice(HiemalPalette p, String label, String result,
+      {IconData? icon, bool primary = false}) {
+    final ink = primary ? p.frost : p.glacier;
+    return HiemalPressable(
+      onTap: () => Navigator.of(context).pop(result),
+      child: Container(
+        width: double.infinity,
+        constraints: const BoxConstraints(minHeight: 52),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+        decoration: BoxDecoration(
+          color: primary ? p.glacier : p.snowbank,
+          borderRadius: HiemalShape.pill,
+          border: primary ? null : Border.all(color: p.rime),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            if (icon != null) ...[
+              Icon(icon, size: 20, color: ink),
+              const SizedBox(width: 8),
+            ],
+            Flexible(
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontFamily: 'Geist',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: ink,
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
