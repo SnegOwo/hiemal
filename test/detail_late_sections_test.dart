@@ -37,6 +37,9 @@ void main() {
       await tester.pump();
 
       final dynamic screen = tester.state(find.byType(ContentDetailedScreen));
+      // The page html can win the race; its first tab is not a choice.
+      screen.updateVisibleSections();
+      final early = screen.visibleTabSections.first;
       screen.contentDetailed = AnimeDetailed.fromJson(
           {'id': 1, 'title': 'Naruto', 'synopsis': 'A ninja.'});
       screen.updateVisibleSections();
@@ -45,6 +48,9 @@ void main() {
       TabController tabs() =>
           tester.widget<TabBar>(find.byType(TabBar)).controller!;
       String selected() => screen.visibleTabSections[tabs().index] as String;
+
+      expect(screen.visibleTabSections.first, isNot(early));
+      expect(tabs().index, 0);
 
       final last = (screen.visibleTabSections as List).length - 1;
       expect(last, greaterThan(0));

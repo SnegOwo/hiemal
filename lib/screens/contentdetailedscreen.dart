@@ -342,8 +342,10 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     final previousTabController = _tabController;
     if (previousTabController == null ||
         !listEquals(previousTitles, visibleTabSections)) {
-      // Sections land from three requests; stay on the tab being read.
-      final selected = previousTabController == null || previousTitles.isEmpty
+      // Sections land from three requests; stay on the tab being read. The
+      // first tab was never picked, so an earlier section may take its place.
+      final selected = previousTabController == null ||
+              previousTabController.index == 0
           ? -1
           : visibleTabSections
               .indexOf(previousTitles[previousTabController.index]);
