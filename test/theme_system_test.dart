@@ -109,8 +109,8 @@ void main() {
       ),
       findsOneWidget,
     );
-    // Glass and grain default on: one blur layer, one grain painter.
-    expect(find.byType(BackdropFilter), findsOneWidget);
+    // Grain is on by default. No blur: it cost a frame and showed nothing.
+    expect(find.byType(BackdropFilter), findsNothing);
     expect(
       find.descendant(
         of: find.byType(SettingsViewport),
@@ -122,7 +122,7 @@ void main() {
     );
   });
 
-  testWidgets('glass and grain off remove the blur and the grain',
+  testWidgets('grain off removes the grain',
       (tester) async {
     user.pref
       ..glassEnabled = false

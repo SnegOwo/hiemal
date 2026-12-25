@@ -26,7 +26,7 @@ void main() {
     user = User.fromJson({});
   });
 
-  testWidgets('settings blur stays out of the scrolling content',
+  testWidgets('settings scrolls without a live blur',
       (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
@@ -39,14 +39,7 @@ void main() {
       ),
     ));
 
-    expect(find.byType(BackdropFilter), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byType(BackdropFilter),
-        matching: find.byType(Scrollable),
-      ),
-      findsNothing,
-    );
+    expect(find.byType(BackdropFilter), findsNothing);
 
     final before = tester.getTopLeft(find.text('row 0')).dy;
     await tester.drag(find.text('row 5'), const Offset(0, -50));
