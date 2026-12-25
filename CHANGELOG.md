@@ -5,7 +5,9 @@ metadata (`+N`) identifies a specific uploaded APK. For history before the
 Hiemal rename, see the upstream [DailyAL](https://github.com/JICA98/DailyAL)
 project.
 
-## Unreleased
+## 0.1.6-alpha - 2026-12-25
+
+Still BLIZZARD. The things that annoyed you in 0.1.5, plus new widgets.
 
 ### Changed
 
