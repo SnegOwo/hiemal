@@ -21,6 +21,7 @@ import 'package:hiemal_commons/hiemal_commons.dart';
 import 'package:flutter/material.dart';
 import 'package:line_icons/line_icons.dart';
 import 'package:hiemal/theme/design_system.dart';
+import 'package:hiemal/widgets/hiemal/shuttlecock.dart';
 import 'package:hiemal/util/responsive_helper.dart';
 import 'package:hiemal/util/android_widget_service.dart';
 import 'package:hiemal/widgets/loading/skeleton.dart';
@@ -262,8 +263,7 @@ class _UserContentBuilderState extends State<UserContentBuilder>
                 firstPageProgressIndicatorBuilder: (_) => _loadingSkeleton(),
                 firstPageErrorIndicatorBuilder: (_) => _frostMessage(
                     showNoContent(text: S.current.Error_Loading_Content)),
-                noItemsFoundIndicatorBuilder: (_) =>
-                    _frostMessage(showNoContent()),
+                noItemsFoundIndicatorBuilder: (_) => _frostMessage(_empty()),
                 pageSize: widget.pageSize,
                 displayType: _sortFilterDisplay!.displayOption.displayType,
                 countChange: widget.countChange,
@@ -310,6 +310,17 @@ class _UserContentBuilderState extends State<UserContentBuilder>
       ),
     );
   }
+
+  Widget _empty() => LayoutBuilder(
+        builder: (context, constraints) =>
+            constraints.maxHeight < HiemalShuttlecock.height + 120 ||
+                    HiemalMotion.reduceMotion(context)
+                ? showNoContent()
+                : Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [const HiemalShuttlecock(), showNoContent()],
+                  ),
+      );
 
   Widget _listSubHeaderWidget() {
     // No vertical padding: the band starts flush under the pinned bar, so the
