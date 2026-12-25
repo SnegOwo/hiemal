@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:hiemal/theme/design_system.dart';
+import 'package:hiemal/widgets/hiemal/route_settled.dart';
 
 /// Iced-over glass on top of [child]. A finger wipes it clear, and the ice
 /// creeps back slowly. One swipe plays by itself on arrival to
@@ -40,17 +41,27 @@ class _HiemalFrostPaneState extends State<HiemalFrostPane>
   double _introAt = 0;
   Offset? _finger;
   double _travelled = 0;
+  double _paintedAt = 0;
+  // Drawing the crystals costs thousands of lines, so they are drawn once.
+  ui.Image? _ice;
+  Size? _iceSize;
+  HiemalPalette? _icePalette;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_introAt < 1 && !HiemalMotion.reduceMotion(context)) _run();
+    if (_introAt < 1 && !HiemalMotion.reduceMotion(context)) {
+      whenRouteSettles(context, () {
+        if (mounted) _run();
+      });
+    }
   }
 
   @override
   void dispose() {
     _ticker.dispose();
     _repaint.dispose();
+    _ice?.dispose();
     super.dispose();
   }
 
@@ -81,7 +92,12 @@ class _HiemalFrostPaneState extends State<HiemalFrostPane>
       }
     }
     _wipes.removeWhere((w) => _clock - w.born > _refreeze);
-    _repaint.value++;
+    // Ice creeps back too slowly to need every frame.
+    final busy = _finger != null || _introAt < 1 || _wipes.isEmpty;
+    if (busy || _clock - _paintedAt > .08) {
+      _paintedAt = _clock;
+      _repaint.value++;
+    }
     if (_wipes.isEmpty && _introAt >= 1) _ticker.stop();
   }
 
@@ -147,14 +163,34 @@ class _IcePainter extends CustomPainter {
 
   final _HiemalFrostPaneState pane;
   final HiemalPalette palette;
-  ui.Picture? _ice;
-  Size? _iceSize;
 
-  /// The ice never changes, so it is recorded once per size.
-  ui.Picture _iceFor(Size size) {
-    if (_ice != null && _iceSize == size) return _ice!;
+  /// A soft round eraser, stamped once per wipe in a single draw call.
+  static final ui.Image _stamp = () {
     final recorder = ui.PictureRecorder();
-    final canvas = Canvas(recorder);
+    Canvas(recorder).drawCircle(
+        const Offset(_stampSize / 2, _stampSize / 2),
+        _stampRadius,
+        Paint()
+          ..color = const Color(0xFFFFFFFF)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7));
+    return recorder
+        .endRecording()
+        .toImageSync(_stampSize.toInt(), _stampSize.toInt());
+  }();
+  static const _stampSize = 96.0;
+  static const _stampRadius = 24.0;
+
+  static const _density = 2.0;
+
+  ui.Image _iceFor(Size size) {
+    final ready = pane._ice;
+    if (ready != null &&
+        pane._iceSize == size &&
+        identical(pane._icePalette, palette)) {
+      return ready;
+    }
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)..scale(_density);
     final random = Random(7);
     canvas.drawRect(Offset.zero & size,
         Paint()..color = palette.snowbank.withValues(alpha: .94));
@@ -191,23 +227,53 @@ class _IcePainter extends CustomPainter {
       branch(root, angle + (random.nextDouble() - .5) * 1.1,
           size.shortestSide * (.35 + .4 * random.nextDouble()), 3);
     }
-    _iceSize = size;
-    return _ice = recorder.endRecording();
+    final picture = recorder.endRecording();
+    ready?.dispose();
+    pane
+      .._iceSize = size
+      .._icePalette = palette
+      .._ice = picture.toImageSync(
+          (size.width * _density).ceil(), (size.height * _density).ceil());
+    picture.dispose();
+    return pane._ice!;
   }
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
+    final ice = _iceFor(size);
     canvas.saveLayer(Offset.zero & size, Paint());
-    canvas.drawPicture(_iceFor(size));
-    final clear = Paint()
-      ..blendMode = BlendMode.dstOut
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7);
-    for (final wipe in pane._wipes) {
-      final age = (pane._clock - wipe.born) / _HiemalFrostPaneState._refreeze;
-      // Clear at first, then the ice closes in from the rim.
-      final left = 1 - Curves.easeInCubic.transform(age.clamp(0.0, 1.0));
-      clear.color = Colors.black.withValues(alpha: left);
-      canvas.drawCircle(wipe.at, 12 + 14 * left, clear);
+    canvas.drawImageRect(
+        ice,
+        Offset.zero & Size(ice.width.toDouble(), ice.height.toDouble()),
+        Offset.zero & size,
+        Paint()..filterQuality = FilterQuality.medium);
+    if (pane._wipes.isNotEmpty) {
+      final places = <RSTransform>[];
+      final tints = <Color>[];
+      for (final wipe in pane._wipes) {
+        final age = (pane._clock - wipe.born) / _HiemalFrostPaneState._refreeze;
+        // Clear at first, then the ice closes in from the rim.
+        final left = 1 - Curves.easeInCubic.transform(age.clamp(0.0, 1.0));
+        places.add(RSTransform.fromComponents(
+          rotation: 0,
+          scale: (12 + 14 * left) / _stampRadius,
+          anchorX: _stampSize / 2,
+          anchorY: _stampSize / 2,
+          translateX: wipe.at.dx,
+          translateY: wipe.at.dy,
+        ));
+        tints.add(Colors.white.withValues(alpha: left));
+      }
+      canvas.drawAtlas(
+          _stamp,
+          places,
+          List.filled(
+              places.length, const Rect.fromLTWH(0, 0, _stampSize, _stampSize)),
+          tints,
+          BlendMode.modulate,
+          null,
+          Paint()..blendMode = BlendMode.dstOut);
     }
     canvas.restore();
   }

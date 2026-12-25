@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:hiemal/pages/settings/optiontile.dart' show SettingsCard;
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/widgets/hiemal/pressable.dart';
+import 'package:hiemal/widgets/hiemal/route_settled.dart';
 
 /// The little instrument drawn on a [SettingTile].
 enum SettingArt {
@@ -79,7 +80,9 @@ class _SettingTileState extends State<SettingTile>
     super.didChangeDependencies();
     if (_woken) return;
     _woken = true;
-    if (!HiemalMotion.reduceMotion(context)) _motion.forward();
+    whenRouteSettles(context, () {
+      if (mounted && !HiemalMotion.reduceMotion(context)) _motion.forward();
+    });
   }
 
   @override

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:hiemal/theme/design_system.dart';
+import 'package:hiemal/widgets/hiemal/route_settled.dart';
 
 /// The pixel "BLIZZARD" wordmark of 0.1.5, shown beside the version. A gust
 /// crosses the letters, leans and lights them, and drives square snow along.
@@ -30,7 +31,9 @@ class _BlizzardBadgeState extends State<BlizzardBadge>
     if (HiemalMotion.reduceMotion(context)) {
       if (_controller.isAnimating) _controller.stop();
     } else if (!_controller.isAnimating) {
-      _controller.repeat();
+      whenRouteSettles(context, () {
+        if (mounted && !_controller.isAnimating) _controller.repeat();
+      });
     }
   }
 

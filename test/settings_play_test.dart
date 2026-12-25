@@ -3,6 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hiemal/widgets/hiemal/frost_pane.dart';
 import 'package:hiemal/widgets/hiemal/setting_tile.dart';
 
+final _wiped = paints
+  ..something((method, _) => method == #drawAtlas);
+
 void main() {
   Widget host(Widget child, {bool reduce = false}) => MaterialApp(
         home: MediaQuery(
@@ -25,15 +28,15 @@ void main() {
     )));
     // The welcome swipe ends by itself, and no frames are left running.
     await tester.pumpAndSettle();
-    expect(ice, isNot(paints..circle()));
+    expect(ice, isNot(_wiped));
 
     await tester.drag(find.byType(HiemalFrostPane), const Offset(90, 0));
     await tester.pump(const Duration(milliseconds: 16));
-    expect(ice, paints..circle());
+    expect(ice, _wiped);
     expect(taps, 0);
 
     await tester.pumpAndSettle();
-    expect(ice, isNot(paints..circle()));
+    expect(ice, isNot(_wiped));
     await tester.tap(find.byType(HiemalFrostPane));
     expect(taps, 1);
     await tester.pumpAndSettle();

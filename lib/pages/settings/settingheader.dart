@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-import 'package:hiemal/main.dart';
 import 'package:hiemal/widgets/background.dart';
 import 'package:hiemal/widgets/hiemal/fade_strip.dart';
 import 'package:hiemal/widgets/hiemal/frost_crystallisation.dart';
@@ -15,24 +13,12 @@ class SettingsViewport extends StatelessWidget {
   Widget build(BuildContext context) => Stack(
         fit: StackFit.expand,
         children: [
-          // Solid frost (+ grain) in both brightnesses: never a photo behind
-          // the glass, so light mode gets no dark band. Glass off just drops
-          // the blur layer and leaves the solid frost surface.
+          // Solid frost (+ grain) in both brightnesses: never a photo behind,
+          // so light mode gets no dark band. No blur over it either: blurring
+          // a plain surface shows nothing, and it was redone on every frame.
           RepaintBoundary(
             child: Background(context: context, forceFrost: true),
           ),
-          if (user.pref.glassEnabled)
-            // The blur only frosts the static background, so keep it in its own
-            // repaint boundary below the content: inside the scrolling child it
-            // re-blurred the whole viewport every frame.
-            RepaintBoundary(
-              child: ClipRect(
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                  child: const SizedBox.expand(),
-                ),
-              ),
-            ),
           FrostIdleOverlay(child: child),
         ],
       );
