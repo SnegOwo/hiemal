@@ -23,6 +23,9 @@ class AndroidWidgets {
 
   static const MethodChannel _channel =
       MethodChannel('com.sneg.hiemal/native');
+
+  /// Matches HiemalWidgetArt.MAX_ITEMS.
+  static const _shownTitles = 6;
   static bool _syncing = false;
   static Timer? _debounce;
 
@@ -86,7 +89,7 @@ class AndroidWidgets {
           int? totalEpisodes;
           String? airingStatus;
           String? picture = entry['picture'] as String?;
-          if (index < 2) {
+          if (index < _shownTitles) {
             try {
               final detailed = await MalApi.getAnimeDetails(
                 id,
@@ -191,8 +194,8 @@ class AndroidWidgets {
         }
       }
 
-      // The widgets show at most 3 rows; only fetch posters for those + next up.
-      final shownItems = items.take(2).toList();
+      // Only what the widest widget can show, plus the next episode.
+      final shownItems = items.take(_shownTitles).toList();
       final shownUpcoming = upcoming.take(1).toList();
       final posters = <String, Uint8List>{};
       final posterIds = <String>{

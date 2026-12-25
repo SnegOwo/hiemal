@@ -3,13 +3,6 @@ package com.sneg.hiemal.widget
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
-import android.graphics.Color
-import android.graphics.Paint
-import android.graphics.Path
-import android.graphics.PorterDuff
-import android.graphics.PorterDuffXfermode
-import android.graphics.RectF
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -21,10 +14,10 @@ import kotlin.math.roundToInt
 object HiemalWidgetStore {
     private const val PREFS = "hiemal_widgets"
     private const val KEY_SNAPSHOT = "snapshot"
-    private const val POSTER_DIR = "widget_posters_v3"
-    private val LEGACY_POSTER_DIRS = listOf("widget_posters", "widget_posters_v2")
-    private const val POSTER_WIDTH = 260
-    private const val POSTER_HEIGHT = 390
+    private const val POSTER_DIR = "widget_posters_v4"
+    private val LEGACY_POSTER_DIRS = listOf("widget_posters", "widget_posters_v2", "widget_posters_v3")
+    private const val POSTER_WIDTH = 400
+    private const val POSTER_HEIGHT = 600
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -33,14 +26,16 @@ object HiemalWidgetStore {
         prefs(context).getString(KEY_SNAPSHOT, null)
 
     fun posterFile(context: Context, id: String): File =
-        File(File(context.filesDir, POSTER_DIR), "$id.png")
+        File(File(context.filesDir, POSTER_DIR), "$id.jpg")
 
     fun hasPoster(context: Context, id: String): Boolean =
         posterFile(context, id).isFile
 
     fun decodePoster(context: Context, id: String?): Bitmap? {
         if (id.isNullOrBlank()) return null
-        val file = posterFile(context, id)
+        // Right after an update the new cache is empty until the app syncs.
+        val file = posterFile(context, id).takeIf { it.isFile }
+            ?: File(File(context.filesDir, "widget_posters_v3"), "$id.png")
         if (!file.isFile) return null
         return try {
             BitmapFactory.decodeFile(file.absolutePath)
@@ -54,8 +49,7 @@ object HiemalWidgetStore {
      * titles no longer in the snapshot are pruned so storage stays tiny.
      */
     fun save(context: Context, snapshot: String, posters: Map<String, Any?>?) {
-        // v2: larger corner radius. Drop the old cache so every poster is
-        // redrawn with the new shape on the next sync.
+        // v4: larger, square-cornered. The drawing rounds them itself.
         LEGACY_POSTER_DIRS.forEach { name ->
             val legacy = File(context.filesDir, name)
             if (legacy.isDirectory) legacy.deleteRecursively()
@@ -66,12 +60,10 @@ object HiemalWidgetStore {
             if (id.isBlank()) return@forEach
             try {
                 val scaled = decodeScaled(bytes) ?: return@forEach
-                val cornerRadius = min(scaled.width, scaled.height) * 0.18f
-                val rounded = roundCorners(scaled, cornerRadius)
-                FileOutputStream(File(dir, "$id.png")).use { out ->
-                    rounded.compress(Bitmap.CompressFormat.PNG, 100, out)
+                FileOutputStream(File(dir, "$id.jpg")).use { out ->
+                    scaled.compress(Bitmap.CompressFormat.JPEG, 90, out)
                 }
-                rounded.recycle()
+                scaled.recycle()
             } catch (_: Exception) {
                 // A failed poster must never block the text snapshot.
             }
@@ -126,22 +118,5 @@ object HiemalWidgetStore {
         val scaled = Bitmap.createScaledBitmap(decoded, width, height, true)
         if (scaled !== decoded) decoded.recycle()
         return scaled
-    }
-
-    private fun roundCorners(source: Bitmap, radius: Float): Bitmap {
-        val out = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        val rect = RectF(0f, 0f, source.width.toFloat(), source.height.toFloat())
-        val path = Path().apply {
-            addRoundRect(rect, radius, radius, Path.Direction.CW)
-        }
-        paint.color = Color.BLACK
-        canvas.drawPath(path, paint)
-        paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
-        canvas.drawBitmap(source, 0f, 0f, paint)
-        paint.xfermode = null
-        if (source !== out) source.recycle()
-        return out
     }
 }

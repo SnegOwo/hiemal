@@ -5,15 +5,13 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
 import com.sneg.hiemal.MainActivity
 import com.sneg.hiemal.R
 import org.json.JSONObject
-import java.util.Locale
-import kotlin.math.max
 
 data class HiemalWidgetItem(
     val id: Int?,
@@ -57,77 +55,16 @@ object HiemalWidgetUpdater {
         ids: IntArray,
     ) {
         val snapshot = read(context)
+        val items = snapshot?.items ?: emptyList()
         ids.forEach { widgetId ->
-            val items = snapshot?.items ?: emptyList()
-            val single = items.size == 1
-            val views = RemoteViews(
-                context.packageName,
-                if (single) R.layout.widget_watching_one else R.layout.widget_watching
+            val (width, height) = sizeOf(manager, widgetId, 250, 110)
+            val art = HiemalWidgetArt(context, width, height)
+            val shown = art.watching(items, snapshot?.user != null)
+            val spoken = items.take(shown).joinToString { "${it.title}, episode ${it.watched}" }
+            manager.updateAppWidget(
+                widgetId,
+                views(context, art, spoken, items.take(shown).map { it.id })
             )
-            views.setOnClickPendingIntent(R.id.widget_watching_root, openApp(context, null))
-            val bitmaps = mutableListOf<Bitmap>()
-            val user = snapshot?.user?.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "HIEMAL"
-            views.setTextViewText(R.id.widget_watching_user, user)
-
-            if (items.isEmpty()) {
-                views.setViewVisibility(R.id.widget_watching_content, View.VISIBLE)
-                views.setViewVisibility(R.id.widget_watching_rows, View.GONE)
-                views.setViewVisibility(R.id.widget_watching_empty, View.VISIBLE)
-                views.setTextViewText(
-                    R.id.widget_watching_empty,
-                    if (snapshot == null) {
-                        "Open Hiemal to sync your watchlist"
-                    } else {
-                        "Nothing in your watching list"
-                    }
-                )
-            } else {
-                views.setViewVisibility(R.id.widget_watching_content, View.VISIBLE)
-                views.setViewVisibility(R.id.widget_watching_rows, View.VISIBLE)
-                views.setViewVisibility(R.id.widget_watching_empty, View.GONE)
-                val rowCount = if (single) 1 else 2
-                for (i in 0 until rowCount) {
-                    val rowId = viewId("widget_watching_row", i)
-                    if (i >= items.size) {
-                        views.setViewVisibility(rowId, View.GONE)
-                        continue
-                    }
-                    val item = items[i]
-                    views.setViewVisibility(rowId, View.VISIBLE)
-                    views.setTextViewText(viewId("widget_watching_title", i), item.title)
-                    views.setTextViewText(
-                        viewId("widget_watching_meta", i),
-                        episodeLine(item.watched, item.total)
-                    )
-                    val progressId = viewId("widget_watching_progress", i)
-                    val total = item.total
-                    if (total != null && total > 0) {
-                        views.setViewVisibility(progressId, View.VISIBLE)
-                        views.setProgressBar(
-                            progressId,
-                            total,
-                            item.watched.coerceIn(0, total),
-                            false
-                        )
-                    } else {
-                        views.setViewVisibility(progressId, View.GONE)
-                    }
-                    val posterId = viewId("widget_watching_poster", i)
-                    val bitmap = HiemalWidgetStore.decodePoster(context, item.posterId)
-                    if (bitmap != null) {
-                        bitmaps.add(bitmap)
-                        views.setImageViewBitmap(posterId, bitmap)
-                    } else {
-                        views.setImageViewResource(posterId, R.drawable.widget_poster_placeholder)
-                    }
-                    views.setOnClickPendingIntent(
-                        rowId,
-                        openApp(context, item.id)
-                    )
-                }
-            }
-            manager.updateAppWidget(widgetId, views)
-            bitmaps.forEach { it.recycle() }
         }
     }
 
@@ -137,88 +74,54 @@ object HiemalWidgetUpdater {
         ids: IntArray,
     ) {
         val snapshot = read(context)
+        val release = snapshot?.upcoming?.firstOrNull()
         ids.forEach { widgetId ->
-            val views = RemoteViews(context.packageName, R.layout.widget_airing)
-            views.setOnClickPendingIntent(R.id.widget_airing_root, openApp(context, null))
-            val bitmaps = mutableListOf<Bitmap>()
-            views.setTextViewText(
-                R.id.widget_airing_user,
-                snapshot?.user?.takeIf { it.isNotBlank() }?.let { "@$it" } ?: "HIEMAL"
+            val (width, height) = sizeOf(manager, widgetId, 180, 110)
+            val art = HiemalWidgetArt(context, width, height)
+            art.nextUp(release, snapshot?.user != null)
+            manager.updateAppWidget(
+                widgetId,
+                views(context, art, release?.title ?: "", listOfNotNull(release).map { it.id })
             )
-            val upcoming = snapshot?.upcoming ?: emptyList()
-            if (upcoming.isEmpty()) {
-                views.setViewVisibility(R.id.widget_airing_content, View.VISIBLE)
-                views.setViewVisibility(R.id.widget_airing_rows, View.GONE)
-                views.setViewVisibility(R.id.widget_airing_empty, View.VISIBLE)
-                views.setTextViewText(
-                    R.id.widget_airing_empty,
-                    if (snapshot == null) {
-                        "Open Hiemal to see what's next"
-                    } else {
-                        "No episodes in the next 7 days"
-                    }
-                )
-            } else {
-                views.setViewVisibility(R.id.widget_airing_content, View.VISIBLE)
-                views.setViewVisibility(R.id.widget_airing_rows, View.VISIBLE)
-                views.setViewVisibility(R.id.widget_airing_empty, View.GONE)
-                for (i in 0 until 1) {
-                    val rowId = viewId("widget_airing_row", i)
-                    if (i >= upcoming.size) {
-                        views.setViewVisibility(rowId, View.GONE)
-                        continue
-                    }
-                    val release = upcoming[i]
-                    views.setViewVisibility(rowId, View.VISIBLE)
-                    views.setTextViewText(viewId("widget_airing_title", i), release.title)
-                    views.setTextViewText(
-                        viewId("widget_airing_meta", i),
-                        releaseLine(release.episode, release.airTime)
-                    )
-                    val posterId = viewId("widget_airing_poster", i)
-                    val bitmap = HiemalWidgetStore.decodePoster(context, release.posterId)
-                    if (bitmap != null) {
-                        bitmaps.add(bitmap)
-                        views.setImageViewBitmap(posterId, bitmap)
-                    } else {
-                        views.setImageViewResource(posterId, R.drawable.widget_poster_placeholder)
-                    }
-                    views.setOnClickPendingIntent(rowId, openApp(context, release.id))
-                }
-            }
-            manager.updateAppWidget(widgetId, views)
-            bitmaps.forEach { it.recycle() }
         }
     }
 
-    private fun episodeLine(watched: Int, total: Int?): String {
-        return if (total != null && total > 0) {
-            "EP $watched / $total"
-        } else {
-            "EP $watched"
-        }
+    /** Portrait size in dp; launchers that report nothing get the default. */
+    private fun sizeOf(
+        manager: AppWidgetManager,
+        id: Int,
+        width: Int,
+        height: Int,
+    ): Pair<Int, Int> {
+        val options = manager.getAppWidgetOptions(id)
+        val w = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+        val h = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
+        return (if (w > 0) w else width).coerceAtMost(720) to
+            (if (h > 0) h else height).coerceAtMost(480)
     }
 
-    private fun releaseLine(episode: Int?, airTime: Long?): String {
-        val parts = mutableListOf<String>()
-        if (episode != null && episode > 0) parts.add("EP $episode")
-        if (airTime != null) parts.add(whenText(airTime))
-        return parts.joinToString("  ·  ")
+    /** The drawing, with one tap area per title laid over it. */
+    private fun views(
+        context: Context,
+        art: HiemalWidgetArt,
+        description: String,
+        ids: List<Int?>,
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_canvas)
+        views.setImageViewBitmap(R.id.widget_art, art.bitmap)
+        views.setContentDescription(R.id.widget_art, "Hiemal. $description")
+        views.setOnClickPendingIntent(R.id.widget_root, openApp(context, null))
+        SLOTS.forEachIndexed { index, slot ->
+            views.setViewVisibility(slot, if (index < ids.size) View.VISIBLE else View.GONE)
+            if (index < ids.size) views.setOnClickPendingIntent(slot, openApp(context, ids[index]))
+        }
+        return views
     }
 
-    private fun whenText(airTime: Long): String {
-        val diff = airTime - System.currentTimeMillis()
-        if (diff <= 0) return "airing now"
-        val minutes = max(1L, diff / 60000L)
-        val days = minutes / (60 * 24)
-        val hours = (minutes % (60 * 24)) / 60
-        val mins = minutes % 60
-        return when {
-            days > 0 -> String.format(Locale.US, "in %dd %dh", days, hours)
-            hours > 0 -> String.format(Locale.US, "in %dh %dm", hours, mins)
-            else -> String.format(Locale.US, "in %dm", mins)
-        }
-    }
+    private val SLOTS = intArrayOf(
+        R.id.widget_slot_1, R.id.widget_slot_2, R.id.widget_slot_3,
+        R.id.widget_slot_4, R.id.widget_slot_5, R.id.widget_slot_6,
+    )
 
     private fun read(context: Context): HiemalWidgetSnapshot? {
         val raw = HiemalWidgetStore.readSnapshot(context) ?: return null
@@ -276,24 +179,6 @@ object HiemalWidgetUpdater {
     private fun optLong(obj: JSONObject, key: String): Long? =
         if (!obj.has(key) || obj.isNull(key)) null else obj.optLong(key)
 
-    private fun viewId(prefix: String, index: Int): Int = when (prefix) {
-        "widget_watching_row" ->
-            if (index == 0) R.id.widget_watching_row_1 else R.id.widget_watching_row_2
-        "widget_watching_poster" ->
-            if (index == 0) R.id.widget_watching_poster_1 else R.id.widget_watching_poster_2
-        "widget_watching_title" ->
-            if (index == 0) R.id.widget_watching_title_1 else R.id.widget_watching_title_2
-        "widget_watching_meta" ->
-            if (index == 0) R.id.widget_watching_meta_1 else R.id.widget_watching_meta_2
-        "widget_watching_progress" ->
-            if (index == 0) R.id.widget_watching_progress_1 else R.id.widget_watching_progress_2
-        "widget_airing_row" -> R.id.widget_airing_row_1
-        "widget_airing_poster" -> R.id.widget_airing_poster_1
-        "widget_airing_title" -> R.id.widget_airing_title_1
-        "widget_airing_meta" -> R.id.widget_airing_meta_1
-        else -> R.id.widget_watching_root
-    }
-
     private fun openApp(context: Context, animeId: Int?): PendingIntent {
         val intent = if (animeId != null) {
             Intent(
@@ -321,6 +206,15 @@ class HiemalWatchingWidgetProvider : android.appwidget.AppWidgetProvider() {
     ) {
         HiemalWidgetUpdater.updateWatching(context, appWidgetManager, appWidgetIds)
     }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        HiemalWidgetUpdater.updateWatching(context, appWidgetManager, intArrayOf(appWidgetId))
+    }
 }
 
 class HiemalAiringWidgetProvider : android.appwidget.AppWidgetProvider() {
@@ -330,5 +224,14 @@ class HiemalAiringWidgetProvider : android.appwidget.AppWidgetProvider() {
         appWidgetIds: IntArray,
     ) {
         HiemalWidgetUpdater.updateAiring(context, appWidgetManager, appWidgetIds)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        HiemalWidgetUpdater.updateAiring(context, appWidgetManager, intArrayOf(appWidgetId))
     }
 }
