@@ -46,18 +46,51 @@ bool canTitleSortingBeDoneUsingApi(SortFilterDisplay _sortFilterDisplay) {
 }
 
 List<FilterOption> getFilterOptions(String category) {
-  return (category.equals('anime')
-          ? CustomFilters.animeFilters
-          : CustomFilters.mangaFilters)
-      .where((e) => e.modalField != null)
-      .toList();
+  return [
+    myScoreFilter,
+    ...(category.equals('anime')
+            ? CustomFilters.animeFilters
+            : CustomFilters.mangaFilters)
+        .where((e) => e.modalField != null),
+  ];
+}
+
+const _myScore = 'my_score';
+const _notScored = 'Not scored';
+
+/// By the score you gave, where the other score filter is MAL's average.
+FilterOption get myScoreFilter => FilterOption(
+      fieldName: 'My score',
+      type: FilterType.select,
+      apiFieldName: _myScore,
+      modalField: _myScore,
+      desc: 'The score you gave it',
+      values: [
+        '10',
+        for (var score = 9; score > 0; score--) '$score+',
+        _notScored,
+      ],
+    );
+
+bool _matchesMyScore(BaseNode node, String? wanted) {
+  final status = node.content?.myListStatus ?? node.myListStatus;
+  final score = switch (status) {
+    MyAnimeListStatus() => status.score,
+    MyMangaListStatus() => status.score,
+    _ => null,
+  } ??
+      0;
+  if (wanted == _notScored) return score == 0;
+  final least = int.tryParse(wanted?.replaceAll('+', '') ?? '');
+  return least != null && score >= least;
 }
 
 Iterable<String> getAPIFieldsFromFilters(String category) {
   return getFilterOptions(category)
       .map((e) => e.modalField)
-      .where((e) => e != null)
-      .map((e) => e!);
+      .whereType<String>()
+      // Comes with every list entry; the API has no field by this name.
+      .where((e) => e != _myScore);
 }
 
 SortOption numListUsersOption() {
@@ -135,6 +168,10 @@ List<BaseNode> _filterCustomList(
       for (var entry in filterOutputs.entries) {
         var option = entry.value;
         final name = option.modalField!;
+        if (name == _myScore) {
+          if (!_matchesMyScore(e, option.value)) return false;
+          continue;
+        }
         var modalValue = json[name];
         if (modalValue == null) return false;
         String? selectedValue = option.value;
