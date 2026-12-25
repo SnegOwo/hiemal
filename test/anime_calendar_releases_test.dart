@@ -203,9 +203,9 @@ void main() {
               DateTime(tomorrow.year, tomorrow.month, tomorrow.day, 18), 5),
         ],
       );
-      expect(find.text('Show A'), findsOneWidget);
+      expect(find.text('Show A'), findsNWidgets(2));
       expect(find.text('Show B'), findsOneWidget);
-      expect(find.textContaining('Episode 5'), findsOneWidget);
+      expect(find.textContaining('Episode 5'), findsNWidgets(2));
       expect(find.textContaining('Episode 1'), findsWidgets);
       expect(find.textContaining('Anime Calendar'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
@@ -224,7 +224,7 @@ void main() {
         ],
         size: const Size(360, 800),
       );
-      expect(find.text('Show C'), findsOneWidget);
+      expect(find.text('Show C'), findsNWidgets(2));
       // Broadcast-fallback releases have no episode: never 'Episode ?'.
       expect(find.textContaining('Episode'), findsNothing);
       expect(find.textContaining('?'), findsNothing);
@@ -244,6 +244,31 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));
       tester.takeException();
+    });
+
+    testWidgets('a day in the ribbon brings its episodes into view',
+        (tester) async {
+      final now = DateTime.now();
+      DateTime at(int day, int hour) =>
+          DateTime(now.year, now.month, now.day + day, hour);
+      await pumpCalendar(
+        tester,
+        () async => [
+          for (var i = 1; i <= 6; i++)
+            for (var hour = 9; hour < 13; hour++)
+              release(i * 100 + hour, 'Show $i-$hour', at(i, hour), i),
+        ],
+        size: const Size(360, 640),
+      );
+      final target = find.text('Show 5-9');
+      expect(target.hitTestable(), findsNothing);
+      await tester.tap(find.text('${at(5, 0).day}'));
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+      expect(target.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
     });
 
     testWidgets('today header is inverted ice/frost pill', (tester) async {
@@ -266,7 +291,7 @@ void main() {
       final text = tester.widget<Text>(
           find.descendant(of: pill, matching: find.byType(Text)).first);
       expect(text.style?.color, palette.frost);
-      expect(find.text('Today Show'), findsOneWidget);
+      expect(find.text('Today Show'), findsWidgets);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));
       tester.takeException();
@@ -283,7 +308,7 @@ void main() {
         ],
         reduceMotion: true,
       );
-      expect(find.text('Calm Show'), findsOneWidget);
+      expect(find.text('Calm Show'), findsNWidgets(2));
       expect(find.byType(HiemalStagger), findsWidgets);
       // Static: the stagger wrapper renders its child directly, with no
       // fade/slide animation around the row.

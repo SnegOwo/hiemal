@@ -1,4 +1,9 @@
-import 'package:collection/collection.dart';
+import 'dart:async';
+import 'dart:ui' as ui;
+
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:hiemal/util/image_decode.dart';
+import 'package:hiemal/util/perf_mode.dart';
 import 'package:hiemal/api/hiemalapi.dart';
 import 'package:hiemal/api/malapi.dart';
 import 'package:hiemal/constant.dart';
@@ -9,14 +14,10 @@ import 'dart:io';
 import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/pages/animedetailed/synopsiswidget.dart';
 import 'package:hiemal/screens/contentdetailedscreen.dart';
-import 'package:hiemal/util/streamutils.dart';
-import 'package:hiemal/widgets/avatarwidget.dart';
 import 'package:hiemal/widgets/custombutton.dart';
 import 'package:hiemal/theme/design_system.dart';
-import 'package:hiemal/widgets/hiemal/fade_strip.dart';
 import 'package:hiemal/widgets/hiemal/pressable.dart';
 import 'package:hiemal/widgets/hiemal/stagger.dart';
-import 'package:hiemal/widgets/home/accordion.dart';
 import 'package:hiemal/widgets/slivers.dart';
 import 'package:hiemal_commons/commons.dart';
 import 'package:flutter/material.dart';
@@ -27,41 +28,10 @@ import 'package:share_plus/share_plus.dart';
 import '../../api/maluser.dart';
 
 class SchduledNode {
-  final int dayofWeek;
   final ScheduleData scheduleData;
   final Node anime;
-  final bool currentDay;
 
-  SchduledNode(
-    this.dayofWeek,
-    this.scheduleData,
-    this.anime, {
-    this.currentDay = false,
-  });
-
-  static SchduledNode _currentDayNode() {
-    final now = DateTime.now();
-    return SchduledNode(
-      now.weekday,
-      ScheduleData(timestamp: now.millisecondsSinceEpoch ~/ 1000),
-      Node(),
-      currentDay: true,
-    );
-  }
-}
-
-class _Filter {
-  final String displayText;
-  final String value;
-  final bool isAll;
-  bool isApplied;
-
-  _Filter({
-    required this.displayText,
-    required this.value,
-    this.isAll = false,
-    this.isApplied = true,
-  });
+  SchduledNode(this.scheduleData, this.anime);
 }
 
 class AnimeCalendarWidget extends StatefulWidget {
@@ -223,61 +193,16 @@ class _AnimeCalendarWidgetState extends State<AnimeCalendarWidget> {
   }
 
   Widget _buildScheduleTree(List<UpcomingRelease> releases) {
-    final schedulesList = releases
-        .map((r) => SchduledNode(r.airTime.weekday, r.scheduleData, r.node))
-        .toList();
-    if (schedulesList.isNotEmpty) {
-      schedulesList.add(SchduledNode._currentDayNode());
-    }
-    schedulesList
-        .sort((a, b) => a.scheduleData.timestamp! - b.scheduleData.timestamp!);
-    // Keyed by local calendar day (epoch seconds at midnight), not weekday,
-    // so today and the same weekday next week stay separate groups.
-    final dayMap = <int, List<SchduledNode>>{};
-    for (final sch in schedulesList) {
-      final d = DateTime.fromMillisecondsSinceEpoch(
-          sch.scheduleData.timestamp! * 1000);
-      final key =
-          DateTime(d.year, d.month, d.day).millisecondsSinceEpoch ~/ 1000;
-      dayMap.putIfAbsent(key, () => []).add(sch);
-    }
-    return _buildCustomScrollView(dayMap);
-  }
-
-  Widget _buildCustomScrollView(Map<int, List<SchduledNode>> map) {
-    if (map.isEmpty)
-      return _scaffoldWrapper(
-        CustomScrollView(
-          slivers: [
-            if (map.isEmpty)
-              SliverWrapper(
-                Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: title(S.current.No_Scheduled_Notificatons,
-                      fontSize: 16.0),
-                ),
-              )
-          ],
-        ),
-        onClose: () => onClose(),
-        onRefesh: () {
-          setState(() {
-            _setFutures(false);
-          });
-        },
-      );
-    else
-      return _scaffoldWrapper(
-        _ScheduleCustomList(
-          scheduleNodeData: map,
-        ),
-        onClose: () => onClose(),
-        onRefesh: () {
-          setState(() {
-            _setFutures(false);
-          });
-        },
-      );
+    final nodes = [
+      for (final r in releases) SchduledNode(r.scheduleData, r.node),
+    ]..sort((a, b) => a.scheduleData.timestamp! - b.scheduleData.timestamp!);
+    return _scaffoldWrapper(
+      nodes.isEmpty
+          ? _NothingAiring(label: S.current.No_Scheduled_Notificatons)
+          : _AiringWeek(nodes: nodes),
+      onClose: onClose,
+      onRefesh: () => setState(() => _setFutures(false)),
+    );
   }
 
   Widget _scaffoldWrapper(
@@ -319,439 +244,606 @@ List<Widget> _actions({
   ];
 }
 
-class _ScheduleCustomList extends StatefulWidget {
-  final Map<int, List<SchduledNode>> scheduleNodeData;
-  final Widget Function()? header;
+/// The week at a glance: a ribbon of days, the next episode up front, and a
+/// timeline of everything airing.
+class _AiringWeek extends StatefulWidget {
+  const _AiringWeek({required this.nodes});
 
-  const _ScheduleCustomList({
-    Key? key,
-    required this.scheduleNodeData,
-    this.header,
-  }) : super(key: key);
+  /// Sorted by air time.
+  final List<SchduledNode> nodes;
 
   @override
-  State<_ScheduleCustomList> createState() => __ScheduleCustomListState();
+  State<_AiringWeek> createState() => _AiringWeekState();
 }
 
-class __ScheduleCustomListState extends State<_ScheduleCustomList> {
-  final _filters = [
-    _Filter(
-        displayText: S.current.All,
-        value: 'all',
-        isAll: true,
-        isApplied: false),
-    _Filter(displayText: S.current.Plan_To_Watch, value: 'plan_to_watch'),
-    _Filter(displayText: S.current.Watching, value: 'watching'),
-  ];
+class _AiringWeekState extends State<_AiringWeek> {
+  static const _days = 8;
+  static const _railX = 66.0;
 
-  bool get _isAllSelected => _filters.any((e) => e.isAll && e.isApplied);
-
-  List<String> get _selectedFilters => _filters
-      .where((e) => !e.isAll && e.isApplied)
-      .map((e) => e.value)
-      .toList();
-
-  static const _weekdaysMap = {
-    1: 'monday',
-    2: 'tuesday',
-    3: 'wednesday',
-    4: 'thursday',
-    5: 'friday',
-    6: 'saturday',
-    7: 'sunday'
-  };
-  StreamListener<int> _streamListener = StreamListener<int>();
-
-  List<SchduledNode> _currentDayNodes(int weekIndex) {
-    return _mapAtIndex(weekIndex).value.where(_filterScheduleNode).toList();
-  }
-
-  MapEntry<int, List<SchduledNode>> _mapAtIndex(int weekIndex) {
-    return widget.scheduleNodeData.entries.elementAt(weekIndex);
-  }
+  // shortcut: every row is built up front so a tap can glide to any day; fine
+  // for one week of a watchlist, switch to slivers if the horizon grows.
+  final _scroll = ScrollController();
+  final _viewport = GlobalKey();
+  final _dayKeys = List.generate(_days, (_) => GlobalKey());
+  Timer? _clock;
+  DateTime _now = DateTime.now();
+  String? _status;
+  int _day = 0;
+  bool _gliding = false;
 
   @override
   void initState() {
     super.initState();
-    _setupCurrentDayUpdater();
-  }
-
-  void _setupCurrentDayUpdater() {
-    Future.doWhile(() => Future.delayed(Duration(seconds: 1), () {
-          if (mounted) {
-            _streamListener.controller
-                .add(DateTime.now().millisecondsSinceEpoch ~/ 1000);
-            return true;
-          }
-          return false;
-        }));
+    _scroll.addListener(_followScroll);
+    _clock = Timer.periodic(const Duration(seconds: 30), (_) {
+      setState(() => _now = DateTime.now());
+    });
   }
 
   @override
-  Widget build(BuildContext context) {
-    final map = widget.scheduleNodeData;
-    return CustomScrollWrapper([
-      if (widget.header != null) ...[
-        SB.lh30,
-        widget.header!(),
-      ],
-      _buildFilterHeader,
-      for (int index = 0; index < map.length; ++index) ..._weekChildren(index)
-    ]);
+  void dispose() {
+    _clock?.cancel();
+    _scroll.dispose();
+    super.dispose();
   }
 
-  List<Widget> _weekChildren(int weekIndex) {
-    final mapEntry = _mapAtIndex(weekIndex);
-    final filteredNodes = mapEntry.value.where(_filterScheduleNode).toList();
-    final itemCount = filteredNodes.where((e) => !e.currentDay).length;
+  DateTime _dateOf(int day) => DateTime(_now.year, _now.month, _now.day + day);
 
-    final dayDate = DateTime.fromMillisecondsSinceEpoch(mapEntry.key * 1000);
-    final label =
-        '${_weekdaysMap[dayDate.weekday]!.capitalize()} · ${DateFormat.yMMMd().format(dayDate)} ($itemCount)';
-    final now = DateTime.now();
-    final isToday = dayDate.year == now.year &&
-        dayDate.month == now.month &&
-        dayDate.day == now.day;
-    return [
-      SliverWrapper(
-        Accordion(
-          // Today is the inverted pill (ice ink on frost canvas, so it
-          // inverts correctly in both palettes); other days stay plain.
-          title: isToday ? _todayPill(label) : label,
-          isOpen: true,
-          titlePadding:
-              const EdgeInsets.symmetric(horizontal: 15.0, vertical: 10.0),
-          // No per-second StreamBuilder here: countdown tiles tick via
-          // their own timers and the current-time chip has its own stream
-          // (see _buildCurrentDayTile), so rebuilding the whole day each
-          // second only recreated every tile.
-          child: _buildDayContent(filteredNodes, weekIndex),
-        ),
-      ),
-    ];
+  DateTime _airs(SchduledNode node) => DateTime.fromMillisecondsSinceEpoch(
+      node.scheduleData.timestamp! * 1000);
+
+  List<SchduledNode> get _shown => widget.nodes
+      .where((n) =>
+          _status == null ||
+          (n.anime.myListStatus as MyAnimeListStatus?)?.status == _status)
+      .toList();
+
+  List<SchduledNode> _on(int day, List<SchduledNode> nodes) {
+    final date = _dateOf(day);
+    return nodes.where((n) => DateUtils.isSameDay(_airs(n), date)).toList();
   }
 
-  Widget _todayPill(String label) {
-    final palette = HiemalPalette.of(context);
-    return Container(
-      key: const ValueKey('animeCalendarTodayPill'),
-      padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 6.0),
-      decoration: BoxDecoration(
-        color: palette.ice,
-        borderRadius: HiemalShape.pill,
-      ),
-      child: Text(
-        label,
-        style: TextStyle(color: palette.frost, fontSize: 16.0),
-      ),
-    );
-  }
-
-  Widget _buildDayContent(List<SchduledNode> nodes, int weekIndex) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // Use 2 columns on larger screens (≥600px)
-        final isLargeScreen = constraints.maxWidth >= 600;
-
-        if (!isLargeScreen) {
-          // Single column layout for smaller screens
-          return Column(
-            children: nodes
-                .mapIndexed((i, n) => _buildAnimeListTile(i, n, weekIndex))
-                .toList(),
-          );
-        }
-
-        // Two column grid layout for larger screens
-        final List<Widget> rows = [];
-        for (int i = 0; i < nodes.length; i++) {
-          final node = nodes[i];
-          if (node.currentDay) {
-            // Current day tile spans full width
-            rows.add(_buildAnimeListTile(i, node, weekIndex));
-          } else {
-            // Find next non-current-day node for pairing
-            final nextIndex = i + 1;
-            if (nextIndex < nodes.length && !nodes[nextIndex].currentDay) {
-              rows.add(Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: _buildAnimeListTile(i, node, weekIndex)),
-                  Expanded(
-                      child: _buildAnimeListTile(
-                          nextIndex, nodes[nextIndex], weekIndex)),
-                ],
-              ));
-              i++; // Skip the next node since we already processed it
-            } else {
-              // Odd item, place it alone
-              rows.add(Row(
-                children: [
-                  Expanded(child: _buildAnimeListTile(i, node, weekIndex)),
-                  const Expanded(child: SizedBox.shrink()),
-                ],
-              ));
-            }
-          }
-        }
-        return Column(children: rows);
-      },
-    );
-  }
-
-  bool _filterScheduleNode(SchduledNode e) {
-    if (e.currentDay) return true;
-    // When "All" is selected, show all anime without status filtering
-    if (_isAllSelected) return true;
-    return _selectedFilters
-        .contains((e.anime.myListStatus as MyAnimeListStatus?)?.status);
-  }
-
-  Widget _buildAnimeListTile(int index, SchduledNode node, int dayIndex) {
-    if (node.currentDay) {
-      return _buildCurrentDayTile(node, index);
+  /// The ribbon follows the list: the last day whose title reached the top.
+  void _followScroll() {
+    if (_gliding) return;
+    final view = _viewport.currentContext?.findRenderObject();
+    if (view is! RenderBox) return;
+    final top = view.localToGlobal(Offset.zero).dy + 120;
+    var day = 0;
+    for (var i = 0; i < _days; i++) {
+      final box = _dayKeys[i].currentContext?.findRenderObject();
+      if (box is RenderBox && box.localToGlobal(Offset.zero).dy <= top) day = i;
     }
-    final labelSmall = Theme.of(context).textTheme.labelSmall;
-    final timestamp = node.scheduleData.timestamp!;
-    // Episode is only known from a future LiveChart entry; the MAL
-    // broadcast fallback has none, so omit the segment instead of '?'.
-    final episode = node.scheduleData.episode;
-    final epsWidget = Text(
-        episode == null
-            ? _hourMinText(timestamp)
-            : 'Episode $episode · ${_hourMinText(timestamp)}',
-        style: labelSmall);
-    final dateTime = ShadowButton(
-      onPressed: () => _showShowSnack(S.current.Show, node),
-      padding: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(3.0),
-        child: Text(_hourMinText(timestamp)),
-      ),
-    );
-    return HiemalStagger(
-      index: index.clamp(0, HiemalMotion.staggerMaxItems),
-      child: Padding(
-        padding: const EdgeInsets.all(8.0),
-        child: HiemalPressable(
-          borderRadius: HiemalShape.tile,
-          semanticLabel: node.anime.title,
-          onTap: () => gotoPage(
-              context: context,
-              newPage: ContentDetailedScreen(
-                node: node.anime,
-              )),
-          child: Material(
-          color: Colors.transparent,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              SB.w15,
-              Column(
-                mainAxisSize: MainAxisSize.min,
+    if (day != _day) {
+      HiemalHaptics.select();
+      setState(() => _day = day);
+    }
+  }
+
+  Future<void> _glideTo(int day) async {
+    HiemalHaptics.select();
+    setState(() => _day = day);
+    _gliding = true;
+    if (day == 0) {
+      await _scroll.animateTo(0,
+          duration: _glide, curve: HiemalMotion.inOut);
+    } else {
+      final target = _dayKeys[day].currentContext;
+      if (target != null) {
+        await Scrollable.ensureVisible(target,
+            duration: _glide, curve: HiemalMotion.inOut);
+      }
+    }
+    _gliding = false;
+  }
+
+  Duration get _glide => HiemalMotion.reduceMotion(context)
+      ? const Duration(milliseconds: 1)
+      : HiemalMotion.tabSwitch;
+
+  @override
+  Widget build(BuildContext context) {
+    final nodes = _shown;
+    final next = nodes.where((n) => _airs(n).isAfter(_now)).firstOrNull;
+    var index = 0;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 720),
+        child: Column(children: [
+          _ribbon(nodes),
+          Expanded(
+            child: SingleChildScrollView(
+              key: _viewport,
+              controller: _scroll,
+              padding: EdgeInsets.fromLTRB(
+                  0, 8, 0, 40 + MediaQuery.viewPaddingOf(context).bottom),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  AvatarWidget(
-                    height: 60,
-                    width: 60,
-                    url: node.anime.mainPicture!.large,
-                  ),
-                  SB.h10,
-                  dateTime
+                  _filters(),
+                  if (next == null && nodes.isEmpty)
+                    _NothingAiring(label: S.current.No_Scheduled_Notificatons),
+                  if (next != null)
+                    HiemalStagger(
+                      index: index++,
+                      beginScale: .97,
+                      child: _hero(next),
+                    ),
+                  for (var day = 0; day < _days; day++)
+                    if (_on(day, nodes) case final airing
+                        when airing.isNotEmpty) ...[
+                      _dayTitle(day, airing.length),
+                      for (final (i, node) in airing.indexed) ...[
+                        if (day == 0 &&
+                            _airs(node).isAfter(_now) &&
+                            (i == 0 || !_airs(airing[i - 1]).isAfter(_now)))
+                          _nowLine(),
+                        HiemalStagger(index: index++, child: _row(node)),
+                      ],
+                    ],
                 ],
               ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 15.0),
-                  child: Column(
-                    children: [
-                      title(
-                        node.anime.title,
-                        fontSize: 16.0,
-                        align: TextAlign.center,
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _ribbon(List<SchduledNode> nodes) {
+    final p = HiemalPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+      child: SizedBox(
+        height: 76,
+        child: LayoutBuilder(builder: (context, box) {
+          final slot = box.maxWidth / _days;
+          return Stack(children: [
+            AnimatedPositioned(
+              duration: HiemalMotion.reduceMotion(context)
+                  ? Duration.zero
+                  : HiemalMotion.large,
+              curve: HiemalMotion.enter,
+              left: slot * _day + 2,
+              top: 0,
+              bottom: 0,
+              width: slot - 4,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: p.glacier,
+                  borderRadius: HiemalShape.tile,
+                ),
+              ),
+            ),
+            Positioned.fill(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var day = 0; day < _days; day++)
+                    Expanded(
+                        child: _ribbonDay(day, _on(day, nodes).length, p)),
+                ],
+              ),
+            ),
+          ]);
+        }),
+      ),
+    );
+  }
+
+  Widget _ribbonDay(int day, int count, HiemalPalette p) {
+    final date = _dateOf(day);
+    final selected = day == _day;
+    final ink = selected
+        ? p.frost
+        : count == 0
+            ? p.rimeStrong
+            : p.glacier;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '${DateFormat.MMMEd().format(date)}, $count',
+      excludeSemantics: true,
+      child: HiemalPressScale(
+        scale: .9,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: count == 0 && day != 0 ? null : () => _glideTo(day),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: AnimatedDefaultTextStyle(
+              duration: HiemalMotion.standard,
+              style: TextStyle(fontFamily: 'Geist', color: ink),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Text(DateFormat.E().format(date),
+                    style: const TextStyle(
+                        fontSize: 11, fontWeight: FontWeight.w500)),
+                const SizedBox(height: 2),
+                Text('${date.day}',
+                    style: const TextStyle(
+                        fontSize: 19, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                // One dot per episode, up to three.
+                SizedBox(
+                  height: 5,
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    for (var i = 0; i < count.clamp(0, 3); i++)
+                      Container(
+                        width: 4,
+                        height: 4,
+                        margin: const EdgeInsets.symmetric(horizontal: 1.5),
+                        decoration:
+                            BoxDecoration(color: ink, shape: BoxShape.circle),
                       ),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.all(4.0),
-                              child: CountDownWidget(
-                                timestamp: timestamp,
-                                elevation: 0,
-                                prefix: epsWidget,
-                                style: labelSmall,
-                              ),
-                            ),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _filters() {
+    final p = HiemalPalette.of(context);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      child: Row(children: [
+        for (final (status, label) in [
+          (null, S.current.All),
+          ('watching', S.current.Watching),
+          ('plan_to_watch', S.current.Plan_To_Watch),
+        ])
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: HiemalPressable(
+              onTap: () => setState(() => _status = status),
+              child: AnimatedContainer(
+                duration: HiemalMotion.standard,
+                curve: HiemalMotion.air,
+                constraints: const BoxConstraints(minHeight: 40),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+                decoration: BoxDecoration(
+                  color: _status == status ? p.snowbank : Colors.transparent,
+                  borderRadius: HiemalShape.pill,
+                  border: Border.all(
+                      color: _status == status ? p.glacier : p.rime),
+                ),
+                child: Text(label,
+                    style: TextStyle(
+                        fontFamily: 'Geist',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: _status == status ? p.glacier : p.flurry)),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  Widget _hero(SchduledNode node) {
+    final p = HiemalPalette.of(context);
+    final url = _urlOf(node);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: HiemalPressScale(
+        tilt: true,
+        child: Material(
+          color: p.drift,
+          shape: RoundedRectangleBorder(
+            borderRadius: HiemalShape.card,
+            side: BorderSide(color: p.rime),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(children: [
+            if (url != null && !PerfMode.potato)
+              Positioned.fill(
+                child: RepaintBoundary(
+                  child: Stack(fit: StackFit.expand, children: [
+                    ImageFiltered(
+                      imageFilter:
+                          ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                      child: CachedNetworkImage(
+                        imageUrl: url,
+                        memCacheWidth: 160,
+                        fit: BoxFit.cover,
+                        errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                      ),
+                    ),
+                    ColoredBox(color: p.frost.withValues(alpha: .62)),
+                  ]),
+                ),
+              ),
+            InkWell(
+              onTap: () => _open(node),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        CountDownWidget(
+                          key: ValueKey(node.scheduleData.timestamp),
+                          timestamp: node.scheduleData.timestamp!,
+                          customTimer: (t) => _countdown(t, p),
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          node.anime.title ?? '',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'Geist',
+                            fontSize: 17,
+                            height: 1.2,
+                            fontWeight: FontWeight.w700,
+                            color: p.glacier,
                           ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          [
+                            if (node.scheduleData.episode != null)
+                              'Episode ${node.scheduleData.episode}',
+                            '${DateFormat.E().format(_airs(node))} ${_time(node)}',
+                          ].join('  \u00b7  '),
+                          style: _meta(p),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  _poster(node, 96, 144, HiemalShape.tile),
+                ]),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  /// The two largest units, big, so the wait reads at a glance.
+  Widget _countdown(CWTime t, HiemalPalette p) {
+    final parts = [
+      if (t.days > 0) (t.days, 'd'),
+      if (t.days > 0 || t.hours > 0) (t.hours, 'h'),
+      if (t.days == 0) (t.minutes, 'm'),
+      if (t.days == 0 && t.hours == 0) (t.seconds, 's'),
+    ];
+    final big = TextStyle(
+      fontFamily: 'Poppins',
+      fontSize: 42,
+      height: 1.05,
+      letterSpacing: -1.6,
+      fontWeight: FontWeight.w700,
+      color: p.glacier,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: t.timerOver
+          ? Text('on air', style: big)
+          : Text.rich(TextSpan(children: [
+              for (final (value, unit) in parts) ...[
+                TextSpan(text: '$value', style: big),
+                TextSpan(
+                    text: '$unit ',
+                    style: big.copyWith(
+                        fontSize: 20, letterSpacing: 0, color: p.flurry)),
+              ],
+            ])),
+    );
+  }
+
+  Widget _dayTitle(int day, int count) {
+    final p = HiemalPalette.of(context);
+    final date = _dateOf(day);
+    final name = DateFormat.EEEE().format(date);
+    return Padding(
+      key: _dayKeys[day],
+      padding: const EdgeInsets.fromLTRB(16, 26, 16, 10),
+      child: Row(children: [
+        if (day == 0)
+          Container(
+            key: const ValueKey('animeCalendarTodayPill'),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+            decoration: BoxDecoration(
+              color: p.ice,
+              borderRadius: HiemalShape.pill,
+            ),
+            child: Text(name,
+                style: TextStyle(
+                    fontFamily: 'Geist',
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: p.frost)),
+          )
+        else
+          Text(name,
+              style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 22,
+                  letterSpacing: -.6,
+                  fontWeight: FontWeight.w700,
+                  color: p.glacier)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(DateFormat.MMMd().format(date), style: _meta(p)),
+        ),
+        Text('$count', style: _meta(p)),
+      ]),
+    );
+  }
+
+  Widget _nowLine() {
+    final p = HiemalPalette.of(context);
+    return SizedBox(
+      height: 26,
+      child: Row(children: [
+        SizedBox(
+          width: _railX - 8,
+          child: Text(
+            DateFormat.Hm().format(_now),
+            textAlign: TextAlign.center,
+            style: _meta(p).copyWith(
+                color: p.glacier, fontWeight: FontWeight.w700),
+          ),
+        ),
+        _NowDot(color: p.ice),
+        Expanded(
+          child: Container(
+            height: 1.5,
+            margin: const EdgeInsets.only(right: 16),
+            color: p.ice,
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _row(SchduledNode node) {
+    final p = HiemalPalette.of(context);
+    final aired = !_airs(node).isAfter(_now);
+    return Opacity(
+      opacity: aired ? .45 : 1,
+      child: CustomPaint(
+        painter: _RailPainter(p, x: _railX, aired: aired),
+        child: Row(children: [
+          SizedBox(
+            width: _railX - 8,
+            child: Text(
+              _time(node),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Geist',
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: p.glacier,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+          const SizedBox(width: 24),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(0, 5, 16, 5),
+              child: HiemalPressScale(
+                child: Material(
+                  color: p.drift,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: HiemalShape.tile,
+                    side: BorderSide(color: p.rime),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    onTap: () => _open(node),
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Row(children: [
+                        _poster(node, 58, 84,
+                            const BorderRadius.all(Radius.circular(15))),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                node.anime.title ?? '',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'Geist',
+                                  fontSize: 15,
+                                  height: 1.2,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.glacier,
+                                ),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                [
+                                  // Unknown for the MAL broadcast fallback.
+                                  if (node.scheduleData.episode != null)
+                                    'Episode ${node.scheduleData.episode}',
+                                  aired ? 'aired' : _wait(node),
+                                ].join('  \u00b7  '),
+                                style: _meta(p),
+                              ),
+                            ],
+                          ),
+                        ),
+                        if (!aired)
                           IconButton(
-                            icon: Icon(Icons.add_alert),
+                            tooltip: S.current.Add_To_Calendar_Prompt,
+                            icon: Icon(Icons.edit_calendar_outlined,
+                                size: 20, color: p.flurry),
                             onPressed: () => _addToCalendar(node),
                           ),
-                        ],
-                      ),
-                    ],
+                      ]),
+                    ),
                   ),
                 ),
-              )
-            ],
-          ),
-        ),
-      ),
-      ),
-    );
-  }
-
-  Widget get _buildFilterHeader {
-    return SliverWrapper(
-      // Filter strip sits in the frost fade: solid behind the chips,
-      // dissolving into the list below (see HiemalFadeStrip.pinnedBar).
-      HiemalFadeStrip.pinnedBar(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 5),
-          child: Row(
-          children: _filters
-              .map(
-                (e) => Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 7.0),
-                  child: _buildFilter(e),
-                ),
-              )
-              .toList(),
-        ),
-        ),
-      ),
-    );
-  }
-
-  Padding _buildFilter(_Filter filter) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: PlainButton(
-        child: filter.isApplied
-            ? iconAndText(Icons.close, filter.displayText)
-            : title(filter.displayText, fontSize: 12),
-        onPressed: () {
-          if (mounted)
-            setState(() {
-              if (filter.isAll) {
-                // When "All" is toggled on, disable other filters
-                filter.isApplied = !filter.isApplied;
-                if (filter.isApplied) {
-                  for (final f in _filters) {
-                    if (!f.isAll) f.isApplied = false;
-                  }
-                }
-              } else {
-                // When a specific filter is toggled
-                filter.isApplied = !filter.isApplied;
-                // If user disabled all specific filters, enable "All"
-                final anySpecificApplied =
-                    _filters.any((f) => !f.isAll && f.isApplied);
-                final allFilter = _filters.firstWhere((f) => f.isAll);
-                if (!anySpecificApplied) {
-                  allFilter.isApplied = true;
-                } else {
-                  // If a specific filter is enabled, disable "All"
-                  allFilter.isApplied = false;
-                }
-              }
-            });
-        },
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        shape: btnBorder(context),
-      ),
-    );
-  }
-
-  Widget _buildCurrentDayTile(SchduledNode node, int index) {
-    return StreamBuilder<int>(
-        stream: _streamListener.stream,
-        builder: (context, snapshot) {
-          node.scheduleData.timestamp =
-              snapshot.data ?? node.scheduleData.timestamp;
-          // Recomputed per tick (was recomputed by the whole-day rebuild):
-          // the tapped next show must not go stale between rebuilds.
-          final freshNextNode = _getNextClosestNode(node);
-          return Container(
-            height: 50.0,
-            padding: const EdgeInsets.symmetric(horizontal: 25.0),
-            child: Stack(
-              children: [
-                Center(
-                  child: Divider(thickness: 2),
-                ),
-                Center(
-                  child: ToolTipButton(
-                    message: '',
-                    onTap: () {
-                      if (freshNextNode != null) {
-                        _showShowSnack(S.current.NextShow, freshNextNode);
-                      }
-                    },
-                    padding: EdgeInsets.zero,
-                    child: _currentTime(node),
-                  ),
-                ),
-              ],
-            ),
-          );
-        });
-  }
-
-  void _showShowSnack(String message, SchduledNode nextNode) {
-    final timestamp = _timeStampText(nextNode.scheduleData.timestamp!);
-    String nextShowMsg =
-        '$message: ${nextNode.anime.title} at ${timestamp.join(' ')}';
-    showSnackBar(Text(nextShowMsg));
-  }
-
-  Widget _currentTime(SchduledNode node) {
-    final texts = _timeStampText(node.scheduleData.timestamp!);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 5.0),
-        child: RichText(
-            text: TextSpan(children: [
-          TextSpan(
-            text: texts[0],
-            style: TextStyle(
-              fontSize: 16.0,
+              ),
             ),
           ),
-          TextSpan(
-            text: ' (${texts[1]})',
-            style: TextStyle(
-              fontSize: 10.0,
-              color:
-                  Theme.of(context).textTheme.bodyLarge?.color?.withOpacity(.7),
-            ),
-          ),
-        ])),
+        ]),
       ),
     );
   }
 
-  List<String> _timeStampText(int stamp) {
-    final timestamp = DateTime.fromMillisecondsSinceEpoch(stamp * 1000);
-    String hourMinText = _hourMinText(stamp);
-    String timezoneText =
-        '${timestamp.timeZoneName} ${timestamp.timeZoneOffset.isNegative ? '-' : '+'}${timestamp.timeZoneOffset.inHours}:${timestamp.timeZoneOffset.inMinutes.remainder(60).toString().padLeft(2, '0')}';
-    return [hourMinText, timezoneText];
+  Widget _poster(
+      SchduledNode node, double width, double height, BorderRadius radius) {
+    final p = HiemalPalette.of(context);
+    final url = _urlOf(node);
+    return ClipRRect(
+      borderRadius: radius,
+      child: Container(
+        width: width,
+        height: height,
+        color: p.snowbank,
+        child: url == null
+            ? Icon(Icons.ac_unit_rounded, size: 20, color: p.rimeStrong)
+            : CachedNetworkImage(
+                imageUrl: url,
+                memCacheWidth: decodeWidthFor(context, width: width),
+                fit: BoxFit.cover,
+                fadeInDuration: HiemalMotion.standard,
+                errorWidget: (_, __, ___) =>
+                    Icon(Icons.ac_unit_rounded, size: 20, color: p.rimeStrong),
+              ),
+      ),
+    );
   }
 
-  String _hourMinText(int stamp) {
-    final timestamp = DateTime.fromMillisecondsSinceEpoch(stamp * 1000);
-    return '${timestamp.hour.toString().padLeft(2, '0')}:${timestamp.minute.toString().padLeft(2, '0')}';
+  String? _urlOf(SchduledNode node) {
+    final url = node.anime.mainPicture?.large ?? node.anime.mainPicture?.medium;
+    return url == null || url.isEmpty ? null : url;
   }
 
-  SchduledNode? _getNextClosestNode(SchduledNode node) {
-    var list = widget.scheduleNodeData.values.flattened
-        .where(_filterScheduleNode)
-        .toList();
-    list.sort((a, b) => a.scheduleData.timestamp! - b.scheduleData.timestamp!);
-    final index = list.indexOf(node);
-    return list.tryAt(index + 1);
+  TextStyle _meta(HiemalPalette p) => TextStyle(
+      fontFamily: 'Geist',
+      fontSize: 13,
+      fontWeight: FontWeight.w500,
+      color: p.flurry);
+
+  String _time(SchduledNode node) => DateFormat.Hm().format(_airs(node));
+
+  String _wait(SchduledNode node) {
+    final left = _airs(node).difference(_now);
+    if (left.inDays > 0) return 'in ${left.inDays}d ${left.inHours % 24}h';
+    if (left.inHours > 0) return 'in ${left.inHours}h ${left.inMinutes % 60}m';
+    return 'in ${left.inMinutes + 1}m';
   }
 
+  void _open(SchduledNode node) => gotoPage(
+      context: context, newPage: ContentDetailedScreen(node: node.anime));
   void _addToCalendar(SchduledNode node) {
     _showAddToCalendarSheet(node);
   }
@@ -1001,6 +1093,117 @@ class __ScheduleCustomListState extends State<_ScheduleCustomList> {
   }
 }
 
+/// The vertical line episodes hang on, with a stop per episode.
+class _RailPainter extends CustomPainter {
+  const _RailPainter(this.palette, {required this.x, required this.aired});
+
+  final HiemalPalette palette;
+  final double x;
+  final bool aired;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawLine(
+        Offset(x, 0),
+        Offset(x, size.height),
+        Paint()
+          ..color = palette.rime
+          ..strokeWidth = 1.5);
+    final stop = Offset(x, size.height / 2);
+    canvas.drawCircle(stop, 5, Paint()..color = palette.frost);
+    canvas.drawCircle(
+        stop,
+        4,
+        Paint()
+          ..color = aired ? palette.rimeStrong : palette.glacier
+          ..style = aired ? PaintingStyle.fill : PaintingStyle.stroke
+          ..strokeWidth = 1.5);
+  }
+
+  @override
+  bool shouldRepaint(_RailPainter old) =>
+      old.palette != palette || old.aired != aired;
+}
+
+/// Breathes on the timeline to say "you are here".
+class _NowDot extends StatefulWidget {
+  const _NowDot({required this.color});
+
+  final Color color;
+
+  @override
+  State<_NowDot> createState() => _NowDotState();
+}
+
+class _NowDotState extends State<_NowDot> with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 2200));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (HiemalMotion.reduceMotion(context)) {
+      _pulse.stop();
+    } else if (!_pulse.isAnimating) {
+      _pulse.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => RepaintBoundary(
+        child: SizedBox.square(
+          dimension: 16,
+          child: Stack(alignment: Alignment.center, children: [
+            FadeTransition(
+              opacity: Tween<double>(begin: .5, end: 0).animate(_pulse),
+              child: ScaleTransition(
+                scale: Tween<double>(begin: .4, end: 1.5).animate(
+                    CurvedAnimation(parent: _pulse, curve: HiemalMotion.enter)),
+                child: _dot(16),
+              ),
+            ),
+            _dot(9),
+          ]),
+        ),
+      );
+
+  Widget _dot(double size) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle),
+      );
+}
+
+class _NothingAiring extends StatelessWidget {
+  const _NothingAiring({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = HiemalPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 72),
+      child: Column(children: [
+        Icon(Icons.ac_unit_rounded, size: 44, color: p.rimeStrong),
+        const SizedBox(height: 16),
+        Text(label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+                fontFamily: 'Geist',
+                fontSize: 16,
+                fontWeight: FontWeight.w500,
+                color: p.flurry)),
+      ]),
+    );
+  }
+}
 class _AddToCalendarSheetContent extends StatefulWidget {
   final String animeTitle;
   final DateTime startDate;
