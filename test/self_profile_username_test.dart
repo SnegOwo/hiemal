@@ -22,6 +22,7 @@ void main() {
     );
     await S.load(const Locale('en'));
     user = User.fromJson({});
+    user.status = AuthStatus.AUTHENTICATED;
 
     final urls = <String>[];
     await tester.runAsync(() => http.runWithClient(() async {
@@ -51,5 +52,41 @@ void main() {
 
     expect(urls.where((u) => u.contains('users//')), isEmpty);
     expect(urls.any((u) => u.contains('users/tester/')), isTrue);
+  });
+
+  testWidgets('signed out, the profile tab offers sign-in, then the profile',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    dotenv.testLoad(
+      fileInput: 'MAL_CLIENT_ID=test\nAPP_CONFIG_URL=https://config.test',
+    );
+    await S.load(const Locale('en'));
+    user = User.fromJson({});
+
+    await tester.runAsync(() => http.runWithClient(() async {
+          Future<void> settle() async {
+            for (var i = 0; i < 10; i++) {
+              await Future<void>.delayed(const Duration(milliseconds: 50));
+              await tester.pump(const Duration(milliseconds: 50));
+            }
+          }
+
+          await tester.pumpWidget(MaterialApp(
+            localizationsDelegates: const [S.delegate],
+            supportedLocales: S.delegate.supportedLocales,
+            home: const UserPopSlideOpenPage(isSelf: true, isFullScreen: true),
+          ));
+          await settle();
+          expect(find.text(S.current.Tap_to_Sign_In), findsOneWidget);
+          expect(find.text(S.current.Error_Loading_Content), findsNothing);
+
+          user.status = AuthStatus.AUTHENTICATED;
+          // ignore: invalid_use_of_protected_member, invalid_use_of_visible_for_testing_member
+          user.notifyListeners();
+          await settle();
+          expect(find.text(S.current.Tap_to_Sign_In), findsNothing);
+        }, () => MockClient((_) async => http.Response('{}', 404))));
+    tester.takeException();
   });
 }

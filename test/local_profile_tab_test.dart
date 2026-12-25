@@ -47,6 +47,7 @@ void main() {
   // error banner instead of spinning forever.
   testWidgets('hanging MAL profile times out to error, not spinner',
       (tester) async {
+    user.status = AuthStatus.AUTHENTICATED;
     UserProfService.i.userProf = Completer<UserProf?>().future;
     await http.runWithClient(() async {
       await tester.pumpWidget(_host());

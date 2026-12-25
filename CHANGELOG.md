@@ -26,6 +26,8 @@ project.
 
 - The detail page no longer jumps back to the first tab, or rebuilds
   finished sections, while the rest of the page loads.
+- The Profile tab invites you to sign in instead of showing an error when
+  signed out.
 - The profile chart stops rotating under reduced motion and Potato Mode, and
   while its page is hidden.
 

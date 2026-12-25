@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:hiemal/widgets/user/signinpage.dart';
 import 'package:hiemal/api/account_provider.dart';
 import 'package:hiemal/api/auth/auth.dart';
 import 'package:hiemal/api/maluser.dart';
@@ -219,6 +220,12 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
     }
   }
 
+  void _onSignInChange() {
+    if (!mounted) return;
+    if (user.status == AuthStatus.AUTHENTICATED) _startProfileFuture();
+    setState(() {});
+  }
+
   Future<String?> _getProfileImageUrlFuture(int? id) async {
     if (id == null) {
       return Future.value(null);
@@ -234,6 +241,9 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
     }
     if (_localPending && !_profileFailed) {
       return Scaffold(body: loadingBelowText());
+    }
+    if (widget.isSelf && user.status != AuthStatus.AUTHENTICATED) {
+      return Scaffold(body: SigninWidget(update: _onSignInChange));
     }
     if (widget.isFullScreen) {
       return Scaffold(
