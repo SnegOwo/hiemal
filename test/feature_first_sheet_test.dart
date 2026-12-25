@@ -36,14 +36,8 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byType(SingleChildScrollView), findsNothing);
       expect(find.byType(ListView), findsNothing);
-      // Every page has to fit, down to the choices at the end.
-      while (find.text('next').evaluate().isNotEmpty) {
-        await tester.tap(find.text('next'));
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-        expect(find.text('next').evaluate().length +
-            find.text('got it').evaluate().length, 1);
-      }
+      // One card, one button.
+      expect(find.text('next'), findsNothing);
       expect(find.text('got it').hitTestable(), findsOneWidget);
     });
   }
