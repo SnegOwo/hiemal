@@ -115,19 +115,15 @@ class _IntroTryCardState extends State<IntroTryCard> {
             ),
           ]),
         ),
-        const SizedBox(height: 10),
-        AnimatedSwitcher(
+        // The room is always kept, so nothing jumps.
+        AnimatedOpacity(
+          opacity: _done ? 1 : 0,
           duration: time,
-          child: Text(
-            switch (_total - _watched) {
-              3 => 'go on, press it.',
-              2 => 'see? easy.',
-              1 => 'one more...',
-              _ => 'finished! only took her ten years.',
-            },
-            key: ValueKey(_watched),
-            textAlign: TextAlign.center,
-            style: text(14, FontWeight.w500, p.flurry),
+          child: Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Text('only took her ten years.',
+                textAlign: TextAlign.center,
+                style: text(14, FontWeight.w500, p.flurry)),
           ),
         ),
         const SizedBox(height: 6),

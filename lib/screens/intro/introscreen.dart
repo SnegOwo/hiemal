@@ -604,7 +604,7 @@ class _IntroScreenState extends State<IntroScreen>
     return _pageBody(scheme, [
       _bigTitle('try it.', scheme),
       const SizedBox(height: 10),
-      _subtitle('watched an episode? one tap, done.', scheme),
+      _subtitle('tap +1 when you watch an episode.', scheme),
       const SizedBox(height: 22),
       const IntroTryCard(),
     ]);
@@ -1065,6 +1065,23 @@ class _IntroScreenState extends State<IntroScreen>
     );
   }
 
+  /// Whoever is about to use the app, or the app itself when nobody is in.
+  Widget _readyFace(HiemalPalette scheme) {
+    final picture = _isPrivate ? _pickedPicture : _profile?.picture;
+    final ImageProvider? image = picture != null
+        ? (_isPrivate ? FileImage(File(picture)) : NetworkImage(picture))
+            as ImageProvider
+        : (_isPrivate ? null : appLogoImage);
+    return CircleAvatar(
+      radius: 52,
+      backgroundColor: scheme.snowbank,
+      foregroundImage: image,
+      child: _isPrivate
+          ? Icon(_avatarIcon(_avatar), size: 46, color: scheme.glacier)
+          : null,
+    );
+  }
+
   Widget _readyPage(HiemalPalette scheme) {
     return _pageBody(scheme, [
       Stack(clipBehavior: Clip.none, children: [
@@ -1098,15 +1115,7 @@ class _IntroScreenState extends State<IntroScreen>
                 : 1.15 - 0.15 * Curves.easeOut.transform((raw - 0.55) / 0.45);
             return Transform.scale(
               scale: scale,
-              child: Container(
-                width: 86,
-                height: 86,
-                decoration: BoxDecoration(
-                  color: scheme.ice,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(Icons.check_rounded, size: 46, color: scheme.frost),
-              ),
+              child: _readyFace(scheme),
             );
           },
         ),
@@ -1126,39 +1135,6 @@ class _IntroScreenState extends State<IntroScreen>
               scheme),
           0.18,
           0.72),
-      const SizedBox(height: 26),
-      _celebrateSlide(
-          _HiemalCard(
-            scheme: scheme,
-            child: !_isPrivate && _isConnected
-                ? _connectedCard(scheme)
-                : Row(
-              children: [
-                Icon(
-                    _isPrivate
-                        ? Icons.sd_card_rounded
-                        : Icons.cloud_off_rounded,
-                    color: scheme.glacier),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                      _isPrivate
-                          ? '${S.current.intro_local_profile} - ${LocalProfileService.i.profile?['name'] ?? ''}'
-                          : (_connectProvider == AccountProvider.anilist
-                              ? 'anilist - not connected'
-                              : S.current.intro_ready_mal_not_connected),
-                      style: TextStyle(
-                        fontFamily: 'Geist',
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500,
-                        color: scheme.glacier,
-                      )),
-                ),
-              ],
-            ),
-          ),
-          0.35,
-          0.95),
     ]);
   }
 }
@@ -1185,30 +1161,6 @@ class _SnowFieldPainter extends CustomPainter {
     );
   });
 
-  // A few twinkling 4-point stars drifting with the snow on every page.
-  static final _stars = List.generate(10, (i) {
-    final random = Random(i * 13 + 5);
-    return (
-      x: random.nextDouble(),
-      y: random.nextDouble(),
-      radius: 3.5 + random.nextDouble() * 3.5,
-      phase: random.nextDouble(),
-      speed: 0.6 + random.nextDouble() * 0.6,
-    );
-  });
-
-  static Path _star(Offset c, double r) {
-    final p = Path();
-    for (var i = 0; i < 8; i++) {
-      final a = -pi / 2 + i * pi / 4;
-      final rad = i.isEven ? r : r * 0.18;
-      final pt = c + Offset(cos(a) * rad, sin(a) * rad);
-      i == 0 ? p.moveTo(pt.dx, pt.dy) : p.lineTo(pt.dx, pt.dy);
-    }
-    p.close();
-    return p;
-  }
-
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint();
@@ -1219,18 +1171,6 @@ class _SnowFieldPainter extends CustomPainter {
       canvas.drawCircle(
           Offset(x * size.width, y * size.height), flake.radius, paint);
     }
-    for (final star in _stars) {
-      final x = (star.x - drift.value * 0.5) % 1;
-      final y = (star.y + drift.value * star.speed) % 1;
-      // ~2.25s twinkle cycle off the slow drift clock.
-      final tw = 0.5 + 0.5 * sin((drift.value * 40 + star.phase) * 2 * pi);
-      final alpha = 0.3 + 0.55 * tw;
-      paint.color = color.withValues(alpha: alpha.clamp(0.0, 1.0));
-      canvas.drawPath(
-          _star(Offset(x * size.width, y * size.height),
-              star.radius * (0.75 + 0.4 * tw)),
-          paint);
-    }
   }
 
   @override
@@ -1238,8 +1178,7 @@ class _SnowFieldPainter extends CustomPainter {
       oldDelegate.color != color || oldDelegate.drift != drift;
 }
 
-/// One-shot snow burst radiating from the check mark: 36 particles (some
-/// tiny stars) fly out ease-out, droop with gravity, and fade, inside an
+/// One-shot snow burst radiating from the picture: 36 flakes fly out ease-out, droop with gravity, and fade, inside an
 /// expanding ring pulse. Invisible at t>=1 / under reduce-motion (t forced 1).
 class _SnowBurstPainter extends CustomPainter {
   _SnowBurstPainter(this.color, this.t);
@@ -1254,21 +1193,8 @@ class _SnowBurstPainter extends CustomPainter {
       dist: 45 + random.nextDouble() * 85,
       radius: 1.6 + random.nextDouble() * 2.6,
       drop: 25 + random.nextDouble() * 55,
-      star: i % 5 == 0,
     );
   });
-
-  static Path _star(Offset c, double r) {
-    final p = Path();
-    for (var i = 0; i < 8; i++) {
-      final a = -pi / 2 + i * pi / 4;
-      final rad = i.isEven ? r : r * 0.18;
-      final pt = c + Offset(cos(a) * rad, sin(a) * rad);
-      i == 0 ? p.moveTo(pt.dx, pt.dy) : p.lineTo(pt.dx, pt.dy);
-    }
-    p.close();
-    return p;
-  }
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1288,11 +1214,7 @@ class _SnowBurstPainter extends CustomPainter {
       final pos = center +
           Offset(cos(p.angle), sin(p.angle)) * (p.dist * eased) +
           Offset(0, p.drop * tc * tc);
-      if (p.star) {
-        canvas.drawPath(_star(pos, p.radius * 2.4), paint);
-      } else {
-        canvas.drawCircle(pos, p.radius, paint);
-      }
+      canvas.drawCircle(pos, p.radius, paint);
     }
   }
 
