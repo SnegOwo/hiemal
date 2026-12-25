@@ -147,7 +147,7 @@ void main() {
             theme: ThemeData(brightness: Brightness.dark),
             localizationsDelegates: const [S.delegate],
             supportedLocales: S.delegate.supportedLocales,
-            home: const UserPopSlideOpenPage(isSelf: true, isFullScreen: true),
+            home: const UserPopSlideOpenPage(isSelf: true),
           ));
           for (var i = 0; i < 30; i++) {
             await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -611,7 +611,7 @@ void main() {
             localizationsDelegates: const [S.delegate],
             supportedLocales: S.delegate.supportedLocales,
             home: const UserPopSlideOpenPage(
-                isSelf: false, username: 'friendname', isFullScreen: true),
+                isSelf: false, username: 'friendname'),
           ));
           for (var i = 0; i < 30; i++) {
             await Future<void>.delayed(const Duration(milliseconds: 50));

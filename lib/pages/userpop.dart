@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' show max, min;
+import 'dart:ui' show lerpDouble;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:hiemal/widgets/user/signinpage.dart';
@@ -33,15 +35,11 @@ class UserPopSlideOpenPage extends StatefulWidget {
   final VoidCallback? onUiChange;
   final String? username;
   final bool isSelf;
-  final bool isFullScreen;
-  final bool showCloseBtn;
   const UserPopSlideOpenPage({
     super.key,
     this.onUiChange,
     this.username,
     required this.isSelf,
-    this.isFullScreen = false,
-    this.showCloseBtn = true,
   });
 
   @override
@@ -50,7 +48,6 @@ class UserPopSlideOpenPage extends StatefulWidget {
 
 class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
     with TickerProviderStateMixin {
-  bool _isFullScreen = false;
   StreamListener<bool> _imageListener = StreamListener(false);
   late String _bgImageRefKey;
   late PageController _pageController;
@@ -66,8 +63,6 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
       ...tabs,
     ];
   }
-  DraggableScrollableController _draggableScrollableController =
-      DraggableScrollableController();
   late bool isSelf;
   late Future<UserProf?> _userProfFuture;
   bool _profileFailed = false;
@@ -82,6 +77,47 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
   // so their drags never move the outer offset; collapse is driven from
   // their scroll notifications instead (see _customScrollView).
   final ValueNotifier<double> _collapseScroll = ValueNotifier<double>(0);
+
+  // How far each tab was scrolled, so coming back to one opens or folds the
+  // header to match it.
+  final Map<int, double> _offsets = {};
+  double _foldFrom = 0;
+  double _foldTo = 0;
+  late final AnimationController _fold = AnimationController(
+      vsync: this, duration: HiemalMotion.standard)
+    ..addListener(() => _collapseScroll.value = lerpDouble(
+        _foldFrom, _foldTo, HiemalMotion.air.transform(_fold.value))!);
+
+  void _foldFor(int tab) {
+    _foldFrom = _collapseScroll.value;
+    _foldTo = (_offsets[tab] ?? 0).clamp(0.0, _collapseDistance);
+    if (HiemalMotion.reduceMotion(context)) {
+      _collapseScroll.value = _foldTo;
+    } else if (_foldFrom != _foldTo) {
+      _fold.forward(from: 0);
+    }
+  }
+
+  /// The header follows the list one to one while both agree. After a change
+  /// of list they may not: then it only ever folds going down and only opens
+  /// near the top, without jumping.
+  void _follow(double pixels, double delta) {
+    _fold.stop();
+    final at = pixels.clamp(0.0, _collapseDistance);
+    final before = (pixels - delta).clamp(0.0, _collapseDistance);
+    final now = _collapseScroll.value;
+    final double next;
+    if ((now - before).abs() < 1.5) {
+      // Whole pixels only: the header rebuilds for every change.
+      if ((at - now).abs() < 1 && at > 0 && at < _collapseDistance) return;
+      next = at;
+    } else if (delta > 0) {
+      next = max(now, min(at, now + delta));
+    } else {
+      next = now > at ? max(at, now + 3 * delta) : now;
+    }
+    _collapseScroll.value = next.clamp(0.0, _collapseDistance);
+  }
 
   // Breathing pulse on the expanded header avatar only (mini stays static):
   // scale 1.0 <-> 1.03, 2.4s easeInOut, repeat-reverse. Transform only.
@@ -130,7 +166,6 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
     _bgImageRefKey = MalAuth.codeChallenge(10);
     _pageController = PageController(initialPage: 0);
     _pageListner = StreamListener(0);
-    _isFullScreen = widget.isFullScreen;
     super.initState();
     _collapseScroll.addListener(_syncAvatarPulse);
   }
@@ -161,7 +196,7 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
   @override
   void dispose() {
     _profileTimer?.cancel();
-    _draggableScrollableController.dispose();
+    _fold.dispose();
     _fullScreenScrollController.dispose();
     _pageController.dispose();
     _pageListner.dispose();
@@ -246,44 +281,7 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
     if (widget.isSelf && user.status != AuthStatus.AUTHENTICATED) {
       return Scaffold(body: SigninWidget(update: _onSignInChange));
     }
-    if (widget.isFullScreen) {
-      return Scaffold(
-        body: _customScrollView(_fullScreenScrollController),
-      );
-    }
-    return NotificationListener<DraggableScrollableNotification>(
-      onNotification: (notification) {
-        final bool isSheetFullScreen = notification.extent >= 0.99;
-        if (_isFullScreen != isSheetFullScreen) {
-          setState(() {
-            _isFullScreen = isSheetFullScreen;
-          });
-        }
-        return true;
-      },
-      child: DraggableScrollableSheet(
-        // Friend List tab nests its own tab bar + 60px list padding inside
-        // the body sliver; below ~0.9 the 180px header + tabs starve that
-        // body to a few px on phone heights (black empty sheet).
-        initialChildSize: isSelf ? 0.5 : 0.92,
-        minChildSize: 0.5,
-        maxChildSize: 1.0,
-        expand: false,
-        shouldCloseOnMinExtent: true,
-        controller: _draggableScrollableController,
-        builder: (BuildContext context, ScrollController scrollController) {
-          return Material(
-            borderRadius: _isFullScreen
-                ? BorderRadius.zero
-                : BorderRadius.only(
-                    topLeft: Radius.circular(32.0),
-                    topRight: Radius.circular(32.0),
-                  ),
-            child: _customScrollView(scrollController),
-          );
-        },
-      ),
-    );
+    return Scaffold(body: _customScrollView(_fullScreenScrollController));
   }
 
   // Collapsing header geometry: 176dp banner/flexible area + the pinned
@@ -309,6 +307,8 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
     // collapse is driven by shrinking expandedHeight from their offset.
     return NotificationListener<ScrollNotification>(
       onNotification: (notification) {
+        // Swiping between tabs scrolls too, but not the page.
+        if (notification.metrics.axis != Axis.vertical) return false;
         if (notification is ScrollStartNotification) {
           _scrolling = true;
           _syncAvatarPulse();
@@ -318,12 +318,13 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
         }
         if (notification.depth >= 1) {
           if (notification is ScrollUpdateNotification) {
-            // Quantize to 1px: sub-pixel scroll ticks otherwise rebuild the
-            // whole collapsing header per tick for an invisible move.
-            final v = notification.metrics.pixels.clamp(0.0, double.infinity);
-            if ((v - _collapseScroll.value).abs() >= 1.0) {
-              _collapseScroll.value = v;
-            }
+            _offsets[_currentPage.value] = notification.metrics.pixels;
+            _follow(
+                notification.metrics.pixels, notification.scrollDelta ?? 0);
+          } else if (notification is OverscrollNotification &&
+              notification.overscroll < 0) {
+            // Pulling a list that is already at its top opens the header.
+            _follow(0, notification.overscroll);
           }
         }
         return false;
@@ -340,25 +341,9 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
                     builder: (context, innerScroll, _) {
                       final outerScroll =
                           constraints.scrollOffset.clamp(0.0, double.infinity);
-                      // In fullscreen the outer offset is a plain pixel
-                      // offset; in the sheet it encodes the sheet size, so
-                      // only the inner offset may drive collapse there.
-                      final scroll = widget.isFullScreen
-                          ? (outerScroll > innerScroll
-                              ? outerScroll
-                              : innerScroll)
-                          : innerScroll;
+                      final scroll = max(outerScroll, innerScroll);
                       final shrink = scroll.clamp(0.0, _collapseDistance);
-                      // Fullscreen pages sit under the status bar; the sheet
-                      // does not, so only fullscreen pays the extra top height.
-                      // Pay the status inset only when the surface actually
-                      // reaches the screen top (fullscreen, or a sheet dragged
-                      // to full extent); a partial sheet's pills/geometry use
-                      // the same inset-free space (see _dragPill), so the
-                      // expanded avatar clears them at every inset.
-                      final topExtra = (widget.isFullScreen || _isFullScreen)
-                          ? MediaQuery.viewPaddingOf(context).top
-                          : 0.0;
+                      final topExtra = MediaQuery.viewPaddingOf(context).top;
                       final bannerHeight = _bannerHeight + topExtra - shrink;
                       final palette = HiemalPalette.of(context);
                       return SliverAppBar(
@@ -382,7 +367,11 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
                           collapseMode: CollapseMode.parallax,
                           expandedTitleScale: 1.0,
                           titlePadding: EdgeInsets.only(
-                            left: 20,
+                            // Folded, the name makes room for the arrow. It
+                            // is invisible while it moves over.
+                            left: !isSelf && scroll >= _collapseDistance * .5
+                                ? 60
+                                : 20,
                             bottom: tabsHeight + 12 + 2 * _collapseT(scroll),
                           ),
                           title: _headerTitle(scroll),
@@ -420,15 +409,9 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
           // overlays scrolled cards; repeat the fade over the body top,
           // tracking the collapsing app-bar height.
           ListenableBuilder(
-            // In sheet mode the fade tracks _collapseScroll alone; merging
-            // the outer controller rebuilt it on every sheet drag too.
-            listenable: widget.isFullScreen
-                ? Listenable.merge([_collapseScroll, scrollController])
-                : _collapseScroll,
+            listenable: Listenable.merge([_collapseScroll, scrollController]),
             builder: (context, _) {
-              final topExtraNow = (widget.isFullScreen || _isFullScreen)
-                  ? MediaQuery.viewPaddingOf(context).top
-                  : 0.0;
+              final topExtraNow = MediaQuery.viewPaddingOf(context).top;
               // offset asserts a single attached position, but the inner
               // tab bodies share this controller too; read the outer
               // (first-attached) position's pixels instead.
@@ -437,17 +420,23 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
                   : scrollController.positions.length == 1
                       ? scrollController.offset
                       : scrollController.positions.first.pixels;
-              final scrollNow = widget.isFullScreen
-                  ? (outerNow > _collapseScroll.value
-                      ? outerNow
-                      : _collapseScroll.value)
-                  : _collapseScroll.value;
+              final scrollNow = max(outerNow, _collapseScroll.value);
               final shrinkNow = scrollNow.clamp(0.0, _collapseDistance);
               return HiemalBelowBarFade(
                   top: _bannerHeight + topExtraNow - shrinkNow + tabsHeight,
                   height: HiemalFadeStrip.profileTail);
             },
           ),
+          // Stays put while the header folds, so there is always a way back.
+          if (!isSelf)
+            PositionedDirectional(
+              top: MediaQuery.viewPaddingOf(context).top + 8,
+              start: 8,
+              child: BackButton(
+                key: const ValueKey('userpop-back'),
+                color: HiemalPalette.of(context).glacier,
+              ),
+            ),
         ],
       ),
     );
@@ -653,7 +642,7 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
       onPageChanged: (value) {
         _currentPage.value = value;
         _pageListner.update(value);
-        _collapseScroll.value = 0;
+        _foldFor(value);
       },
       controller: _pageController,
       itemCount: _profileHeaders.length,
@@ -705,28 +694,18 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
   // the pinned tab strip below it.
   Widget _headerBackground(
       double bannerHeight, double totalHeight, Widget child) {
-    return conditional(
-      on: !_isFullScreen,
-      parent: (child) => ClipRRect(
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(32.0),
-          topRight: Radius.circular(32.0),
+    return SizedBox(
+      height: totalHeight,
+      width: double.infinity,
+      child: Stack(children: [
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: bannerHeight,
+          child: child,
         ),
-        child: child,
-      ),
-      child: SizedBox(
-        height: totalHeight,
-        width: double.infinity,
-        child: Stack(children: [
-          Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            height: bannerHeight,
-            child: child,
-          ),
-        ]),
-      ),
+      ]),
     );
   }
 
@@ -912,20 +891,14 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        // Below the status inset only when the surface reaches the screen
-        // top; a partial sheet pays no inset here, matching the header
-        // geometry, so the pills clear the expanded avatar (see topExtra).
-        SizedBox(
-            height: ((widget.isFullScreen || _isFullScreen)
-                    ? MediaQuery.viewPaddingOf(context).top
-                    : 0.0) +
-                6),
+        SizedBox(height: MediaQuery.viewPaddingOf(context).top + 6),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              if (!isTablet)
+              if (!isSelf) const SizedBox(width: 48),
+              if (isSelf && !isTablet)
                 Flexible(
                   child: _headerPill(
                     key: const ValueKey('userpop-settings-pill'),
@@ -943,24 +916,9 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
                     },
                   ),
                 ),
-              if (!_isFullScreen && !isTablet)
-                Flexible(
-                  child: Center(
-                    child: Container(
-                      width: 40,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: HiemalPalette.of(context).flurry,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                    ),
-                  ),
-                )
-              else ...[
-                if (isSelf) Flexible(child: _profileBgEditWidget(data)),
-                if (!isSelf && prof != null && prof.id != null)
-                  Flexible(child: _reportUserWidget(prof))
-              ],
+              if (isSelf) Flexible(child: _profileBgEditWidget(data)),
+              if (!isSelf && prof != null && prof.id != null)
+                Flexible(child: _reportUserWidget(prof)),
               if (isSelf && user.hasBothAccounts && user.showAccountSwitch)
                 Flexible(
                   child: _headerPill(
@@ -968,23 +926,6 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
                     icon: Icons.swap_horiz_rounded,
                     label: 'Switch',
                     onPressed: _switchAccount,
-                  ),
-                ),
-              if (widget.showCloseBtn)
-                // 40dp box (not IconButton's 48dp): keeps the pills row at
-                // pill height so the banner can sit tighter under it.
-                SizedBox(
-                  width: 40,
-                  height: 40,
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    icon: Icon(
-                      Icons.close,
-                      weight: 25.0,
-                    ),
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                    },
                   ),
                 ),
             ],

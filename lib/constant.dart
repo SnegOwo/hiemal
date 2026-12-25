@@ -14,7 +14,6 @@ import 'package:hiemal/pages/animedetailed/videoswidget.dart';
 import 'package:hiemal/pages/userpop.dart';
 import 'package:hiemal/screens/generalsearchscreen.dart';
 import 'package:hiemal/screens/homescreen.dart';
-import 'package:hiemal/screens/user_profile.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/theme/theme.dart';
 import 'package:hiemal/theme/themedata.dart';
@@ -1477,16 +1476,9 @@ gotoAuthPage() {
 }
 
 void showUserPage({required BuildContext context, required String username}) {
-  showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
-    builder: (context) {
-      return UserPopSlideOpenPage(
-        username: username,
-        isSelf: false,
-      );
-    },
-  );
+  gotoPage(
+      context: context,
+      newPage: UserPopSlideOpenPage(username: username, isSelf: false));
 }
 
 class HtmlW extends StatefulWidget {

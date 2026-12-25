@@ -100,10 +100,10 @@ void main() {
                       data: MediaQueryData.fromView(View.of(ctx))
                           .copyWith(disableAnimations: true),
                       child: const UserPopSlideOpenPage(
-                          isSelf: true, isFullScreen: true),
+                          isSelf: true),
                     ),
                   )
-                : const UserPopSlideOpenPage(isSelf: true, isFullScreen: true),
+                : const UserPopSlideOpenPage(isSelf: true),
           ));
           for (var i = 0; i < 30; i++) {
             await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -419,5 +419,50 @@ void main() {
     await finger.up();
     await tester.pump(const Duration(seconds: 1));
     expect(_headerExceptions(tester), isEmpty);
+  });
+
+  testWidgets('changing tab never folds the header by itself',
+      (tester) async {
+    await _pumpProfile(tester, 400);
+    expect(_appBarHeight(tester), 226);
+    await tester.tap(find.text(S.current.Friends));
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(_appBarHeight(tester), 226);
+    }
+    await tester.fling(find.byType(PageView), const Offset(-300, 0), 1200);
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(_appBarHeight(tester), 226);
+    }
+    expect(_headerExceptions(tester), isEmpty);
+    // Lets the friends request give up before the test ends.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(minutes: 2));
+  });
+
+  testWidgets('a tab still at its top opens the header, a scrolled one folds it',
+      (tester) async {
+    await _pumpProfile(tester, 400);
+    await tester.drag(find.byType(PageView), const Offset(0, -300));
+    await tester.pump(const Duration(seconds: 1));
+    final folded = _appBarHeight(tester);
+    expect(folded, 114);
+
+    await tester.tap(find.text(S.current.Friends));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(_appBarHeight(tester), 226);
+
+    await tester.tap(find.text(S.current.Profile));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(_appBarHeight(tester), 114);
+    expect(_headerExceptions(tester), isEmpty);
+    // Lets the friends request give up before the test ends.
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(minutes: 2));
   });
 }

@@ -253,7 +253,7 @@ class _HomeScreenState extends State<HomeScreen> {
       userIndex: UserPage(),
       exploreIndex: ExplorePage(),
       phoneProfileIndex: UserPopSlideOpenPage(
-          isSelf: true, isFullScreen: true, showCloseBtn: false),
+          isSelf: true),
     };
   }
 
@@ -266,7 +266,7 @@ class _HomeScreenState extends State<HomeScreen> {
       searchIndex: GeneralSearchScreen(
           autoFocus: false, showBackButton: false, onClose: _onSearchClose),
       profileIndex: UserPopSlideOpenPage(
-          isSelf: true, isFullScreen: true, showCloseBtn: false),
+          isSelf: true),
       bookmarksIndex: BookMarksWidget(showCloseButton: false),
       calendarIndex: AnimeCalendarWidget(showCloseButton: false),
       settingsIndex: SettingsPage(),

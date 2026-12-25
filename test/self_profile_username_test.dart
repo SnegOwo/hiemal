@@ -29,7 +29,7 @@ void main() {
           await tester.pumpWidget(MaterialApp(
             localizationsDelegates: const [S.delegate],
             supportedLocales: S.delegate.supportedLocales,
-            home: const UserPopSlideOpenPage(isSelf: true, isFullScreen: true),
+            home: const UserPopSlideOpenPage(isSelf: true),
           ));
           for (var i = 0; i < 20; i++) {
             await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -75,7 +75,7 @@ void main() {
           await tester.pumpWidget(MaterialApp(
             localizationsDelegates: const [S.delegate],
             supportedLocales: S.delegate.supportedLocales,
-            home: const UserPopSlideOpenPage(isSelf: true, isFullScreen: true),
+            home: const UserPopSlideOpenPage(isSelf: true),
           ));
           await settle();
           expect(find.text(S.current.Tap_to_Sign_In), findsOneWidget);

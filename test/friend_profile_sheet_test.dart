@@ -153,7 +153,6 @@ void main() {
 
   Future<void> _pumpSheet(WidgetTester tester, MockClient client,
       {String username = 'friendname',
-      bool isFullScreen = true,
       double width = 320,
       double height = 1400}) async {
     tester.view.physicalSize = Size(width, height);
@@ -166,7 +165,7 @@ void main() {
             localizationsDelegates: const [S.delegate],
             supportedLocales: S.delegate.supportedLocales,
             home: UserPopSlideOpenPage(
-                isSelf: false, username: username, isFullScreen: isFullScreen),
+                isSelf: false, username: username),
           ));
           for (var i = 0; i < 40; i++) {
             await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -192,7 +191,7 @@ void main() {
       (tester) async {
     user = User.fromJson({'auth_status': AuthStatus.AUTHENTICATED.index});
     _swallowImageErrors();
-    await _pumpSheet(tester, _friendClient(), isFullScreen: false, height: 640);
+    await _pumpSheet(tester, _friendClient(), height: 640);
     while (tester.takeException() != null) {}
 
     expect(find.byType(FutureError), findsNothing);
@@ -240,7 +239,7 @@ void main() {
             theme: ThemeData(brightness: Brightness.dark),
             localizationsDelegates: const [S.delegate],
             supportedLocales: S.delegate.supportedLocales,
-            home: const UserPopSlideOpenPage(isSelf: true, isFullScreen: true),
+            home: const UserPopSlideOpenPage(isSelf: true),
           ));
           for (var i = 0; i < 40; i++) {
             await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -382,7 +381,7 @@ void main() {
       (tester) async {
     _swallowImageErrors();
     await _pumpSheet(tester, _friendClient(),
-        isFullScreen: false, width: 400, height: 700);
+        width: 400, height: 700);
     while (tester.takeException() != null) {}
 
     final avatar =
@@ -414,7 +413,7 @@ void main() {
     user = User.fromJson({'auth_status': AuthStatus.AUTHENTICATED.index});
     _swallowImageErrors();
     await _pumpSheet(tester, _friendClient(),
-        isFullScreen: false, width: 400, height: 700);
+        width: 400, height: 700);
     while (tester.takeException() != null) {}
 
     final innerFinder = find.descendant(
@@ -456,7 +455,7 @@ void main() {
       if (offset == 0.0) {
         // Pills fully visible at offset 0: settings pill clears avatar.
         final pill =
-            find.byKey(const ValueKey('userpop-settings-pill'));
+            find.byKey(const ValueKey('userpop-back'));
         expect(pill, findsOneWidget);
         final avatarRect = tester
             .getRect(find.byKey(const ValueKey('userpop-expanded-avatar')));
@@ -486,7 +485,7 @@ void main() {
             reason: 'pulse-peak avatar bottom ${avatarRect.bottom} must '
                 'stay above name top ${nameRect.top}');
         expect(avatarRect.top,
-            greaterThanOrEqualTo(tester.getRect(find.byKey(const ValueKey('userpop-settings-pill'))).bottom),
+            greaterThanOrEqualTo(tester.getRect(find.byKey(const ValueKey('userpop-back'))).bottom),
             reason: 'pulse-peak avatar must stay below the settings pill');
       }
     }

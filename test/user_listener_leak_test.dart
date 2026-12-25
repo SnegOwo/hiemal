@@ -3,7 +3,6 @@ import 'package:hiemal/main.dart';
 import 'package:hiemal/pages/explorepage.dart';
 import 'package:hiemal/pages/homepage.dart';
 import 'package:hiemal/pages/userpage.dart';
-import 'package:hiemal/screens/user_profile.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:hiemal/widgets/homeappbar.dart';
 import 'package:hiemal/widgets/user/signinpage.dart';
@@ -71,14 +70,6 @@ void main() {
     await _expectNoListenerLeft(
       tester,
       () => const UserPage(username: 'someone', isSelf: false),
-    );
-  });
-
-  testWidgets('UserProfilePage does not add a user listener on dispose',
-      (tester) async {
-    await _expectNoListenerLeft(
-      tester,
-      () => const UserProfilePage(isSelf: false, username: 'someone'),
     );
   });
 }

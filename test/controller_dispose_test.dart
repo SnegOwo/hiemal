@@ -8,7 +8,6 @@ import 'package:hiemal/pages/userpage.dart';
 import 'package:hiemal/pages/userpop.dart';
 import 'package:hiemal/screens/contentdetailedscreen.dart';
 import 'package:hiemal/screens/generalsearchscreen.dart';
-import 'package:hiemal/screens/user_profile.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:hiemal/widgets/forum/boardwidget.dart';
 import 'package:hiemal/widgets/home/anime_calendar.dart';
@@ -99,10 +98,6 @@ void main() {
   _screenTest(
     'UserPage',
     () => const UserPage(username: 'someone', isSelf: false),
-  );
-  _screenTest(
-    'UserProfilePage',
-    () => const UserProfilePage(isSelf: false, username: 'someone'),
   );
   _screenTest('GeneralSearchScreen', () => const GeneralSearchScreen());
   _screenTest('AppSideBar', () => const AppSideBar());

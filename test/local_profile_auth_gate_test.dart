@@ -20,7 +20,7 @@ import 'package:hiemal/util/local_profile_service.dart';
 Widget _host() => MaterialApp(
       localizationsDelegates: const [S.delegate],
       supportedLocales: S.delegate.supportedLocales,
-      home: const UserPopSlideOpenPage(isSelf: true, isFullScreen: true),
+      home: const UserPopSlideOpenPage(isSelf: true),
     );
 
 Future<void> _pumpUntil(

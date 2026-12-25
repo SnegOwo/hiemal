@@ -13,7 +13,6 @@ import 'package:hiemal/screens/contentdetailedscreen.dart';
 import 'package:hiemal/screens/generalsearchscreen.dart';
 import 'package:hiemal/screens/local_profile_screen.dart';
 import 'package:hiemal/screens/plainscreen.dart';
-import 'package:hiemal/screens/user_profile.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:hiemal/util/local_profile_service.dart';
 import 'package:hiemal/util/account_links.dart';
@@ -24,7 +23,6 @@ import 'package:hiemal/widgets/home/bookmarks_widget.dart';
 import 'package:hiemal/widgets/homeappbar.dart';
 import 'package:hiemal/widgets/listsortfilter.dart';
 import 'package:hiemal/widgets/loading/expandedwidget.dart';
-import 'package:hiemal/widgets/slivers.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/widgets/hiemal/fade_strip.dart';
 import 'package:hiemal/widgets/hiemal/pressable.dart';
@@ -540,13 +538,13 @@ class _UserPageState extends State<UserPage> with TickerProviderStateMixin {
     );
   }
 
-  NestedScrollView _otherUserView() {
-    return NestedScrollView(
-      controller: widget.controller,
-      headerSliverBuilder: (BuildContext context, bool innerBoxIsScrolled) =>
-          [SliverWrapper(animeBodyHeader())],
-      body: _tabBarView(),
-    );
+  /// The host page scrolls its own header, so the tabs simply stay on top here.
+  Widget _otherUserView() {
+    final header = animeBodyHeader();
+    return Column(children: [
+      SizedBox(height: header.preferredSize.height, child: header),
+      Expanded(child: _tabBarView()),
+    ]);
   }
 
   /// Desktop adds a Scrollbar to every list, which asserts when the parent's
@@ -567,8 +565,8 @@ class _UserPageState extends State<UserPage> with TickerProviderStateMixin {
               category: category,
               username: username,
               refreshKey: refreshKeyMap[e],
-              listPadding:
-                  widget.isSelf ? null : const EdgeInsets.only(top: 60.0),
+              planned: username.equals('@me') &&
+                  const ['plan_to_watch', 'plan_to_read'].contains(e),
               controller: _isDesktop ? null : widget.controller,
               customFuture: (input) => _getContentListFuture(input, e),
               countChange: (count) async => _updateChange(e, count),

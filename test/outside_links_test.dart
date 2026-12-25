@@ -4,8 +4,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/main.dart';
+import 'package:hiemal/pages/userpop.dart';
 import 'package:hiemal/screens/contentdetailedscreen.dart';
-import 'package:hiemal/screens/user_profile.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:hiemal/util/pathutils.dart';
 import 'package:http/http.dart' as http;
@@ -55,6 +55,6 @@ void main() {
   test('a MAL profile link opens the profile', () async {
     final page = await HiemalPathUtils.handleUri(
         Uri.parse('https://myanimelist.net/profile/SnegOwo'));
-    expect((page! as UserProfilePage).username, 'SnegOwo');
+    expect((page! as UserPopSlideOpenPage).username, 'SnegOwo');
   });
 }

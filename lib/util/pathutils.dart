@@ -4,7 +4,7 @@ import 'package:hiemal/api/anilist/anilist_user.dart';
 import 'package:hiemal/api/credmal.dart';
 import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/main.dart';
-import 'package:hiemal/pages/userpage.dart';
+import 'package:hiemal/pages/userpop.dart';
 import 'package:hiemal/screens/characterscreen.dart';
 import 'package:hiemal/screens/contentdetailedscreen.dart';
 import 'package:hiemal/screens/featurescreen.dart';
@@ -15,7 +15,6 @@ import 'package:hiemal/screens/homescreen.dart';
 import 'package:hiemal/screens/intro/introscreen.dart';
 import 'package:hiemal/screens/openscreen.dart';
 import 'package:hiemal/screens/unhandled_link_screen.dart';
-import 'package:hiemal/screens/user_profile.dart';
 import 'package:hiemal_commons/hiemal_commons.dart';
 import 'package:flutter/widgets.dart';
 
@@ -126,7 +125,7 @@ class HiemalPathUtils {
         case 'profile':
           final username = uri.pathSegments.tryAt(1);
           if (username != null) {
-            widget = UserProfilePage(username: username, isSelf: false);
+            widget = UserPopSlideOpenPage(username: username, isSelf: false);
           }
         default:
           if (await AniListAuth.checkIfSignIn(uri)) {
