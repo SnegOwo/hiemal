@@ -15,12 +15,15 @@ import 'package:hiemal/screens/generalsearchscreen.dart';
 import 'package:hiemal/screens/moreinfo.dart';
 import 'package:hiemal/screens/plainscreen.dart';
 import 'package:hiemal/screens/profile_stats_share_screen.dart';
+import 'package:hiemal/screens/three_by_three_screen.dart';
+import 'package:hiemal/screens/year_recap_screen.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:hiemal/util/insight_service.dart';
 import 'package:hiemal/util/monthly_stats.dart';
 import 'package:hiemal/util/account_links.dart';
 import 'package:hiemal/util/profile_stats_share_data.dart';
+import 'package:hiemal/util/year_recap.dart';
 import 'package:hiemal/widgets/avatarwidget.dart';
 import 'package:hiemal/widgets/barchart.dart';
 import 'package:hiemal/widgets/customfuture.dart';
@@ -100,6 +103,7 @@ class _UserStatsScreenState extends State<UserStatsScreen>
     "female": Icons.female
   };
   UserInsights? _insights;
+  YearRecap? _recap;
   MonthlyWatchStats? _monthlyStats;
   bool _monthlyLoading = false;
   UserHistoryData? _monthlyHistory;
@@ -192,6 +196,10 @@ class _UserStatsScreenState extends State<UserStatsScreen>
       };
       setState(() {
         _insights = UserInsights(nodes, category);
+        final year = YearRecap.yearFor(DateTime.now());
+        _recap = widget.isSelf && year != null && category == 'anime'
+            ? YearRecap.from(nodes, year)
+            : null;
         // History may have landed first (it is usually the faster request).
         // Recompute with the current posters as soon as the list arrives.
         if (_monthlyStatisticsReady(category)) {
@@ -420,6 +428,24 @@ class _UserStatsScreenState extends State<UserStatsScreen>
         SB.lh10,
         _profileSection(userProf),
         SB.lh10,
+        if (_recap != null && _category == 'anime') ...[
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            sliver: SliverWrapper(HiemalStagger(
+              index: 1,
+              child: YearRecapDoor(recap: _recap!, name: userProf.name ?? 'my'),
+            )),
+          ),
+          SB.lh10,
+        ],
+        if (widget.isSelf && user.status == AuthStatus.AUTHENTICATED) ...[
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            sliver: SliverWrapper(ThreeByThreeDoor(
+                name: userProf.name ?? 'my', category: _category)),
+          ),
+          SB.lh10,
+        ],
         // Normal stats stay in the first row. Monthly history is a secondary
         // view and lives below them, so a slow history request never pushes
         // the numbers the profile already has off the landing position.

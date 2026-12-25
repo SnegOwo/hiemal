@@ -4,7 +4,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+import 'package:hiemal/constant.dart' show showToast;
 import 'package:hiemal/util/file_service.dart';
+import 'package:hiemal_commons/hiemal_commons.dart' show logHiemal;
 import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:share_plus/share_plus.dart';
@@ -118,6 +120,28 @@ class HiemalShareImage {
       text: text,
       subject: subject,
     );
+  }
+
+  /// Renders [card] and shares it, or saves it and says where. Never throws:
+  /// what went wrong is told to the user here.
+  static Future<void> export(
+    GlobalKey card, {
+    required String name,
+    required bool share,
+  }) async {
+    try {
+      final bytes = await encodeJpeg(await capturePng(card));
+      final fileName =
+          'hiemal_${name}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      if (share) {
+        await HiemalShareImage.share(bytes, fileName: fileName);
+      } else {
+        showToast('Saved to ${await saveToGallery(bytes, fileName: fileName)}');
+      }
+    } catch (e) {
+      logHiemal(e);
+      showToast('Could not make the image');
+    }
   }
 
   static String safeFileName(String value, {int maxLength = 60}) {
