@@ -8,6 +8,8 @@ Every screen is a real app capture presented in a phone mockup.
 | File | Size | Layout |
 | --- | --- | --- |
 | `feature-graphic.png` | 1024x500 | wordmark + snowflake left, tilted phone bleeding off right/bottom |
+| `feature-graphic-hanabi.gif` | 1024x500 | README cover for 0.2.0: snow-crystal fireworks over `HANABI`, the year's crystal on the front phone, home behind |
+| `feature-graphic-hanabi.png` | 1024x500 | the same, standing still |
 | `feature-graphic-blizzard.gif` | 1024x500 | README cover for 0.1.6: snow blowing across, `BLIZZARD` lighting up, the onboarding ice shattering on the front phone, widgets behind |
 | `feature-graphic-blizzard.png` | 1024x500 | the same, standing still |
 | `feature-graphic-anilist.png` | 1024x500 | AniList promo: wordmark, pixel `EXPERIMENTAL` label and rainbow SUPER 0.1.4 left; tilted AniList phone right |

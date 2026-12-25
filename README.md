@@ -12,9 +12,9 @@ anime & manga tracker for Android · MyAnimeList first · AniList optional (expe
 [![Flutter](https://img.shields.io/badge/built%20with-flutter-02569B?style=flat-square&logo=flutter&logoColor=white)](#)
 [![License: MIT](https://img.shields.io/badge/license-MIT-black?style=flat-square)](/LICENSE)
 [![Platform](https://img.shields.io/badge/platform-android-111111?style=flat-square)](#getting-started)
-[![Version](https://img.shields.io/badge/version-0.1.6--alpha-2A2A2A?style=flat-square)](#getting-started)
+[![Version](https://img.shields.io/badge/version-0.2.0--alpha-2A2A2A?style=flat-square)](#getting-started)
 
-<img src="store-assets/feature-graphic-blizzard.gif" alt="hiemal 0.1.6-alpha, the BLIZZARD edition" width="800"/>
+<img src="store-assets/feature-graphic-hanabi.gif" alt="hiemal 0.2.0-alpha, the HANABI edition" width="800"/>
 
 [hiemal.vercel.app](https://hiemal.vercel.app/) · [docs](https://hiemal.vercel.app/docs) · [changelog](CHANGELOG.md)
 
@@ -65,6 +65,12 @@ Known limits (open issue/pr or contact me contact@sneg.dev, if you know how to f
   custom home sections, 2-column poster mode and a local profile.
 - **AniList + MyAnimeList** — separate sign-ins, dual-write edits and deletes,
   confirmed list merge, quick profile switching and provider-aware links.
+- **your year in anime** - from december 10 to the end of january. your posters
+  fly around, make a podium, and freeze into a snow crystal you can share.
+- **your 3x3** - nine favourites, filled from your scores, ready to post.
+- **pick for me** - the dice on your plan-to-watch list. it spins, you watch.
+- **share a link to hiemal** - AniList or MyAnimeList, from any app. a title
+  works too.
 - **profile stats** — list-derived totals, score/genre/source/studio/author
   charts, monthly history on MAL, and a one-tap share card.
 - **frost wipe switching** — switch profiles with the target service name under
@@ -87,7 +93,19 @@ Known limits (open issue/pr or contact me contact@sneg.dev, if you know how to f
 - **no account needed** — local profile by default, MyAnimeList and AniList
   when you want them.
 
-## what's new in 0.1.6-alpha
+## what's new in 0.2.0-alpha
+
+**HANABI**. it means fireworks. this one is for showing people:
+
+- your year in anime, made of your own posters. touch them
+- your 3x3, and a dice for when you can't choose
+- a star on your list: only see your 10s, or what you never scored
+- share an anilist or mal link to hiemal and it opens
+- hold a poster to see the trailer (turn it on in user preferences)
+- friend profiles finally work
+- some characters answer when you tap their name. i won't say who
+
+## what was new in 0.1.6-alpha
 
 still **BLIZZARD**. mostly the things that annoyed me on my own phone:
 
