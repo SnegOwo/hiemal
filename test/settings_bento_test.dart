@@ -4,9 +4,9 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/main.dart';
-import 'package:hiemal/pages/settings/optiontile.dart';
 import 'package:hiemal/pages/settings_page.dart';
 import 'package:hiemal/user/user.dart';
+import 'package:hiemal/widgets/hiemal/setting_tile.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Widget _host() => MaterialApp(
@@ -41,10 +41,12 @@ void main() {
   expect(find.text(S.current.Backup_And_Restore), findsOneWidget);
   expect(find.text('Accounts & sync'), findsOneWidget);
   expect(find.text('Performance'), findsOneWidget);
-  // Disc-leading list-heavy rows render their full-width tiles.
-  expect(
-      find.byWidgetPredicate(
-          (w) => w is OptionTile && w.discLeading && w.text != null),
-      findsNWidgets(6));
+  // Every signed-out destination has a tile of its own.
+  for (final art in SettingArt.values) {
+    if (art == SettingArt.door || art == SettingArt.layers) continue;
+    expect(find.byWidgetPredicate((w) => w is SettingTile && w.art == art),
+        findsOneWidget,
+        reason: art.name);
+  }
   });
 }
