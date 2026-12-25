@@ -1469,7 +1469,6 @@ class _ContentAllWidgetState extends State<ContentAllWidget>
   }
 
   updateEpisode(content, int episodes, {int add = 1}) async {
-    HiemalHaptics.change();
     showToast(S.current.Updating);
     if (mounted)
       setState(() {

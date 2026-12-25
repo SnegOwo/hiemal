@@ -22,28 +22,33 @@ class HiemalFrostBurst extends StatefulWidget {
 
 class _HiemalFrostBurstState extends State<HiemalFrostBurst>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _controller =
-      AnimationController(vsync: this, duration: HiemalMotion.burst, value: 1);
+  // Created on first play: every list row has this widget, few ever finish.
+  AnimationController? _controller;
 
   @override
   void didUpdateWidget(covariant HiemalFrostBurst oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!widget.completed || oldWidget.completed) return;
     HiemalHaptics.big();
-    if (!HiemalMotion.reduceMotion(context)) _controller.forward(from: 0);
+    if (HiemalMotion.reduceMotion(context)) return;
+    (_controller ??=
+            AnimationController(vsync: this, duration: HiemalMotion.burst))
+        .forward(from: 0);
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _controller?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final controller = _controller;
     return CustomPaint(
-      foregroundPainter:
-          _CrystalPainter(_controller, HiemalPalette.of(context).glacier),
+      foregroundPainter: controller == null
+          ? null
+          : _CrystalPainter(controller, HiemalPalette.of(context).glacier),
       child: widget.child,
     );
   }
