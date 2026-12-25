@@ -151,14 +151,12 @@ class _SigninWidgetState extends State<SigninWidget> {
     }
 
     return Center(
-      child: Stack(
-        children: [
-          Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: widgets,
-          )
-        ],
+      // Scrolls in landscape and with large text instead of overflowing.
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: widgets,
+        ),
       ),
     );
   }
