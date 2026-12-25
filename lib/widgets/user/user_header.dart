@@ -26,7 +26,9 @@ class UserHeader {
   static UserHeader _uh = UserHeader._();
   factory UserHeader() => _uh;
   Widget aboutWidget(String username,
-      [bool showEdit = true, ScrollController? scrollController]) {
+      [bool showEdit = true,
+      ScrollController? scrollController,
+      double topInset = 0]) {
     final aboutW = (UserAbout? about) => (about == null || about.about.isBlank)
         ? showNoContent()
         : HtmlW(
@@ -35,9 +37,10 @@ class UserHeader {
           );
     return StateFullFutureWidget<UserAbout?>(
       future: () => HiemalApi.i.getUserAbout(username),
-      loadingChild: _loadingBelow(S.current.About),
+      loadingChild: _loadingBelow(S.current.About, topInset),
       done: (snap) => SingleChildScrollView(
         controller: scrollController,
+        padding: EdgeInsets.only(top: topInset),
         child: Column(
           children: [
             aboutW(snap.data),
@@ -84,7 +87,8 @@ class UserHeader {
     );
   }
 
-  Widget friendsWidget(String username, {ScrollController? scrollController}) {
+  Widget friendsWidget(String username,
+      {ScrollController? scrollController, double topInset = 0}) {
     return StateFullFutureWidget<ExternalFriendList>(
       done: (snapshot) {
         final data = snapshot.data;
@@ -98,7 +102,7 @@ class UserHeader {
         if (friends.isNotEmpty) {
           return ListView(
             controller: scrollController,
-            padding: EdgeInsets.zero,
+            padding: EdgeInsets.only(top: topInset),
             children: [
               const SizedBox(
                 height: 10,
@@ -118,12 +122,12 @@ class UserHeader {
         } else {
           return Container(
             alignment: Alignment.center,
-            padding: EdgeInsets.only(top: 20),
+            padding: EdgeInsets.only(top: 20 + topInset),
             child: showNoContent(text: S.current.No_friends_found),
           );
         }
       },
-      loadingChild: _loadingBelow(S.current.Friends),
+      loadingChild: _loadingBelow(S.current.Friends, topInset),
       future: () => HiemalApi.i.getUserFriends(username),
     );
   }
@@ -173,7 +177,8 @@ class UserHeader {
     );
   }
 
-  Widget clubsWidget(String username, {ScrollController? scrollController}) {
+  Widget clubsWidget(String username,
+      {ScrollController? scrollController, double topInset = 0}) {
     return FutureBuilder<SearchResult>(
       future: MalForum.getUserClubs(username: username),
       builder: (_, snapshot) {
@@ -182,19 +187,19 @@ class UserHeader {
           if (clubs.isEmpty) {
             return Container(
               alignment: Alignment.center,
-              padding: EdgeInsets.only(top: 20),
+              padding: EdgeInsets.only(top: 20 + topInset),
               child: showNoContent(text: S.current.No_clubs_found),
             );
           }
           return ListView.builder(
               controller: scrollController,
-              padding: EdgeInsets.only(top: 10),
+              padding: EdgeInsets.only(top: 10 + topInset),
               itemCount: clubs.length,
               itemBuilder: (_, i) => clubTile(clubs.elementAt(i)));
         } else {
           return Container(
               alignment: Alignment.center,
-              padding: EdgeInsets.only(top: 20),
+              padding: EdgeInsets.only(top: 20 + topInset),
               child: loadingBelowText(text: S.current.Loading_clubs));
         }
       },
@@ -229,10 +234,10 @@ class UserHeader {
   }
 
   Widget favoritesWidget(String username,
-      {ScrollController? scrollController}) {
+      {ScrollController? scrollController, double topInset = 0}) {
     return StateFullFutureWidget<ExternalUserFavorites>(
       future: () => HiemalApi.i.getUserFavorites(username),
-      loadingChild: _loadingBelow(S.current.Favorites),
+      loadingChild: _loadingBelow(S.current.Favorites, topInset),
       done: (snapshot) => Padding(
         padding: EdgeInsets.only(left: 15),
         child: SingleChildScrollView(
@@ -240,7 +245,7 @@ class UserHeader {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SizedBox(height: 20),
+              SizedBox(height: 20 + topInset),
               _detailBuilder(
                   S.current.Anime_Caps, "anime", snapshot.data?.anime ?? []),
               _detailBuilder(
@@ -337,9 +342,9 @@ class UserHeader {
   }
 }
 
-Widget _loadingBelow(String text) {
+Widget _loadingBelow(String text, [double topInset = 0]) {
   return Padding(
-    padding: const EdgeInsets.only(top: 60.0),
+    padding: EdgeInsets.only(top: 60.0 + topInset),
     child: Column(
       children: [
         SizedBox(width: double.infinity),

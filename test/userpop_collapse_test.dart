@@ -398,4 +398,26 @@ void main() {
     expect(toggleRect.top, greaterThanOrEqualTo(fadeRect.bottom));
     expect(_headerExceptions(tester), isEmpty);
   });
+
+  testWidgets('content follows the finger one to one while the header folds',
+      (tester) async {
+    await _pumpProfile(tester, 400);
+    final toggle = find.text('Anime').first;
+
+    final finger = await tester.startGesture(const Offset(200, 430));
+    // Past the touch slop first, so what follows is all scrolling.
+    await finger.moveBy(const Offset(0, -30));
+    await tester.pump();
+    final before = tester.getTopLeft(toggle).dy;
+    final headerBefore = _appBarHeight(tester);
+    await finger.moveBy(const Offset(0, -40));
+    await tester.pump();
+    await tester.pump();
+
+    expect(tester.getTopLeft(toggle).dy - before, closeTo(-40, 1));
+    expect(_appBarHeight(tester), lessThan(headerBefore));
+    await finger.up();
+    await tester.pump(const Duration(seconds: 1));
+    expect(_headerExceptions(tester), isEmpty);
+  });
 }

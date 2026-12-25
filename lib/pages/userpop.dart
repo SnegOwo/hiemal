@@ -109,6 +109,7 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
         category: category,
         controller: c,
       ),
+      pinnedTop: true,
     );
   }
 
@@ -289,12 +290,11 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
   // 50dp tab strip = 226dp expanded; the toolbar collapses to a 64dp bar
   // (small avatar + name) above the always-pinned tabs (114dp painted;
   // the 20dp profileTail fade overlays the body below it, not the bar).
-  static const double _bannerHeight = 176;
   static const double _collapsedBarHeight = 64;
+  static const double _bannerHeight = _collapsedBarHeight + _collapseDistance;
   static const double _fadeDistance = 72;
   static const double _pillFadeDistance = 56;
-  static const double _collapseDistance =
-      _bannerHeight - _collapsedBarHeight; // 112
+  static const double _collapseDistance = profileCollapseDistance;
 
   static double _collapseT(double scroll) =>
       (scroll / _fadeDistance).clamp(0.0, 1.0);
@@ -397,7 +397,21 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
               ),
               SliverFillRemaining(
                 hasScrollBody: true,
-                child: body,
+                // The tabs keep the size they have under a folded header and
+                // start beneath the open one. Were they to grow and move up
+                // while it folds, content would run at twice the finger's
+                // speed, and lay out again on every frame.
+                child: LayoutBuilder(builder: (context, constraints) {
+                  final height = constraints.maxHeight +
+                      _collapseDistance -
+                      _collapseScroll.value.clamp(0.0, _collapseDistance);
+                  return OverflowBox(
+                    alignment: Alignment.bottomCenter,
+                    minHeight: height,
+                    maxHeight: height,
+                    child: body,
+                  );
+                }),
               )
             ],
           ),
@@ -645,12 +659,26 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
       itemCount: _profileHeaders.length,
       // identityInHeader: _headerTitle is the single identity, so the
       // stats tab must not render its ProfileIdentity card again.
-      itemBuilder: (context, index) => ProfileTickerGate(
-        currentPage: _currentPage,
-        page: index,
-        child: _profileHeaders[index]
-            .widget(_username, isSelf, scrollController, true),
-      ),
+      itemBuilder: (context, index) {
+        final tab = _profileHeaders[index];
+        final page = tab.widget(_username, isSelf, scrollController, true);
+        return ProfileTickerGate(
+          currentPage: _currentPage,
+          page: index,
+          child: !tab.pinnedTop
+              ? page
+              : ValueListenableBuilder<double>(
+                  valueListenable: _collapseScroll,
+                  child: page,
+                  builder: (context, scroll, child) => Padding(
+                    padding: EdgeInsets.only(
+                        top: _collapseDistance -
+                            scroll.clamp(0.0, _collapseDistance)),
+                    child: child,
+                  ),
+                ),
+        );
+      },
     );
   }
 

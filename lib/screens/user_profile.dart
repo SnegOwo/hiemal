@@ -44,6 +44,13 @@ typedef ProfileTabBuilder = Widget Function(
     String username, bool isSelf, ScrollController? controller,
     [bool? identityInHeader]);
 
+/// How far the profile header folds away. Tabs under it leave this much room
+/// at their top and scroll beneath it.
+const profileCollapseDistance = 112.0;
+
+double _topInset(bool? identityInHeader) =>
+    identityInHeader == true ? profileCollapseDistance : 0;
+
 final profileHeaders = [
   UserProfileType(
       S.current.Profile,
@@ -53,37 +60,43 @@ final profileHeaders = [
             isSelf: isSelf,
             scrollController: c,
             showIdentity: identityInHeader != true,
+            topInset: _topInset(identityInHeader),
           )),
   UserProfileType(
       S.current.Friends,
       Icons.people_alt,
       (name, _, c, [identityInHeader]) =>
-          UserHeader().friendsWidget(name, scrollController: c),
+          UserHeader().friendsWidget(name,
+              scrollController: c, topInset: _topInset(identityInHeader)),
       malOnly: true),
   UserProfileType(
       S.current.Clubs,
       Icons.castle,
       (name, _, c, [identityInHeader]) =>
-          UserHeader().clubsWidget(name, scrollController: c),
+          UserHeader().clubsWidget(name,
+              scrollController: c, topInset: _topInset(identityInHeader)),
       malOnly: true),
   UserProfileType(
       S.current.About,
       Icons.info,
       (name, _, c, [identityInHeader]) =>
-          UserHeader().aboutWidget(name, true, c),
+          UserHeader()
+              .aboutWidget(name, true, c, _topInset(identityInHeader)),
       malOnly: true),
   UserProfileType(
       S.current.Favorites,
       Icons.favorite,
       (name, _, c, [identityInHeader]) =>
-          UserHeader().favoritesWidget(name, scrollController: c),
+          UserHeader().favoritesWidget(name,
+              scrollController: c, topInset: _topInset(identityInHeader)),
       malOnly: true),
   UserProfileType(
       S.current.History,
       Icons.history,
       (name, _, c, [identityInHeader]) =>
           UserHistoryWidget(username: name, scrollController: c),
-      malOnly: true),
+      malOnly: true,
+      pinnedTop: true),
 ];
 
 PreferredSize profileHeaderWidget({
@@ -216,12 +229,16 @@ class UserProfileType {
   /// Mal-only tabs use endpoints AniList does not provide; they are hidden
   /// while an AniList account is active.
   final bool malOnly;
+
+  /// The tab keeps a row pinned at its top, so its body has to follow the
+  /// folding header instead of scrolling under it.
+  final bool pinnedTop;
   UserProfileType(
     this.title,
     this.icon,
     this.widget, {
     this.isSelf = true,
-    this.malOnly = false,
+    this.malOnly = false, this.pinnedTop = false,
   });
 }
 

@@ -76,12 +76,16 @@ class UserStatsScreen extends StatefulWidget {
   /// False when the caller already shows the banner identity (userpop
   /// header), so the profile keeps a single avatar instead of duplicates.
   final bool showIdentity;
+
+  /// Room left for a host header that this page scrolls beneath.
+  final double topInset;
   const UserStatsScreen(
       {super.key,
       required this.username,
       this.isSelf = true,
       this.scrollController,
-      this.showIdentity = true});
+      this.showIdentity = true,
+      this.topInset = 0});
 
   @override
   State<UserStatsScreen> createState() => _UserStatsScreenState();
@@ -406,7 +410,8 @@ class _UserStatsScreenState extends State<UserStatsScreen>
         if (widget.showIdentity)
           SB.lh10
         else
-          const SliverWrapper(SizedBox(height: HiemalFadeStrip.profileTail)),
+          SliverWrapper(
+              SizedBox(height: HiemalFadeStrip.profileTail + widget.topInset)),
         if (widget.showIdentity) ...[
           SliverWrapper(ProfileIdentity(userProf)),
           SB.lh10,
