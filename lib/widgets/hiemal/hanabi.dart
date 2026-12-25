@@ -62,9 +62,36 @@ void paintHanabi(
   }
 }
 
-/// The pixel "HANABI" wordmark of 0.1.7: fireworks go up behind the letters
-/// and light the ones they open over. Reduced motion and Potato Mode keep the
-/// lettering still.
+/// The letters of the wordmark, two dots thick and drawn for it alone: a spark
+/// where the bar of an A would be, and an I whose dot is the firework.
+const hanabiLetters = [
+  [
+    '11....11', '11....11', '11....11', '11....11', '11....11', '11111111', //
+    '11111111', '11....11', '11....11', '11....11', '11....11', '11....11',
+  ],
+  _a,
+  [
+    '11....11', '111...11', '111...11', '1111..11', '1111..11', '11.11.11', //
+    '11.11.11', '11..1111', '11..1111', '11...111', '11...111', '11....11',
+  ],
+  _a,
+  [
+    '111111..', '1111111.', '11...11.', '11...11.', '11...11.', '111111..', //
+    '1111111.', '11....11', '11....11', '11....11', '11111111', '1111111.',
+  ],
+  [
+    '11', '11', '..', '11', '11', '11', //
+    '11', '11', '11', '11', '11', '11',
+  ],
+];
+const _a = [
+  '...11...', '...11...', '..1111..', '..1111..', '.11..11.', '.11..11.', //
+  '.11..11.', '11....11', '11.11.11', '11.11.11', '11....11', '11....11',
+];
+
+/// The HANABI wordmark: fireworks go up behind the letters and light the ones
+/// they open over, and the letters come down as snow from the feet up. Reduced
+/// motion and Potato Mode keep it still.
 class HanabiBadge extends StatefulWidget {
   const HanabiBadge({super.key, this.size = 18});
 
@@ -76,14 +103,8 @@ class HanabiBadge extends StatefulWidget {
 
 class _HanabiBadgeState extends State<HanabiBadge>
     with SingleTickerProviderStateMixin {
-  static const _word = 'HANABI';
-
-  /// Where along the word each one opens, and when it is lit.
-  static const _shots = [(.2, 0.0), (.78, .3), (.48, .6)];
-  static const _life = .55;
-
   late final AnimationController _time = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 4200));
+      vsync: this, duration: const Duration(milliseconds: 4800));
 
   @override
   void didChangeDependencies() {
@@ -103,81 +124,103 @@ class _HanabiBadgeState extends State<HanabiBadge>
     super.dispose();
   }
 
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: 'HANABI',
+        child: RepaintBoundary(
+          child: CustomPaint(
+            size: Size(_Wordmark.columns * widget.size / 9,
+                _Wordmark.rows * widget.size / 9),
+            painter: _Wordmark(_time, HiemalPalette.of(context),
+                still: HiemalMotion.reduceMotion(context)),
+          ),
+        ),
+      );
+}
+
+class _Wordmark extends CustomPainter {
+  _Wordmark(this.time, this.palette, {required this.still})
+      : super(repaint: time);
+
+  final Animation<double> time;
+  final HiemalPalette palette;
+  final bool still;
+
+  static const columns = 52, tall = 12, rows = tall + 4;
+
+  /// Where along the word each one opens, and when it is lit. The last one is
+  /// the dot of the I.
+  static const _shots = [(.16, 0.0), (.56, .3), (.98, .6)];
+  static const _life = .55;
+
   /// 0..1 of one shot's life; it wraps, so the loop has no seam.
   static double _age(double start, double t) => ((t - start) % 1) / _life;
 
-  double _light(int letter, double t) {
+  double _light(double x, double t) {
+    if (still) return .7;
     var light = 0.0;
-    for (final (x, start) in _shots) {
+    for (final (at, start) in _shots) {
       final age = _age(start, t);
       if (age < .3 || age > 1) continue;
-      final far = (x * _word.length - letter - .5).abs();
+      final far = (at - x) * 6;
       light = max(light, (1 - (age - .3) / .7) * exp(-far * far / 2.4));
     }
-    return light;
+    return .25 + .75 * light;
+  }
+
+  static double _chance(int seed) {
+    final wave = sin(seed * 12.9898) * 43758.5453;
+    return wave - wave.floorToDouble();
   }
 
   @override
-  Widget build(BuildContext context) {
-    final p = HiemalPalette.of(context);
-    final still = HiemalMotion.reduceMotion(context);
-    Widget letters(double t) => Row(mainAxisSize: MainAxisSize.min, children: [
-          for (var i = 0; i < _word.length; i++)
-            Text(_word[i],
-                style: TextStyle(
-                  fontFamily: 'PressStart2P',
-                  fontSize: widget.size,
-                  height: 1,
-                  color: Color.lerp(
-                      p.flurry, p.ice, still ? .5 : _light(i, t)),
-                )),
-        ]);
-    return Semantics(
-      label: _word,
-      child: ExcludeSemantics(
-        child: RepaintBoundary(
-          child: SizedBox(
-            height: widget.size * 1.45,
-            child: still
-                ? Center(widthFactor: 1, child: letters(0))
-                : AnimatedBuilder(
-                    animation: _time,
-                    builder: (context, _) => CustomPaint(
-                      painter:
-                          _BadgeSky(_time.value, p.glacier, widget.size),
-                      child: Center(widthFactor: 1, child: letters(_time.value)),
-                    ),
-                  ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _BadgeSky extends CustomPainter {
-  const _BadgeSky(this.t, this.color, this.size);
-
-  final double t;
-  final Color color;
-  final double size;
-
-  @override
-  void paint(Canvas canvas, Size box) {
-    for (final (x, start) in _HanabiBadgeState._shots) {
-      paintHanabi(canvas,
-          from: Offset(box.width * x, box.height * 1.1),
-          at: Offset(box.width * x, box.height * .32),
-          t: _HanabiBadgeState._age(start, t),
-          reach: size * 1.5,
-          color: color.withValues(alpha: .9),
-          pixel: max(1.5, size / 9),
-          turn: x);
+  void paint(Canvas canvas, Size size) {
+    final cell = size.width / columns;
+    final t = time.value;
+    if (!still) {
+      for (final (x, start) in _shots) {
+        paintHanabi(canvas,
+            from: Offset(size.width * x, size.height),
+            at: Offset(size.width * x, cell),
+            t: _age(start, t),
+            reach: cell * 13,
+            color: palette.glacier.withValues(alpha: .85),
+            pixel: cell,
+            turn: x);
+      }
+    }
+    final paint = Paint()..isAntiAlias = false;
+    void dot(int column, double row, Color color) => canvas.drawRect(
+        Rect.fromLTWH(column * cell, row * cell, cell, cell),
+        paint..color = color);
+    var left = 0;
+    for (final letter in hanabiLetters) {
+      final wide = letter.first.length;
+      final color = Color.lerp(palette.flurry, palette.ice,
+          _light((left + wide / 2) / columns, t))!;
+      for (var row = 0; row < tall; row++) {
+        for (var column = 0; column < wide; column++) {
+          if (letter[row][column] != '1') continue;
+          final seed = (left + column) * 31 + row * 7;
+          // Solid at the top, and less and less there further down.
+          final loose = ((row - 7) / 6).clamp(0.0, 1.0);
+          if (_chance(seed) >= loose * .75) {
+            dot(left + column, row.toDouble(), color);
+          } else if (!still) {
+            // What is missing is on its way down.
+            final fall = (t * 2 + _chance(seed + 5)) % 1;
+            dot(left + column, (row + fall * (rows - row)).floorToDouble(),
+                color.withValues(alpha: (1 - fall) * .8));
+          }
+        }
+      }
+      left += wide + 2;
     }
   }
 
   @override
-  bool shouldRepaint(_BadgeSky old) => old.t != t || old.color != color;
+  bool shouldRepaint(_Wordmark old) =>
+      old.palette != palette || old.still != still;
 }
 
 const _seenKey = 'new_year_seen';
