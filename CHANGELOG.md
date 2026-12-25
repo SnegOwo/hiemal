@@ -5,6 +5,27 @@ metadata (`+N`) identifies a specific uploaded APK. For history before the
 Hiemal rename, see the upstream [DailyAL](https://github.com/JICA98/DailyAL)
 project.
 
+## Unreleased
+
+### Added
+
+- **Finishing a series** grows a snow crystal over its card, once.
+- Detail sections frost in as they load.
+- The bottom nav reacts on touch and its pill stretches as it moves.
+
+### Changed
+
+- New sign-in screen with proper buttons and no provider logo.
+- Episode progress fills smoothly, and +1 has haptic feedback.
+- Search results fade in faster.
+
+### Fixed
+
+- The detail page no longer jumps back to the first tab, or rebuilds
+  finished sections, while the rest of the page loads.
+- The profile chart stops rotating under reduced motion and Potato Mode, and
+  while its page is hidden.
+
 ## 0.1.4-alpha - 2026-12-21
 
 ### Added
