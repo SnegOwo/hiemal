@@ -15,7 +15,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 String _malAgreement = 'https://myanimelist.net/static/apiagreement.html';
 
-const appVersion = '0.1.6-alpha';
+const appVersion = '0.2.0-alpha';
 
 class AppBadge extends StatelessWidget {
   const AppBadge({super.key, required this.size});
@@ -231,7 +231,7 @@ class _AboutPageState extends State<AboutPage> {
             child: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Text(
-                    'hiemal is an unofficial MyAnimeList client for tracking anime and manga.',
+                    'hiemal is an unofficial MyAnimeList and AniList client for tracking anime and manga.',
                     style: body))),
         const SettingHeader('Actions', inset: 4),
         OptionTile(
