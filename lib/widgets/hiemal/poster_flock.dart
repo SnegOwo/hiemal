@@ -69,9 +69,15 @@ class PosterFlock extends ChangeNotifier {
   /// Seconds since everyone was told to go there.
   double since = 0;
 
+  Offset _finger = Offset.zero;
+  double _fear = 0;
+
+  /// A finger at [spot], from the middle of the scene: they scatter from it.
+  void scare(Offset spot) => _finger = spot;
+
   /// [wait] is how long each one stays put first, from 0 to 1.
   void fly(Formation to, {double Function(int poster)? wait, bool now = false}) {
-    _from = _to == null ? null : poses();
+    _from = _to == null ? null : _places();
     _to = to;
     _wait = wait;
     _flown = now ? 1 : 0;
@@ -91,6 +97,8 @@ class PosterFlock extends ChangeNotifier {
     since += seconds;
     _flown = min(1, _flown + seconds / _flight);
     if (!held) tilt *= exp(-seconds * 3.2);
+    // Quick to run, slower to come back.
+    _fear += ((held ? 1 : 0) - _fear) * (1 - exp(-seconds * (held ? 12 : 4)));
     notifyListeners();
   }
 
@@ -105,7 +113,39 @@ class PosterFlock extends ChangeNotifier {
     return wave - wave.floorToDouble();
   }
 
+  static const _afraid = 120.0;
+
+  Pose _flee(int i, Pose pose) {
+    final away = Offset(pose.x, pose.y) - _finger;
+    final far = away.distance;
+    if (far >= _afraid) return pose;
+    final near = 1 - far / _afraid;
+    final push = near * near * _fear;
+    final way = far < 1 ? const Offset(0, -1) : away / far;
+    final side = chance(i * 37) - .5;
+    return Pose(
+      pose.x + way.dx * push * 85,
+      pose.y + way.dy * push * 85,
+      z: pose.z + push * 130,
+      width: pose.width,
+      turn: pose.turn + side * push * 2.4,
+      flip: pose.flip + way.dx * push * 1.1,
+      lean: pose.lean - way.dy * push * .9,
+      light: pose.light,
+      alpha: pose.alpha,
+    );
+  }
+
   List<Pose> poses() {
+    if (_fear < .01) return _places();
+    // The ones far behind don't notice.
+    return [
+      for (final (i, pose) in _places().indexed)
+        pose.z < -300 ? pose : _flee(i, pose),
+    ];
+  }
+
+  List<Pose> _places() {
     final to = _to;
     if (to == null) return const [];
     final from = _from;

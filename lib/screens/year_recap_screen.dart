@@ -153,11 +153,19 @@ class _YearRecapScreenState extends State<YearRecapScreen>
     _last = now;
     _flock.tick(step, held: _held);
     _room.value = (_flock.time * 12).floor();
-    if (!_landed && _pages[_page] == _Page.podium && _flock.flown > .8) {
+    final lands = switch (_pages[_page]) {
+      _Page.podium => .8,
+      _Page.crystal => .97,
+      _ => 2.0,
+    };
+    if (!_landed && _flock.flown > lands) {
       _landed = true;
       HiemalHaptics.big();
     }
   }
+
+  void _scare(Offset finger) =>
+      _flock.scare(finger - Offset(_w / 2, _h / 2));
 
   void _go(int by) {
     final next = _page + by;
@@ -337,10 +345,12 @@ class _YearRecapScreenState extends State<YearRecapScreen>
         z: 20, width: width, turn: -.045, flip: .16 * sin(time * .8));
   }
 
+  double get _crystalMiddle => _top + (_h - _top - _bottom - 120) / 2;
+
   Formation _crystal() {
     final spots = posterCrystal(
         reach: min(_w * .47, (_h - _top - _bottom - 130) / 2), seed: _seed);
-    final middle = _y(_top + (_h - _top - _bottom - 120) / 2);
+    final middle = _y(_crystalMiddle);
     // The winner takes the middle, and swaps seats with whoever had it.
     final winner = _posterOf(_winner);
     return (i, time) {
@@ -379,12 +389,20 @@ class _YearRecapScreenState extends State<YearRecapScreen>
             behavior: HitTestBehavior.opaque,
             onTapUp: (details) =>
                 _go(details.globalPosition.dx < _w * .25 ? -1 : 1),
-            onPanStart: (_) => _held = true,
+            onPanDown: still
+                ? null
+                : (details) {
+                    _held = true;
+                    _scare(details.globalPosition);
+                  },
             onPanCancel: () => _held = false,
             onPanUpdate: still
                 ? null
-                : (details) => _flock.lean(Offset(
-                    details.delta.dx / _w * 2, details.delta.dy / _h * 2)),
+                : (details) {
+                    _scare(details.globalPosition);
+                    _flock.lean(Offset(details.delta.dx / _w * 2,
+                        details.delta.dy / _h * 2));
+                  },
             onPanEnd: (details) {
               _held = false;
               final speed = details.velocity.pixelsPerSecond;
@@ -411,8 +429,10 @@ class _YearRecapScreenState extends State<YearRecapScreen>
                     title: _titleOf,
                     page: page,
                     year: '${_year.year}',
-                    winner: Offset(_w / 2,
-                        _h - _bottom - _blockHeight(0) - _standing(0) * .8),
+                    centre: page == _Page.crystal
+                        ? Offset(_w / 2, _crystalMiddle)
+                        : Offset(_w / 2,
+                            _h - _bottom - _blockHeight(0) - _standing(0) * .8),
                     still: still,
                   ),
                 ),
@@ -940,7 +960,7 @@ class _ScenePainter extends CustomPainter {
     required this.title,
     required this.page,
     required this.year,
-    required this.winner,
+    required this.centre,
     required this.still,
   }) : super(repaint: Listenable.merge([flock, images]));
 
@@ -949,12 +969,13 @@ class _ScenePainter extends CustomPainter {
   final RecapTitle Function(int poster) title;
   final _Page page;
   final String year;
-  final Offset winner;
+  final Offset centre;
   final bool still;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (page == _Page.podium && !still) _fireworks(canvas, size);
+    if (page == _Page.crystal && !still) _freeze(canvas, size);
     paintPosters(
       canvas,
       size,
@@ -994,6 +1015,21 @@ class _ScenePainter extends CustomPainter {
     words.dispose();
   }
 
+  /// The moment the last piece is in, it sends out two crystals of light.
+  void _freeze(Canvas canvas, Size size) {
+    for (final (late, reach, turn) in const [(1.7, .62, .52), (1.95, .8, 0.0)]) {
+      paintHanabi(canvas,
+          from: centre,
+          at: centre,
+          // Already in the sky: only the part where it opens.
+          t: .3 + (flock.since - late) / 1.6 * .7,
+          reach: size.width * reach,
+          color: HiemalPalette.dark.glacier,
+          pixel: 5,
+          turn: turn);
+    }
+  }
+
   /// For whoever just won.
   void _fireworks(Canvas canvas, Size size) {
     const shots = [
@@ -1005,8 +1041,8 @@ class _ScenePainter extends CustomPainter {
     ];
     for (final (x, y, start, reach) in shots) {
       paintHanabi(canvas,
-          from: Offset(winner.dx, size.height),
-          at: winner + Offset(x * size.width, y * size.width),
+          from: Offset(centre.dx, size.height),
+          at: centre + Offset(x * size.width, y * size.width),
           t: (flock.since - start) / 1.9,
           reach: reach * size.width * .72,
           color: HiemalPalette.dark.glacier,
@@ -1017,7 +1053,7 @@ class _ScenePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ScenePainter old) =>
-      old.page != page || old.winner != winner || old.still != still;
+      old.page != page || old.centre != centre || old.still != still;
 }
 
 /// Light running over a card as it tilts, and its back while it turns.
@@ -1107,6 +1143,23 @@ class YearRecapCard extends StatelessWidget {
             child: CustomPaint(
                 painter: _RoomPainter(
                     ValueNotifier(0), DitherRoom.halo, p.snowbank)),
+          ),
+          // The words need a quiet place.
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 270,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [p.frost.withValues(alpha: 0), p.frost],
+                  stops: const [0, .4],
+                ),
+              ),
+            ),
           ),
           Positioned(
             left: 0,
@@ -1272,6 +1325,11 @@ class YearRecapDoor extends StatelessWidget {
           border: Border.all(color: p.rime),
         ),
         child: Stack(children: [
+          Positioned.fill(
+            child: CustomPaint(
+                painter: _RoomPainter(
+                    ValueNotifier(0), DitherRoom.night, p.rimeStrong)),
+          ),
           for (final (i, title) in posters.indexed)
             PositionedDirectional(
               end: 18.0 + (posters.length - 1 - i) * 44,
