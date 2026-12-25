@@ -3,10 +3,13 @@ import 'package:hiemal/api/anilist/anilist_auth.dart';
 import 'package:hiemal/api/credanilist.dart';
 import 'package:hiemal/api/maluser.dart';
 import 'package:hiemal/generated/l10n.dart';
+import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:hiemal/util/image_decode.dart';
 import 'package:hiemal/widgets/avatarwidget.dart';
-import 'package:hiemal/widgets/custombutton.dart';
+import 'package:hiemal/widgets/hiemal/fade_blur.dart';
+import 'package:hiemal/widgets/hiemal/pressable.dart';
+import 'package:hiemal/widgets/hiemal/stagger.dart';
 import 'package:hiemal_commons/hiemal_commons.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -98,68 +101,33 @@ class _SigninWidgetState extends State<SigninWidget> {
       }
     } else {
       widgets = [
-        Padding(
-            padding: EdgeInsets.symmetric(horizontal: 50),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Container(
-                  width: 80,
-                  height: 80,
-                  child: CircleAvatar(
-                    backgroundColor: Colors.black,
-                    backgroundImage: appLogoImage,
-                  ),
-                ),
-                const SizedBox(
-                  width: 10,
-                ),
-                Container(
-                  width: 80,
-                  height: 80,
-                  child: CircleAvatar(
-                    backgroundImage: AssetImage("assets/images/mal-icon.png"),
-                  ),
-                )
-              ],
-            )),
-        const SizedBox(
-          height: 40,
+        HiemalStagger(
+          index: 0,
+          beginScale: .9,
+          child: Image(image: appLogoImage, width: 96, height: 96),
         ),
-        textWidget(signInText),
-        const SizedBox(
-          height: 30,
-        ),
-        Container(
-          padding: EdgeInsets.symmetric(horizontal: 20),
-          width: double.infinity,
-          height: 45,
-          child: PlainButton(
-            onPressed: () => _handleSignIn(),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-            child: Text(
-              S.current.Tap_to_Sign_In,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 15),
+        const SizedBox(height: 28),
+        HiemalStagger(
+          index: 1,
+          child: AnimatedSwitcher(
+            duration: HiemalMotion.standard,
+            transitionBuilder: HiemalFadeBlur.switcher,
+            child: KeyedSubtree(
+              key: ValueKey(signInText),
+              child: textWidget(signInText),
             ),
           ),
         ),
-        const SizedBox(height: 10),
-        Container(
-          padding: EdgeInsets.symmetric(horizontal: 20),
-          width: double.infinity,
-          height: 45,
-          child: PlainButton(
-            onPressed: () => _handleAniListSignIn(),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-            child: Text(
-              'Sign in with AniList',
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 15),
-            ),
-          ),
+        const SizedBox(height: 32),
+        HiemalStagger(
+          index: 2,
+          child: _signInButton(S.current.Tap_to_Sign_In, _handleSignIn,
+              primary: true),
+        ),
+        const SizedBox(height: 12),
+        HiemalStagger(
+          index: 3,
+          child: _signInButton('sign in with anilist', _handleAniListSignIn),
         ),
         SB.h30,
         // Keep manual input only for debug mode as a fallback
@@ -191,6 +159,42 @@ class _SigninWidgetState extends State<SigninWidget> {
             children: widgets,
           )
         ],
+      ),
+    );
+  }
+
+  Widget _signInButton(String label, VoidCallback onTap,
+      {bool primary = false}) {
+    final palette = HiemalPalette.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: HiemalShape.padScreen),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: HiemalPressable(
+          onTap: onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 54),
+            width: double.infinity,
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            decoration: BoxDecoration(
+              color: primary ? palette.glacier : palette.drift,
+              borderRadius: HiemalShape.pill,
+              border: primary ? null : Border.all(color: palette.rime),
+            ),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: 'Geist',
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                letterSpacing: -.3,
+                color: primary ? palette.frost : palette.glacier,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
