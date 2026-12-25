@@ -6,11 +6,11 @@ import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/main.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/util/image_decode.dart';
+import 'package:hiemal/widgets/common/youtube_player.dart';
 import 'package:hiemal/widgets/custombutton.dart';
 import 'package:hiemal_commons/hiemal_commons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:webviewtube/webviewtube.dart';
 
 class VideoTile {
   final String? title;
@@ -339,9 +339,7 @@ Future<void> showYouTubeVideo({
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  WebviewtubePlayer(
-                    videoId: queryParameters['v']!,
-                  ),
+                  YoutubePlayer(videoId: queryParameters['v']!),
                   if (aspectRatio > 1)
                     Positioned(
                       top: MediaQuery.of(context).size.height * .5,

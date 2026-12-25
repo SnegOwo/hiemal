@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:hiemal/api/anilist/anilist_user.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/widgets/common/image_preview.dart';
+import 'package:hiemal/widgets/common/youtube_player.dart';
 import 'package:hiemal/widgets/hiemal/frost_dialog.dart';
 import 'package:hiemal/widgets/hiemal/pressable.dart';
 import 'package:hiemal/widgets/user/contentlistwidget.dart';
 import 'package:hiemal_commons/hiemal_commons.dart';
-import 'package:webviewtube/webviewtube.dart';
 
 /// Holding a poster plays the trailer right there, without leaving the page.
 /// Off unless turned on in the settings: it loads YouTube.
@@ -101,11 +101,8 @@ class _TrailerPeekState extends State<TrailerPeek> {
                     ),
                   if (video != null)
                     // Muted: a poster must never start shouting.
-                    WebviewtubePlayer(
-                        key: ValueKey(video),
-                        videoId: video,
-                        options: const WebviewtubeOptions(
-                            mute: true, enableCaption: false))
+                    YoutubePlayer(
+                        key: ValueKey(video), videoId: video, muted: true)
                   else
                     Center(
                       child: _none
