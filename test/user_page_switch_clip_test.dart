@@ -90,6 +90,9 @@ void main() {
 
       // Still tappable collapsed: tapping manga flips the status tabs.
       await tester.tap(find.text('manga'));
+      // The pill slides over first.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.textContaining('reading ('), findsWidgets);
       expectFullyVisible('after tap', fullHeight);

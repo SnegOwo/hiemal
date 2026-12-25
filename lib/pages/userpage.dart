@@ -1,3 +1,4 @@
+import 'dart:math' show pi, sin;
 import 'dart:convert';
 
 import 'package:hiemal/api/auth/auth.dart';
@@ -1023,52 +1024,150 @@ class _ProfileStatValue extends StatelessWidget {
   }
 }
 
-class AnimeMangaChangeWidget extends StatelessWidget {
+class AnimeMangaChangeWidget extends StatefulWidget {
   final String category;
   final ValueChanged<String> onCategoryChange;
   const AnimeMangaChangeWidget(
       {super.key, required this.category, required this.onCategoryChange});
 
   @override
+  State<AnimeMangaChangeWidget> createState() => _AnimeMangaChangeWidgetState();
+}
+
+/// One pill that stretches over to the other side, or follows the finger.
+/// The words turn dark exactly where it covers them.
+class _AnimeMangaChangeWidgetState extends State<AnimeMangaChangeWidget>
+    with SingleTickerProviderStateMixin {
+  static const _values = ['anime', 'manga'];
+  static const _width = 140.0;
+
+  double get _home => widget.category.equals('manga') ? 1 : 0;
+  late final AnimationController _at = AnimationController(
+      vsync: this, duration: HiemalMotion.large, value: _home);
+
+  @override
+  void didUpdateWidget(AnimeMangaChangeWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.category != widget.category) _slideTo(_home);
+  }
+
+  @override
+  void dispose() {
+    _at.dispose();
+    super.dispose();
+  }
+
+  TickerFuture? _slideTo(double side) {
+    if (HiemalMotion.reduceMotion(context)) {
+      _at.value = side;
+      return null;
+    }
+    return _at.animateTo(side, curve: HiemalMotion.inOut);
+  }
+
+  void _pick(int side) {
+    void report() {
+      if (mounted && !widget.category.equals(_values[side])) {
+        widget.onCategoryChange(_values[side]);
+      }
+    }
+
+    // The list rebuilds after the pill has landed, or the slide would skip.
+    final slide = _slideTo(side.toDouble());
+    slide == null ? report() : slide.then((_) => report());
+  }
+
+  @override
   Widget build(BuildContext context) {
     final palette = HiemalPalette.of(context);
     return HiemalPressScale(
-      child: Container(
-        width: 144,
-        padding: const EdgeInsets.all(2),
-        decoration: BoxDecoration(
-          color: palette.drift,
-          borderRadius: HiemalShape.pill,
-          border: Border.all(color: palette.rimeStrong),
-        ),
-        child: Row(children: [
-          for (final value in const ['anime', 'manga'])
-            Expanded(
-              child: Semantics(
-                selected: category.equals(value),
-                child: TextButton(
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(0, 48),
-                    visualDensity: VisualDensity.standard,
-                    shape: const StadiumBorder(),
-                    backgroundColor: category.equals(value)
-                        ? palette.snowbank
-                        : Colors.transparent,
-                    foregroundColor: category.equals(value)
-                        ? palette.glacier
-                        : palette.flurry,
-                    textStyle: const TextStyle(
-                        fontFamily: 'Geist',
-                        fontWeight: FontWeight.w500,
-                        fontSize: 13),
+      child: GestureDetector(
+        onHorizontalDragUpdate: (details) =>
+            _at.value += details.primaryDelta! / (_width / 2),
+        onHorizontalDragEnd: (details) {
+          final speed = details.primaryVelocity ?? 0;
+          HiemalHaptics.select();
+          _pick(speed.abs() > 200 ? (speed > 0 ? 1 : 0) : _at.value.round());
+        },
+        child: Container(
+          width: _width + 4,
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            color: palette.drift,
+            borderRadius: HiemalShape.pill,
+            border: Border.all(color: palette.rimeStrong),
+          ),
+          child: AnimatedBuilder(
+            animation: _at,
+            builder: (context, labels) {
+              final stretch = sin(_at.value * pi);
+              final length = .5 + .22 * stretch;
+              final left = _at.value * (1 - length);
+              return Stack(alignment: Alignment.centerLeft, children: [
+                Positioned.fill(
+                  child: FractionallySizedBox(
+                    alignment: Alignment(_at.value * 2 - 1, 0),
+                    widthFactor: length,
+                    heightFactor: 1 - .16 * stretch,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: palette.glacier,
+                        borderRadius: HiemalShape.pill,
+                      ),
+                    ),
                   ),
-                  onPressed: () => onCategoryChange(value),
-                  child: FittedBox(fit: BoxFit.scaleDown, child: Text(value)),
                 ),
-              ),
-            ),
-        ]),
+                ShaderMask(
+                  blendMode: BlendMode.srcIn,
+                  shaderCallback: (bounds) => LinearGradient(colors: [
+                    palette.flurry,
+                    palette.flurry,
+                    palette.frost,
+                    palette.frost,
+                    palette.flurry,
+                    palette.flurry,
+                  ], stops: [
+                    0,
+                    left,
+                    left,
+                    left + length,
+                    left + length,
+                    1
+                  ]).createShader(bounds),
+                  child: labels,
+                ),
+              ]);
+            },
+            child: Row(children: [
+              for (final (side, value) in _values.indexed)
+                Expanded(
+                  child: Semantics(
+                    selected: widget.category.equals(value),
+                    child: TextButton(
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        minimumSize: const Size(0, 48),
+                        visualDensity: VisualDensity.standard,
+                        shape: const StadiumBorder(),
+                        foregroundColor: palette.glacier,
+                        overlayColor: Colors.transparent,
+                        textStyle: const TextStyle(
+                            fontFamily: 'Geist',
+                            fontWeight: FontWeight.w600,
+                            fontSize: 13),
+                      ),
+                      onPressed: () {
+                        HiemalHaptics.select();
+                        _pick(side);
+                      },
+                      child:
+                          FittedBox(fit: BoxFit.scaleDown, child: Text(value)),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+        ),
       ),
     );
   }
