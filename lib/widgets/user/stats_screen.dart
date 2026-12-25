@@ -423,7 +423,7 @@ class _UserStatsScreenState extends State<UserStatsScreen>
             padding: const EdgeInsets.symmetric(horizontal: 12),
             sliver: SliverWrapper(_monthlyCard()),
           ),
-          SB.lh20,
+          SB.lh10,
         ],
         if (_insights?.category == _category)
           SliverWrapper(HiemalStagger(
@@ -432,7 +432,7 @@ class _UserStatsScreenState extends State<UserStatsScreen>
               child: FormatSummary(
                   _insights!.distributionMap[Distribution.mediaType]!,
                   totalEntries: _insights!.entryCount))),
-        SB.lh20,
+        SB.lh10,
         AnimeMangaPlayingChart(
           key: ValueKey('playing-chart-$_category'),
           userProf: userProf,
@@ -1489,7 +1489,7 @@ class _FormatSummaryState extends State<FormatSummary>
     final p = HiemalPalette.of(context);
     final colors = _donutLadder(p);
     return Container(
-      margin: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+      margin: const EdgeInsets.symmetric(horizontal: 12),
       padding: const EdgeInsets.all(HiemalShape.padCard),
       decoration: BoxDecoration(color: p.drift, borderRadius: HiemalShape.card),
       child: Column(
