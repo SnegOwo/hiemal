@@ -110,4 +110,23 @@ void main() {
     expect((bar.decoration as BoxDecoration).color,
         HiemalPalette.light.glacier.withValues(alpha: .92));
   });
+
+  testWidgets('a tab reacts to touch at the edge of its slot', (tester) async {
+    await pumpNav(tester, 400);
+    final icon = find.byIcon(Icons.explore_outlined);
+    final before = tester.getRect(icon).width;
+    final slot = tester.getRect(find
+        .descendant(
+          of: find.byType(BottomNavBar),
+          matching: find.byType(GestureDetector),
+        )
+        .at(3));
+    final gesture = await tester.startGesture(slot.centerLeft + const Offset(3, 0));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 90));
+    expect(tester.getRect(icon).width, lessThan(before));
+    await gesture.cancel();
+    await tester.pumpAndSettle();
+    expect(tester.getRect(icon).width, closeTo(before, 0.1));
+  });
 }

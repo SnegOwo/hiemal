@@ -8,6 +8,7 @@ import 'package:hiemal/user/user.dart';
 import 'package:hiemal/util/local_profile_service.dart';
 import 'package:hiemal/widgets/avatarwidget.dart';
 import 'package:hiemal/widgets/customfuture.dart';
+import 'package:hiemal/widgets/hiemal/pressable.dart';
 
 import 'package:hiemal_commons/hiemal_commons.dart';
 import 'package:flutter/material.dart';
@@ -29,8 +30,15 @@ class BottomNavBar extends StatefulWidget {
   _BottomNavBarState createState() => _BottomNavBarState();
 }
 
-class _BottomNavBarState extends State<BottomNavBar> {
+class _BottomNavBarState extends State<BottomNavBar>
+    with SingleTickerProviderStateMixin {
   int pageIndex = 0;
+  // Runs once per tab change and stretches the pill while it travels.
+  late final AnimationController _travel = AnimationController(
+    vsync: this,
+    duration: HiemalMotion.standard,
+    value: 1,
+  );
   double iconSize = 20.0;
   // The profile future is created once, not in build(): a fresh future per
   // build made the FutureBuilder reset to its loading placeholder (person
@@ -49,9 +57,22 @@ class _BottomNavBarState extends State<BottomNavBar> {
   void didUpdateWidget(covariant BottomNavBar oldWidget) {
     super.didUpdateWidget(oldWidget);
     // Follow programmatic tab changes from the parent, not only taps.
-    if (widget.startIndex != oldWidget.startIndex) {
+    if (widget.startIndex != oldWidget.startIndex &&
+        widget.startIndex != pageIndex) {
       pageIndex = widget.startIndex;
+      _stretchPill();
     }
+  }
+
+  @override
+  void dispose() {
+    _travel.dispose();
+    super.dispose();
+  }
+
+  void _stretchPill() {
+    if (HiemalMotion.reduceMotion(context)) return;
+    _travel.forward(from: 0);
   }
 
   @override
@@ -133,19 +154,31 @@ class _BottomNavBarState extends State<BottomNavBar> {
                           left: slot * (pageIndex + .5) - 17,
                           top: 13,
                           child: IgnorePointer(
-                            child: Container(
-                              width: 34,
-                              height: 34,
-                              decoration: BoxDecoration(
-                                color: palette.glacier.withValues(alpha: .92),
-                                borderRadius: HiemalShape.pill,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: Colors.black.withValues(alpha: .22),
-                                    blurRadius: 10,
-                                    offset: const Offset(0, 3),
-                                  ),
-                                ],
+                            child: AnimatedBuilder(
+                              animation: _travel,
+                              builder: (context, child) {
+                                final pull = sin(pi * _travel.value);
+                                return Transform.scale(
+                                  scaleX: 1 + .5 * pull,
+                                  scaleY: 1 - .14 * pull,
+                                  child: child,
+                                );
+                              },
+                              child: Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: palette.glacier.withValues(alpha: .92),
+                                  borderRadius: HiemalShape.pill,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color:
+                                          Colors.black.withValues(alpha: .22),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                           ),
@@ -203,31 +236,34 @@ class _BottomNavBarState extends State<BottomNavBar> {
               child: Icon(glyph.filled),
             ),
           ]);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => _onPageChange(index),
-      // Center keeps the icon on the slot's exact center (h+v) regardless
-      // of icon size — selected glyphs and the larger profile circle alike.
-      child: Center(
-        child: AnimatedScale(
-          scale: selected ? 1.08 : 1,
-          duration: duration,
-          curve: Curves.easeOutBack,
-          child: TweenAnimationBuilder<Color?>(
-            tween: ColorTween(
-              begin: palette.glacier.withValues(alpha: .75),
-              end: ink,
-            ),
+    return HiemalPressScale(
+      scale: .84,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _onPageChange(index),
+        // Center keeps the icon on the slot's exact center (h+v) regardless
+        // of icon size — selected glyphs and the larger profile circle alike.
+        child: Center(
+          child: AnimatedScale(
+            scale: selected ? 1.08 : 1,
             duration: duration,
-            curve: HiemalMotion.air,
-            builder: (context, color, child) => IconTheme(
-              data: IconThemeData(color: color, size: 24),
-              child: child ?? const SizedBox.shrink(),
-            ),
-            child: SizedBox(
-              width: 32,
-              height: 32,
-              child: Center(child: visual),
+            curve: HiemalMotion.enter,
+            child: TweenAnimationBuilder<Color?>(
+              tween: ColorTween(
+                begin: palette.glacier.withValues(alpha: .75),
+                end: ink,
+              ),
+              duration: duration,
+              curve: HiemalMotion.air,
+              builder: (context, color, child) => IconTheme(
+                data: IconThemeData(color: color, size: 24),
+                child: child ?? const SizedBox.shrink(),
+              ),
+              child: SizedBox(
+                width: 32,
+                height: 32,
+                child: Center(child: visual),
+              ),
             ),
           ),
         ),
@@ -326,6 +362,7 @@ class _BottomNavBarState extends State<BottomNavBar> {
       setState(() {
         pageIndex = index;
       });
+      _stretchPill();
     }
   }
 }
