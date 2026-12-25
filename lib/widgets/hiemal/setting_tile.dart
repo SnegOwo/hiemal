@@ -35,8 +35,8 @@ class SettingTile extends StatefulWidget {
     required this.onTap,
     this.desc,
     this.wide = false,
-    this.artSize = 40,
-    this.minHeight = 118,
+    this.artSize = 30,
+    this.minHeight = 108,
   });
 
   final SettingArt art;
@@ -164,7 +164,7 @@ class _SettingTileState extends State<SettingTile>
             },
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                  minHeight: widget.wide ? 84 : widget.minHeight),
+                  minHeight: widget.wide ? 76 : widget.minHeight),
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: widget.wide

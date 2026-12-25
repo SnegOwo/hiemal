@@ -416,7 +416,7 @@ class _SettingsPageState extends State<SettingsPage> {
       _tileRow([
         SettingTile(
           art: SettingArt.moon,
-          artSize: 96,
+          artSize: 72,
           label: S.current.Theme_Settings,
           desc: S.current.Theme_setting_desc_v2,
           onTap: () => open(ThemeSettings()),
