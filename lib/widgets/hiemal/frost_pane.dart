@@ -6,7 +6,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:hiemal/theme/design_system.dart';
 
 /// Iced-over glass on top of [child]. A finger wipes it clear, and the ice
-/// creeps back over a few seconds. One swipe plays by itself on arrival to
+/// creeps back slowly. One swipe plays by itself on arrival to
 /// show that it can be wiped.
 ///
 /// Taps and vertical scrolling pass through; only sideways strokes are kept.
@@ -28,9 +28,9 @@ class _Wipe {
 
 class _HiemalFrostPaneState extends State<HiemalFrostPane>
     with SingleTickerProviderStateMixin {
-  static const _refreeze = 6.0;
+  static const _refreeze = 18.0;
   static const _intro = 1.5;
-  static const _maxWipes = 140;
+  static const _maxWipes = 220;
 
   late final Ticker _ticker = createTicker(_tick);
   final _repaint = ValueNotifier<int>(0);
@@ -86,6 +86,8 @@ class _HiemalFrostPaneState extends State<HiemalFrostPane>
   }
 
   void _add(Offset at) {
+    // Rubbing one spot renews it, and does not stack up strokes to paint.
+    _wipes.removeWhere((w) => (w.at - at).distanceSquared < 36);
     if (_wipes.length >= _maxWipes) _wipes.removeAt(0);
     _wipes.add(_Wipe(at, _clock));
   }
