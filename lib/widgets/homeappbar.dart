@@ -72,23 +72,31 @@ class _AppBarHomeState extends State<AppBarHome> {
   }
 
   Widget _buildTopBar() {
+    // The list page puts a wide switch here too. On most phones that only
+    // fits when everything else gives up its spare room.
+    final compact = widget.titleWidget != null &&
+        MediaQuery.sizeOf(context).width < 480;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: horizPadding),
+      padding:
+          EdgeInsets.symmetric(horizontal: compact ? 12.0 : horizPadding),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          widget.titleWidget ??
-              SizedBox(
-                height: 35,
-                width: 35,
-                child: CircleAvatar(
-                  backgroundImage: appLogoImage,
-                  radius: 48.0,
-                ),
-              ),
-          const ProfileSwitchButton(),
-          Expanded(child: SB.z),
-          _appBarActions(),
+          Expanded(
+            child: Row(children: [
+              widget.titleWidget ??
+                  SizedBox(
+                    height: 35,
+                    width: 35,
+                    child: CircleAvatar(
+                      backgroundImage: appLogoImage,
+                      radius: 48.0,
+                    ),
+                  ),
+              ProfileSwitchButton(compact: compact),
+            ]),
+          ),
+          _appBarActions(compact),
         ],
       ),
     );
@@ -105,7 +113,7 @@ class _AppBarHomeState extends State<AppBarHome> {
     );
   }
 
-  Widget _appBarActions() {
+  Widget _appBarActions(bool compact) {
     final palette = HiemalPalette.of(context);
     return SizedBox(
       height: 48.0,
@@ -119,17 +127,17 @@ class _AppBarHomeState extends State<AppBarHome> {
           children: [
             PlainButton(
               onPressed: () {},
-              padding: EdgeInsets.symmetric(horizontal: 5.0),
+              padding: EdgeInsets.symmetric(horizontal: compact ? 0.0 : 5.0),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   _searchButton(),
-                  SB.w10,
+                  if (!compact) SB.w10,
                   _bookMarksButton(),
-                  SB.w10,
+                  if (!compact) SB.w10,
                   _calendarButton(),
-                  SB.w10,
-                  _settingsIcon
+                  if (!compact) SB.w10,
+                  _settingsIcon(compact)
                 ],
               ),
             ),
@@ -139,10 +147,11 @@ class _AppBarHomeState extends State<AppBarHome> {
     );
   }
 
-  Widget get _settingsIcon {
+  Widget _settingsIcon(bool compact) {
     return ToolTipButton(
       message: S.current.Settings,
-      padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 14.0),
+      padding: EdgeInsets.symmetric(
+          horizontal: compact ? 7.0 : 14.0, vertical: 14.0),
       usePadding: true,
       onTap: () => gotoPage(context: context, newPage: SettingsPage()),
       child: Icon(Icons.settings_outlined,

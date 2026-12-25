@@ -694,7 +694,13 @@ class _UserPageState extends State<UserPage> with TickerProviderStateMixin {
       ),
       title: widget.isSelf
           ? AppBarHome(
-              titleWidget: Flexible(flex: 100, child: _categoryChangeWidget()))
+              // Shrinks as a whole when it must, never squeezed letter by letter.
+            titleWidget: Flexible(
+                flex: 100,
+                child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: _categoryChangeWidget())))
           : SB.z,
       titleSpacing: 0.0,
       bottom: animeBodyHeader(),

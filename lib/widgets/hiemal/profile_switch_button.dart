@@ -8,7 +8,10 @@ import 'package:flutter/material.dart';
 /// One-tap switch between the two connected profiles. Hidden until both
 /// accounts are connected.
 class ProfileSwitchButton extends StatelessWidget {
-  const ProfileSwitchButton({super.key});
+  const ProfileSwitchButton({super.key, this.compact = false});
+
+  /// Drops the arrows and shortens AniList, for bars with no room to spare.
+  final bool compact;
 
   Future<void> _switch(BuildContext context) async {
     final target = user.provider == AccountProvider.mal
@@ -26,7 +29,9 @@ class ProfileSwitchButton extends StatelessWidget {
           return const SizedBox.shrink();
         }
         final palette = HiemalPalette.of(context);
-        final current = user.provider == AccountProvider.mal ? 'MAL' : 'AniList';
+        final current = user.provider == AccountProvider.mal
+            ? 'MAL'
+            : (compact ? 'AL' : 'AniList');
         final target = user.provider == AccountProvider.mal ? 'AniList' : 'MyAnimeList';
         return Padding(
           padding: const EdgeInsets.only(left: 8),
@@ -46,9 +51,11 @@ class ProfileSwitchButton extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.swap_horiz_rounded,
-                        size: 15, color: palette.flurry),
-                    const SizedBox(width: 4),
+                    if (!compact) ...[
+                      Icon(Icons.swap_horiz_rounded,
+                          size: 15, color: palette.flurry),
+                      const SizedBox(width: 4),
+                    ],
                     Text(
                       current,
                       style: TextStyle(
