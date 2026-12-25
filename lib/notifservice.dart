@@ -190,6 +190,8 @@ class NotificationService {
             .entriesByStatus('watching')
             .where((e) => e['category'] != 'manga')
             .isEmpty) {
+      // Nothing left to watch: what was planned before must not go off.
+      await cancelAllEpisodeNotifications();
       return;
     }
     Map<int, ScheduleData> scheduleData = {};
