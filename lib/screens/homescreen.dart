@@ -23,6 +23,7 @@ import 'package:hiemal/util/potato_mode.dart';
 import 'package:hiemal/util/responsive_helper.dart';
 import 'package:hiemal/util/linux_desktop_helper.dart';
 import 'package:hiemal/widgets/background.dart';
+import 'package:hiemal/util/scroll_to_top.dart';
 import 'package:hiemal/widgets/bottomnavbar.dart';
 import 'package:hiemal/widgets/home_tab_stack.dart';
 import 'package:hiemal/widgets/home/anime_calendar.dart';
@@ -117,6 +118,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Map<int, Widget> homeWidgets = {};
   final Set<int> _warmPages = {};
+  final _tabStackKey = GlobalKey();
   async.StreamSubscription? _traySubscription;
   bool _startUpApplied = false;
 
@@ -272,7 +274,11 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _selectTab(int value) {
-    if (value == pageIndex) return;
+    if (value == pageIndex) {
+      final stack = _tabStackKey.currentContext;
+      if (stack != null) scrollToTop(stack);
+      return;
+    }
     // Sheets/dialogs live on the root navigator above this scaffold:
     // switching tabs underneath strands them (and their barrier) over
     // the new tab. Dismiss trailing modal routes only, never a page.
@@ -327,6 +333,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           MaxContentWidth(
             child: HomeTabStack(
+              key: _tabStackKey,
               index: pageIndex,
               direction: _tabDirection,
               // Lazy first mount, then one live element per visited page.

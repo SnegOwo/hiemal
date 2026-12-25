@@ -356,7 +356,11 @@ class _BottomNavBarState extends State<BottomNavBar>
   }
 
   void _onPageChange(int index) {
-    if (pageIndex != index) {
+    if (pageIndex == index) {
+      // Tapping the current tab again takes its page back to the top.
+      HiemalHaptics.tap();
+      widget.onChanged?.call(index);
+    } else {
       HiemalHaptics.select();
       widget.onChanged?.call(index);
       setState(() {

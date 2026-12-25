@@ -11,7 +11,8 @@ project.
 
 - **Finishing a series** grows a snow crystal over its card, once.
 - Detail sections frost in as they load.
-- The bottom nav reacts on touch and its pill stretches as it moves.
+- The bottom nav reacts on touch and its pill stretches as it moves. Tapping
+  the current tab glides back to the top.
 
 ### Changed
 
