@@ -124,7 +124,8 @@ void main() {
       expect(find.textContaining('reading ('), findsWidgets);
       expect(find.text('Manga Alpha'), findsWidgets);
       expect(find.text('Manga Beta'), findsWidgets);
-      expect(find.textContaining('reading (2)'), findsWidgets);
+      // The list itself has one; the statistics lag behind and say two.
+      expect(find.textContaining('reading (1)'), findsWidgets);
       expect(find.textContaining('all (2)'), findsWidgets);
       // body must sit on frost, never a grey placeholder surface
       final boxes = tester

@@ -20,9 +20,9 @@ Future<void> markWhatsNewSeen() async {
 /// Rewrite these with each release. Three at most, a few words each: nobody
 /// reads more.
 const _news = [
-  ('new widgets', 'hold your home screen to add one.'),
-  ('settings are fast now', 'no more lag going in and out.'),
-  ('smoother profile', 'scrolling follows your finger.'),
+  ('your 2026', 'your year in anime, on your profile.'),
+  ('your 3x3', 'nine favourites, ready to share.'),
+  ('pick for me', 'the dice on your plan to watch list.'),
 ];
 
 /// What's new, on one small card.

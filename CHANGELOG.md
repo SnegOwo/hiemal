@@ -29,6 +29,7 @@ The New Year one. Things to make, and things to show people.
 - Friend profiles: a real page with a way back, a list whose tabs agree with
   what they show, real counts, and their picture.
 - Changing tab on a profile folded the header and left a big hole.
+- Videos play in the app again. YouTube had started to refuse them.
 - Alerts could stay behind after a local list had nothing left to watch.
 ## 0.1.6-alpha - 2026-12-25
 
