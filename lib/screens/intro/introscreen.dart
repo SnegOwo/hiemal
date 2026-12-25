@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'dart:io';
 
@@ -10,7 +11,10 @@ import 'package:hiemal/api/maluser.dart';
 import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/main.dart';
 import 'package:hiemal/theme/design_system.dart';
+import 'package:hiemal/widgets/hiemal/frost_pane.dart';
 import 'package:hiemal/widgets/hiemal/pressable.dart';
+import 'package:hiemal/widgets/hiemal/setting_tile.dart';
+import 'package:hiemal/widgets/hiemal/stagger.dart';
 import 'package:hiemal/theme/theme.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:hiemal/user/userpref.dart';
@@ -40,6 +44,8 @@ class _IntroScreenState extends State<IntroScreen>
   static const _pageCount = 5;
   int pageIndex = 0;
   double _drag = 0;
+  // +1 going on, -1 going back: pages slide the way the user moves.
+  int _heading = 1;
 
   UserProf? _profile;
   bool _fetchingProfile = false;
@@ -130,7 +136,11 @@ class _IntroScreenState extends State<IntroScreen>
 
   void _goTo(int index) {
     final target = index.clamp(0, _pageCount - 1);
-    setState(() => pageIndex = target);
+    if (target != pageIndex) HiemalHaptics.select();
+    setState(() {
+      _heading = target >= pageIndex ? 1 : -1;
+      pageIndex = target;
+    });
     if (target == _pageCount - 1) {
       if (HiemalMotion.reduceMotion(context)) {
         _celebrate.value = 1;
@@ -295,16 +305,10 @@ class _IntroScreenState extends State<IntroScreen>
                 child: AnimatedSwitcher(
                   duration: reduced
                       ? const Duration(milliseconds: 150)
-                      : HiemalMotion.large,
-                  reverseDuration: reduced
-                      ? const Duration(milliseconds: 150)
-                      : HiemalMotion.micro,
-                  switchInCurve: reduced
-                      ? Curves.linear
-                      : const Interval(0.3, 1, curve: HiemalMotion.enter),
+                      : HiemalMotion.tabSwitch,
                   transitionBuilder: reduced
                       ? AnimatedSwitcher.defaultTransitionBuilder
-                      : _fadeThrough,
+                      : _swish,
                   layoutBuilder: (current, previous) =>
                       Stack(fit: StackFit.expand, children: [
                     for (final page in previous) IgnorePointer(child: page),
@@ -323,13 +327,30 @@ class _IntroScreenState extends State<IntroScreen>
     );
   }
 
-  static Widget _fadeThrough(Widget child, Animation<double> animation) {
-    return FadeTransition(
-        opacity: animation,
-        child: ScaleTransition(
-          scale: Tween(begin: 0.98, end: 1.0).animate(animation),
-          child: child,
-        ));
+  /// The same blur, slide and fade as the app's tabs.
+  Widget _swish(Widget child, Animation<double> animation) {
+    final arriving = child.key == ValueKey(pageIndex);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final side = (arriving ? 1 : -1) * _heading * (rtl ? -1 : 1);
+    return AnimatedBuilder(
+      animation: animation,
+      child: child,
+      builder: (context, child) {
+        final t = HiemalMotion.air.transform(animation.value);
+        final sigma = HiemalMotion.blurLarge * (1 - t);
+        return Opacity(
+          opacity: t,
+          child: Transform.translate(
+            offset: Offset(64.0 * side * (1 - t), 0),
+            child: ImageFiltered(
+              enabled: sigma > .1,
+              imageFilter: ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+              child: child,
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Widget _pageFor(int index, HiemalPalette scheme) {
@@ -460,7 +481,13 @@ class _IntroScreenState extends State<IntroScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisAlignment: MainAxisAlignment.center,
-            children: children,
+            children: [
+              for (final (i, child) in children.indexed)
+                child is SizedBox
+                    ? child
+                    // Gaps count too, hence the half.
+                    : HiemalStagger(index: i ~/ 2, child: child),
+            ],
           ),
         ),
       ),
@@ -497,15 +524,38 @@ class _IntroScreenState extends State<IntroScreen>
 
   Widget _welcomePage(HiemalPalette scheme) {
     return _pageBody(scheme, [
-      Center(
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(38),
-          child: Image(image: appLogoImage, width: 118, height: 118),
+      // First thing anyone does in Hiemal: wipe the ice off its name.
+      Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: scheme.drift,
+          borderRadius: HiemalShape.card,
+        ),
+        foregroundDecoration: BoxDecoration(
+          borderRadius: HiemalShape.card,
+          border: Border.all(color: scheme.rime),
+        ),
+        child: HiemalFrostPane(
+          child: SizedBox(
+            width: double.infinity,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 30, 24, 26),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Image(image: appLogoImage, width: 76, height: 76),
+                  const SizedBox(height: 26),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: _bigTitle('hiemal', scheme, size: 68),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
-      const SizedBox(height: 34),
-      _bigTitle('hiemal', scheme, size: 56),
-      const SizedBox(height: 14),
+      const SizedBox(height: 26),
       _subtitle(S.current.intro_welcome_subtitle, scheme),
       const SizedBox(height: 28),
       _HiemalCard(
@@ -541,7 +591,7 @@ class _IntroScreenState extends State<IntroScreen>
       _SyncSweep(
         child: _choiceCard(
           scheme: scheme,
-          icon: Icons.sync_rounded,
+          art: SettingArt.link,
           title: 'connect an account',
           desc: 'your list, scores and progress, synced from mal or anilist.',
           selected: !_isPrivate,
@@ -556,7 +606,7 @@ class _IntroScreenState extends State<IntroScreen>
       const SizedBox(height: 10),
       _choiceCard(
         scheme: scheme,
-        icon: Icons.ac_unit_rounded,
+        art: SettingArt.layers,
         title: S.current.intro_local_title,
         desc: S.current.intro_local_desc,
         selected: _isPrivate,
@@ -572,7 +622,7 @@ class _IntroScreenState extends State<IntroScreen>
 
   Widget _choiceCard({
     required HiemalPalette scheme,
-    required IconData icon,
+    required SettingArt art,
     required String title,
     required String desc,
     required bool selected,
@@ -596,16 +646,7 @@ class _IntroScreenState extends State<IntroScreen>
         ),
         child: Row(
           children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                color: selected ? scheme.ice : scheme.snowbank,
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon,
-                  size: 22, color: selected ? scheme.frost : scheme.glacier),
-            ),
+            _ArtState(art: art, size: 44, on: selected),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
@@ -1550,6 +1591,7 @@ class _ChoicePill extends StatelessWidget {
         ),
         child: Text(
           label,
+          textAlign: TextAlign.center,
           style: TextStyle(
             fontFamily: 'Geist',
             fontSize: 13,
@@ -1648,16 +1690,55 @@ class _ThemeToggle extends StatelessWidget {
           shape: BoxShape.circle,
           border: Border.all(color: scheme.rime),
         ),
-        child: AnimatedSwitcher(
-          duration: HiemalMotion.standard,
-          child: Icon(
-            dark ? Icons.dark_mode_rounded : Icons.light_mode_rounded,
-            key: ValueKey(dark),
-            color: scheme.glacier,
-            size: 24,
-          ),
+        // A crescent at night, a full disc by day.
+        child: Center(
+          child: _ArtState(art: SettingArt.moon, size: 30, on: !dark),
         ),
       ),
     );
   }
+}
+
+/// A settings drawing that eases between its two poses with [on].
+class _ArtState extends StatefulWidget {
+  const _ArtState({required this.art, required this.size, required this.on});
+
+  final SettingArt art;
+  final double size;
+  final bool on;
+
+  @override
+  State<_ArtState> createState() => _ArtStateState();
+}
+
+class _ArtStateState extends State<_ArtState>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pose = AnimationController(
+    vsync: this,
+    duration: HiemalMotion.large,
+    value: widget.on ? 1 : 0,
+  );
+  late final CurvedAnimation _eased =
+      CurvedAnimation(parent: _pose, curve: HiemalMotion.inOut);
+
+  @override
+  void didUpdateWidget(_ArtState oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.on == widget.on) return;
+    final target = widget.on ? 1.0 : 0.0;
+    HiemalMotion.reduceMotion(context)
+        ? _pose.value = target
+        : _pose.animateTo(target);
+  }
+
+  @override
+  void dispose() {
+    _eased.dispose();
+    _pose.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      SettingArtwork(art: widget.art, size: widget.size, motion: _eased);
 }
