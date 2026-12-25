@@ -256,7 +256,8 @@ class _ExplorePageState extends State<ExplorePage> {
         color: palette.flurry);
     final scaler = MediaQuery.textScalerOf(context);
     return SizedBox(
-      height: 182 + 1.3 * (scaler.scale(14) + 2 * scaler.scale(12)),
+      // 177 of poster and gaps, plus room for text lines rounding up.
+      height: 184 + 1.3 * (scaler.scale(14) + 2 * scaler.scale(12)),
       child: ListView.separated(
         separatorBuilder: (_, __) => SB.w10,
         itemCount: charData!.length,
