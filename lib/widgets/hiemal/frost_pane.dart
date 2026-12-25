@@ -27,6 +27,55 @@ class _Wipe {
   final double born;
 }
 
+/// Ice crystals that root in the edges of [size] and reach inward. Thousands
+/// of lines: draw them into an image once, not on every frame.
+void paintHiemalFrost(Canvas canvas, Size size, HiemalPalette palette,
+    {int roots = 16}) {
+  final random = Random(7);
+  // Twigs of one size share a brush, so each size is a single draw call.
+  final twigs = List.generate(4, (_) => <Offset>[]);
+
+  void branch(Offset from, double angle, double length, int depth) {
+    final to = from + Offset(cos(angle), sin(angle)) * length;
+    twigs[depth]
+      ..add(from)
+      ..add(to);
+    if (depth == 0) return;
+    for (final at in const [.35, .6, .85]) {
+      final joint = Offset.lerp(from, to, at)!;
+      for (final side in const [-1, 1]) {
+        branch(
+            joint,
+            angle + side * pi / 3,
+            length * (.5 - .3 * at) * (.7 + .5 * random.nextDouble()),
+            depth - 1);
+      }
+    }
+  }
+
+  // Crystals root in the edges and reach inward.
+  for (var i = 0; i < roots; i++) {
+    final along = random.nextDouble();
+    final (root, angle) = switch (i % 4) {
+      0 => (Offset(size.width * along, 0), pi / 2),
+      1 => (Offset(size.width, size.height * along), pi),
+      2 => (Offset(size.width * along, size.height), -pi / 2),
+      _ => (Offset(0, size.height * along), 0.0),
+    };
+    branch(root, angle + (random.nextDouble() - .5) * 1.1,
+        size.shortestSide * (.35 + .4 * random.nextDouble()), 3);
+  }
+  for (final (depth, lines) in twigs.indexed) {
+    canvas.drawPoints(
+        ui.PointMode.lines,
+        lines,
+        Paint()
+          ..strokeCap = StrokeCap.round
+          ..color = palette.glacier.withValues(alpha: .06 + .05 * depth)
+          ..strokeWidth = .5 + .35 * depth);
+  }
+}
+
 class _HiemalFrostPaneState extends State<HiemalFrostPane>
     with SingleTickerProviderStateMixin {
   static const _refreeze = 18.0;
@@ -191,42 +240,9 @@ class _IcePainter extends CustomPainter {
     }
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder)..scale(_density);
-    final random = Random(7);
     canvas.drawRect(Offset.zero & size,
         Paint()..color = palette.snowbank.withValues(alpha: .94));
-    final line = Paint()..strokeCap = StrokeCap.round;
-
-    void branch(Offset from, double angle, double length, int depth) {
-      final to = from + Offset(cos(angle), sin(angle)) * length;
-      line
-        ..color = palette.glacier.withValues(alpha: .06 + .05 * depth)
-        ..strokeWidth = .5 + .35 * depth;
-      canvas.drawLine(from, to, line);
-      if (depth == 0) return;
-      for (final at in const [.35, .6, .85]) {
-        final joint = Offset.lerp(from, to, at)!;
-        for (final side in const [-1, 1]) {
-          branch(
-              joint,
-              angle + side * pi / 3,
-              length * (.5 - .3 * at) * (.7 + .5 * random.nextDouble()),
-              depth - 1);
-        }
-      }
-    }
-
-    // Crystals root in the edges and reach inward.
-    for (var i = 0; i < 16; i++) {
-      final along = random.nextDouble();
-      final (root, angle) = switch (i % 4) {
-        0 => (Offset(size.width * along, 0), pi / 2),
-        1 => (Offset(size.width, size.height * along), pi),
-        2 => (Offset(size.width * along, size.height), -pi / 2),
-        _ => (Offset(0, size.height * along), 0.0),
-      };
-      branch(root, angle + (random.nextDouble() - .5) * 1.1,
-          size.shortestSide * (.35 + .4 * random.nextDouble()), 3);
-    }
+    paintHiemalFrost(canvas, size, palette);
     final picture = recorder.endRecording();
     ready?.dispose();
     pane

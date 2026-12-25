@@ -10,9 +10,9 @@ import 'package:hiemal/api/credanilist.dart';
 import 'package:hiemal/api/maluser.dart';
 import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/main.dart';
-import 'package:hiemal/screens/intro/intro_try.dart';
+import 'package:hiemal/screens/intro/intro_ice.dart';
 import 'package:hiemal/theme/design_system.dart';
-import 'package:hiemal/widgets/hiemal/frost_pane.dart';
+import 'package:hiemal/widgets/home/feature_first.dart';
 import 'package:hiemal/widgets/hiemal/pressable.dart';
 import 'package:hiemal/widgets/hiemal/setting_tile.dart';
 import 'package:hiemal/widgets/hiemal/stagger.dart';
@@ -28,7 +28,8 @@ import 'package:flutter/material.dart';
 
 import '../../constant.dart';
 
-/// Hiemal onboarding: welcome -> try it -> your list -> look -> ready.
+/// Hiemal onboarding: break the ice -> your list -> look -> ready. A local
+/// profile adds one page, for its name.
 
 class IntroScreen extends StatefulWidget {
   final int index;
@@ -41,8 +42,9 @@ class IntroScreen extends StatefulWidget {
 }
 
 class _IntroScreenState extends State<IntroScreen>
-    with TickerProviderStateMixin {
-  static const _pageCount = 5;
+    with TickerProviderStateMixin, WidgetsBindingObserver {
+  static const _list = 0, _private = 1, _look = 2, _ready = 3;
+  List<int> get _route => [_list, if (_isPrivate) _private, _look, _ready];
   int pageIndex = 0;
   double _drag = 0;
   // +1 going on, -1 going back: pages slide the way the user moves.
@@ -56,7 +58,9 @@ class _IntroScreenState extends State<IntroScreen>
   bool _isPrivate = false;
   bool _profileCreated = false;
   bool _darkMode = true;
-  bool _wiped = false;
+  // The ice covers everything, then its pieces are still flying.
+  bool _frozen = false;
+  bool _iceGone = true;
   String _avatar = 'person';
   String? _pickedPicture;
   final TextEditingController _nameController = TextEditingController();
@@ -70,6 +74,8 @@ class _IntroScreenState extends State<IntroScreen>
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (HiemalMotion.reduceMotion(context)) {
+      _frozen = false;
+      _iceGone = true;
       _snow.stop();
     } else if (!_snow.isAnimating) {
       _snow.repeat();
@@ -79,8 +85,11 @@ class _IntroScreenState extends State<IntroScreen>
   @override
   void initState() {
     super.initState();
-    // index 1 came from the old login deep link, keep it landing on connect.
-    pageIndex = widget.index == 0 ? 0 : 2;
+    // index 1 is the way back from the login page: on to the next step.
+    pageIndex = widget.index == 1 && _isConnected ? _look : _list;
+    _frozen = widget.index == 0;
+    _iceGone = !_frozen;
+    WidgetsBinding.instance.addObserver(this);
     // Replay from settings: keep a returning user's light mode on _finish.
     _darkMode = user.theme.themeMode != UserThemeMode.Light;
     _connectProvider = user.provider;
@@ -107,6 +116,7 @@ class _IntroScreenState extends State<IntroScreen>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     user.removeListener(_onUserChanged);
     _snow.dispose();
     _celebrate.dispose();
@@ -118,6 +128,9 @@ class _IntroScreenState extends State<IntroScreen>
   void _onUserChanged() {
     if (!mounted) return;
     if (user.status == AuthStatus.AUTHENTICATED) {
+      if (pageIndex == _list && (_connecting || widget.index == 1)) {
+        _goTo(_look);
+      }
       _connecting = false;
       _fetchProfile();
     } else if (user.status != AuthStatus.INPROGRESS) {
@@ -137,13 +150,13 @@ class _IntroScreenState extends State<IntroScreen>
   }
 
   void _goTo(int index) {
-    final target = index.clamp(0, _pageCount - 1);
+    final target = index.clamp(_list, _ready);
     if (target != pageIndex) HiemalHaptics.select();
     setState(() {
       _heading = target >= pageIndex ? 1 : -1;
       pageIndex = target;
     });
-    if (target == _pageCount - 1) {
+    if (target == _ready) {
       if (HiemalMotion.reduceMotion(context)) {
         _celebrate.value = 1;
       } else {
@@ -152,72 +165,61 @@ class _IntroScreenState extends State<IntroScreen>
     }
   }
 
-  void _connect() {
-    if (_connecting) return;
-    if (_connectProvider == AccountProvider.anilist &&
-        CredAniList.clientId.isEmpty) {
+  /// The page [by] steps away from this one, if there is one.
+  int? _step(int by) {
+    final at = _route.indexOf(pageIndex) + by;
+    return at < 0 || at >= _route.length ? null : _route[at];
+  }
+
+  /// One tap from "where is your list" to the login page. Tapping again just
+  /// opens it again, so nobody is ever stuck behind a spinner.
+  void _connect(AccountProvider provider) {
+    _isPrivate = false;
+    if (_isConnected && user.provider == provider) {
+      _goTo(_look);
+      return;
+    }
+    if (provider == AccountProvider.anilist && CredAniList.clientId.isEmpty) {
       showToast('AniList sign-in is not configured yet');
       return;
     }
     setState(() {
+      _connectProvider = provider;
       _connecting = true;
     });
-    if (_connectProvider == AccountProvider.anilist) {
-      AniListAuth.handleSignIn();
-    } else {
-      MalAuth.handleSignIn();
-    }
-    Future.delayed(const Duration(seconds: 45)).then((_) {
-      if (!mounted) return;
-      if (user.status != AuthStatus.AUTHENTICATED) {
-        setState(() {
-          _connecting = false;
-        });
-        showToast(S.current.Setup_timed_out);
+    provider == AccountProvider.anilist
+        ? AniListAuth.handleSignIn()
+        : MalAuth.handleSignIn();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !_connecting) return;
+    // Back without signing in: stop pretending something is happening.
+    Future.delayed(const Duration(seconds: 3), () {
+      if (mounted && user.status == AuthStatus.UNAUTHENTICATED) {
+        setState(() => _connecting = false);
       }
     });
   }
 
   bool get _isConnected => user.status == AuthStatus.AUTHENTICATED;
 
-  String get _primaryLabel {
-    switch (pageIndex) {
-      case 0:
-        return S.current.intro_lets_go;
-      case 1:
-        return S.current.intro_continue;
-      case 2:
-        if (_isPrivate)
-          return _profileCreated
-              ? S.current.intro_continue
-              : S.current.intro_create_profile;
-        return _isConnected
-            ? S.current.intro_continue
-            : (_connectProvider == AccountProvider.anilist
-                ? 'Connect to AniList'
-                : S.current.intro_connect_mal);
-      case 3:
-        return S.current.intro_next;
-      default:
-        return S.current.intro_start;
-    }
-  }
-
-  VoidCallback get _primaryAction {
-    switch (pageIndex) {
-      case 0:
-        return () => _goTo(1);
-      case 1:
-        return () => _goTo(2);
-      case 2:
-        if (_isPrivate) return _handlePrivatePrimary;
-        return _isConnected ? () => _goTo(3) : _connect;
-      case 3:
-        return () => _goTo(4);
-      default:
-        return _finish;
-    }
-  }
+  /// The big button. The list page has none until there is an account: its
+  /// cards are the buttons.
+  (String, VoidCallback)? get _primary => switch (pageIndex) {
+        _list => _isConnected
+            ? (S.current.intro_continue, () => _goTo(_look))
+            : null,
+        _private => (
+            _profileCreated
+                ? S.current.intro_continue
+                : S.current.intro_create_profile,
+            _handlePrivatePrimary
+          ),
+        _look => (S.current.intro_next, () => _goTo(_ready)),
+        _ => (S.current.intro_start, _finish),
+      };
 
   Future<void> _handlePrivatePrimary() async {
     if (!_profileCreated) {
@@ -231,13 +233,9 @@ class _IntroScreenState extends State<IntroScreen>
         await LocalProfileService.i.setPicture(_pickedPicture!);
       }
       if (!mounted) return;
-      setState(() {
-        _profileCreated = true;
-      });
-      showToast(S.current.intro_profile_saved);
-    } else {
-      _goTo(3);
+      _profileCreated = true;
     }
+    _goTo(_look);
   }
 
   Future<void> _pickPicture() async {
@@ -254,6 +252,8 @@ class _IntroScreenState extends State<IntroScreen>
     user.pref.firstTime = false;
     user.pref.firstTimePref = FirstTimePref(bg: false, news: false);
     await user.setIntance();
+    // Everything is new to someone new.
+    await markWhatsNewSeen();
     if (mounted) restartApp(context);
   }
 
@@ -289,14 +289,13 @@ class _IntroScreenState extends State<IntroScreen>
                     return;
                   final direction =
                       Directionality.of(context) == TextDirection.rtl ? -1 : 1;
-                  final next = pageIndex +
-                      ((speed.abs() >= 50 ? speed : _drag) < 0
-                          ? direction
-                          : -direction);
+                  final next = _step((speed.abs() >= 50 ? speed : _drag) < 0
+                      ? direction
+                      : -direction);
+                  if (next == null) return;
                   // Don't swipe past local creation with no name.
                   if (next > pageIndex &&
-                      pageIndex == 2 &&
-                      _isPrivate &&
+                      pageIndex == _private &&
                       !_profileCreated) {
                     return;
                   }
@@ -316,11 +315,22 @@ class _IntroScreenState extends State<IntroScreen>
                   ]),
                   child: KeyedSubtree(
                       key: ValueKey(pageIndex),
-                      child: _pageFor(pageIndex, scheme)),
+                      // Comes in as the ice flies off, not behind it.
+                      child: _frozen
+                          ? const SizedBox()
+                          : _pageFor(pageIndex, scheme)),
                 ),
               )),
-              _footer(scheme),
+              if (!_frozen) _footer(scheme),
             ])),
+            if (!_iceGone)
+              Positioned.fill(
+                child: IntroIce(
+                  onBreak: () => setState(() => _frozen = false),
+                  onGone: () => setState(() => _iceGone = true),
+                  foot: (smash) => _iceFoot(scheme, smash),
+                ),
+              ),
           ]),
         );
       }),
@@ -355,13 +365,11 @@ class _IntroScreenState extends State<IntroScreen>
 
   Widget _pageFor(int index, HiemalPalette scheme) {
     switch (index) {
-      case 0:
-        return _welcomePage(scheme);
-      case 1:
-        return _tryPage(scheme);
-      case 2:
-        return _isPrivate ? _privatePage(scheme) : _connectPage(scheme);
-      case 3:
+      case _list:
+        return _listPage(scheme);
+      case _private:
+        return _privatePage(scheme);
+      case _look:
         return _preferencesPage(scheme);
       default:
         return _readyPage(scheme);
@@ -377,28 +385,27 @@ class _IntroScreenState extends State<IntroScreen>
           children: [
             _CircleAction(
               scheme: scheme,
-              icon: pageIndex == 0 ? null : Icons.arrow_back_rounded,
-              image: pageIndex == 0 ? appLogoImage : null,
-              onTap: pageIndex == 0 ? null : () => _goTo(pageIndex - 1),
+              icon: pageIndex == _list ? null : Icons.arrow_back_rounded,
+              image: pageIndex == _list ? appLogoImage : null,
+              onTap: pageIndex == _list ? null : () => _goTo(_step(-1)!),
             ),
             const SizedBox(width: 14),
             Expanded(
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  for (var i = 0; i < _pageCount; i++)
-                    _progressSegment(scheme, i),
+                  for (final page in _route) _progressSegment(scheme, page),
                 ],
               ),
             ),
             const SizedBox(width: 14),
             SizedBox(
               width: 48,
-              child: pageIndex < _pageCount - 1
+              child: pageIndex < _ready
                   ? _TextAction(
                       label: S.current.intro_skip,
                       scheme: scheme,
-                      onTap: () => _goTo(_pageCount - 1),
+                      onTap: () => _goTo(_ready),
                     )
                   : const SizedBox(),
             ),
@@ -430,7 +437,35 @@ class _IntroScreenState extends State<IntroScreen>
     );
   }
 
+  /// What the frozen screen says. Any touch breaks the ice, this one too.
+  Widget _iceFoot(HiemalPalette scheme, VoidCallback smash) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(
+            S.current.intro_welcome_subtitle,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: 'Geist',
+              fontSize: 16,
+              height: 1.35,
+              fontWeight: FontWeight.w500,
+              color: scheme.glacier,
+            ),
+          ),
+          const SizedBox(height: 26),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: _HiemalButton(
+              scheme: scheme,
+              label: S.current.intro_lets_go,
+              onTap: smash,
+            ),
+          ),
+        ]),
+      );
+
   Widget _footer(HiemalPalette scheme) {
+    final primary = _primary;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 20, 18),
       child: ConstrainedBox(
@@ -438,26 +473,22 @@ class _IntroScreenState extends State<IntroScreen>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _HiemalButton(
-              scheme: scheme,
-              label: _primaryLabel,
-              loading: _connecting && !_isConnected,
-              enabled: !(pageIndex == 2 &&
-                  _isPrivate &&
-                  !_profileCreated &&
-                  _nameController.text.trim().isEmpty),
-              onTap: _primaryAction,
-            ),
-            if (pageIndex == 2 && !_isConnected && !_isPrivate)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: _TextAction(
-                  label: S.current.intro_skip_for_now,
-                  scheme: scheme,
-                  onTap: () => _goTo(3),
-                ),
+            if (primary != null)
+              _HiemalButton(
+                scheme: scheme,
+                label: primary.$1,
+                enabled: !(pageIndex == _private &&
+                    !_profileCreated &&
+                    _nameController.text.trim().isEmpty),
+                onTap: primary.$2,
+              )
+            else
+              _TextAction(
+                label: S.current.intro_skip_for_now,
+                scheme: scheme,
+                onTap: () => _goTo(_look),
               ),
-            if (pageIndex == 4 && _isPrivate)
+            if (pageIndex == _ready && _isPrivate)
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: _TextAction(
@@ -522,115 +553,111 @@ class _IntroScreenState extends State<IntroScreen>
     );
   }
 
-  Widget _welcomePage(HiemalPalette scheme) {
-    return _pageBody(scheme, [
-      // First thing anyone does in Hiemal: wipe the ice off its name.
-      Listener(
-        onPointerMove: (_) {
-          if (!_wiped) setState(() => _wiped = true);
-        },
-        child: Container(
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: scheme.drift,
-            borderRadius: HiemalShape.card,
-          ),
-          foregroundDecoration: BoxDecoration(
-            borderRadius: HiemalShape.card,
-            border: Border.all(color: scheme.rime),
-          ),
-          child: Stack(children: [
-            HiemalFrostPane(
-              child: Container(
-                height: 340,
-                width: double.infinity,
-                padding: const EdgeInsets.fromLTRB(24, 28, 24, 22),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    // The file has a black square behind the mark.
-                    ClipOval(
-                        child: Image(
-                            image: appLogoImage, width: 84, height: 84)),
-                    const SizedBox(height: 20),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: _bigTitle('hiemal', scheme, size: 78),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (!HiemalMotion.reduceMotion(context))
-              PositionedDirectional(
-                top: 18,
-                end: 18,
-                child: IgnorePointer(
-                  child: AnimatedOpacity(
-                    opacity: _wiped ? 0 : 1,
-                    duration: HiemalMotion.large,
-                    child: Container(
-                      padding: const EdgeInsets.fromLTRB(10, 7, 14, 7),
-                      decoration: BoxDecoration(
-                        color: scheme.glacier,
-                        borderRadius: HiemalShape.pill,
-                      ),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.swipe_rounded,
-                            size: 17, color: scheme.frost),
-                        const SizedBox(width: 7),
-                        Text('wipe the ice',
-                            style: TextStyle(
-                              fontFamily: 'Geist',
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: scheme.frost,
-                            )),
-                      ]),
-                    ),
-                  ),
-                ),
-              ),
-          ]),
-        ),
-      ),
-      const SizedBox(height: 26),
-      _subtitle(S.current.intro_welcome_subtitle, scheme),
-    ]);
-  }
+  Widget _listPage(HiemalPalette scheme) {
+    Widget site(AccountProvider provider, String name, String pitch) {
+      final mine = _isConnected && user.provider == provider;
+      return _choiceCard(
+        scheme: scheme,
+        title: name,
+        desc: mine
+            ? '${S.current.intro_youre_in} ${_profile?.name ?? ''}'.trim()
+            : pitch,
+        selected: mine,
+        busy: _connecting && _connectProvider == provider,
+        onTap: () => _connect(provider),
+      );
+    }
 
-  Widget _tryPage(HiemalPalette scheme) {
     return _pageBody(scheme, [
-      _bigTitle('try it.', scheme),
+      _bigTitle(S.current.intro_choice_title, scheme, size: 64),
       const SizedBox(height: 10),
-      _subtitle('tap +1 when you watch an episode.', scheme),
-      const SizedBox(height: 22),
-      const IntroTryCard(),
+      _subtitle(S.current.intro_choice_subtitle, scheme),
+      const SizedBox(height: 26),
+      _SyncSweep(
+        enabled: !_isConnected,
+        child: site(AccountProvider.mal, 'myanimelist',
+            S.current.intro_mal_subtitle),
+      ),
+      const SizedBox(height: 10),
+      site(AccountProvider.anilist, 'anilist', 'or this one'),
+      const SizedBox(height: 10),
+      _choiceCard(
+        scheme: scheme,
+        title: S.current.intro_local_profile,
+        desc: _profileCreated
+            ? _nameController.text
+            : S.current.intro_local_desc.split('. ').last,
+        selected: _profileCreated && !_isConnected,
+        onTap: () {
+          setState(() => _isPrivate = true);
+          _goTo(_private);
+        },
+      ),
     ]);
   }
 
-  /// Who keeps the list: one of the two sites, or only this phone.
-  Widget _keeperPills(HiemalPalette scheme) {
-    Widget pill(String label, bool selected, VoidCallback pick) => _ChoicePill(
-          scheme: scheme,
-          label: label,
-          selected: selected,
-          onTap: () {
-            if (!_connecting) setState(pick);
-          },
-        );
-    return Wrap(spacing: 8, runSpacing: 8, children: [
-      for (final (label, provider) in const [
-        ('MyAnimeList', AccountProvider.mal),
-        ('AniList', AccountProvider.anilist),
-      ])
-        pill(label, !_isPrivate && _connectProvider == provider, () {
-          _isPrivate = false;
-          _connectProvider = provider;
-        }),
-      pill(S.current.intro_local_profile, _isPrivate, () => _isPrivate = true),
-    ]);
+  Widget _choiceCard({
+    required HiemalPalette scheme,
+    required String title,
+    required String desc,
+    required bool selected,
+    required VoidCallback onTap,
+    bool busy = false,
+  }) {
+    return HiemalPressable(
+      borderRadius: HiemalShape.card,
+      onTap: onTap,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(22, 18, 18, 18),
+        decoration: BoxDecoration(
+          color: scheme.drift,
+          borderRadius: HiemalShape.card,
+          border: Border.all(
+            color: selected ? scheme.ice : scheme.rimeStrong,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: Row(children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title,
+                    style: TextStyle(
+                      fontFamily: 'Geist',
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -.5,
+                      color: scheme.glacier,
+                    )),
+                const SizedBox(height: 2),
+                Text(desc,
+                    style: TextStyle(
+                      fontFamily: 'Geist',
+                      fontSize: 14,
+                      height: 1.3,
+                      fontWeight: FontWeight.w500,
+                      color: scheme.flurry,
+                    )),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          SizedBox.square(
+            dimension: 22,
+            child: busy
+                ? CircularProgressIndicator(strokeWidth: 2, color: scheme.ice)
+                : Icon(
+                    selected
+                        ? Icons.check_rounded
+                        : Icons.arrow_forward_rounded,
+                    size: 22,
+                    color: selected ? scheme.ice : scheme.flurry),
+          ),
+        ]),
+      ),
+    );
   }
 
   Widget _privatePage(HiemalPalette scheme) {
@@ -639,9 +666,7 @@ class _IntroScreenState extends State<IntroScreen>
       _bigTitle(S.current.intro_private_title, scheme),
       const SizedBox(height: 12),
       _subtitle(S.current.intro_private_subtitle, scheme),
-      const SizedBox(height: 18),
-      _keeperPills(scheme),
-      const SizedBox(height: 18),
+      const SizedBox(height: 26),
       _HiemalCard(
         scheme: scheme,
         child: Column(
@@ -813,157 +838,6 @@ class _IntroScreenState extends State<IntroScreen>
       default:
         return Icons.person_rounded;
     }
-  }
-
-  Widget _connectPage(HiemalPalette scheme) {
-    return _pageBody(scheme, [
-      _bigTitle(S.current.intro_connect_title, scheme),
-      const SizedBox(height: 10),
-      _subtitle(
-          _connectProvider == AccountProvider.anilist
-              ? 'connect your anilist account to see your list, scores and progress here.'
-              : S.current.intro_connect_subtitle,
-          scheme),
-      const SizedBox(height: 18),
-      _keeperPills(scheme),
-      const SizedBox(height: 18),
-      _SyncSweep(
-        enabled: !_isConnected,
-        child: _HiemalCard(
-          scheme: scheme,
-          padding: const EdgeInsets.all(20),
-          child: _isConnected ? _connectedCard(scheme) : _signInCard(scheme),
-        ),
-      ),
-      const SizedBox(height: 14),
-      Row(
-        children: [
-          Icon(Icons.lock_outline_rounded, size: 15, color: scheme.flurry),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              _connectProvider == AccountProvider.anilist
-                  ? 'login happens on anilist.co. we never see your password.'
-                  : S.current.intro_login_note,
-              style: TextStyle(
-                fontFamily: 'Geist',
-                fontSize: 12,
-                height: 1.3,
-                fontWeight: FontWeight.w500,
-                color: scheme.flurry,
-              ),
-            ),
-          ),
-        ],
-      ),
-    ]);
-  }
-
-  Widget _signInCard(HiemalPalette scheme) {
-    final isAniList = _connectProvider == AccountProvider.anilist;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            Icon(Icons.sync_rounded, size: 44, color: scheme.glacier),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(isAniList ? 'anilist' : 'myanimelist',
-                      style: TextStyle(
-                        fontFamily: 'Geist',
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.5,
-                        color: scheme.glacier,
-                      )),
-                  Text(
-                      isAniList
-                          ? 'Your list, your progress, your score'
-                          : S.current.intro_mal_subtitle,
-                      style: TextStyle(
-                        fontFamily: 'Geist',
-                        fontSize: 13,
-                        fontWeight: FontWeight.w500,
-                        color: scheme.flurry,
-                      )),
-                ],
-              ),
-            ),
-            if (_connecting)
-              SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(
-                    strokeWidth: 2, color: scheme.ice),
-              ),
-          ],
-        ),
-        const SizedBox(height: 18),
-        Text(
-          isAniList
-              ? 'Sign in with AniList to sync your anime and manga lists.'
-              : S.current.intro_signin_desc,
-          style: TextStyle(
-            fontFamily: 'Geist',
-            fontSize: 14,
-            height: 1.4,
-            fontWeight: FontWeight.w500,
-            color: scheme.flurry,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _connectedCard(HiemalPalette scheme) {
-    return Row(
-      children: [
-        _profile?.picture != null
-            ? ClipOval(
-                child: Image.network(_profile!.picture!,
-                    width: 54,
-                    height: 54,
-                    fit: BoxFit.cover,
-                    cacheWidth: (54 * MediaQuery.devicePixelRatioOf(context))
-                        .ceil()
-                        .clamp(64, 256)))
-            : CircleAvatar(
-                radius: 27,
-                backgroundColor: scheme.snowbank,
-                child: Icon(Icons.person_rounded, color: scheme.glacier),
-              ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(S.current.intro_youre_in,
-                  style: TextStyle(
-                    fontFamily: 'Geist',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w500,
-                    color: scheme.flurry,
-                  )),
-              Text(_profile?.name ?? S.current.Logged_In,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: 'Geist',
-                    fontSize: 22,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.7,
-                    color: scheme.glacier,
-                  )),
-            ],
-          ),
-        ),
-        Icon(Icons.check_circle_rounded, color: scheme.ice),
-      ],
-    );
   }
 
   Widget _preferencesPage(HiemalPalette scheme) {
@@ -1329,18 +1203,13 @@ class _SyncSweepState extends State<_SyncSweep>
 class _HiemalCard extends StatelessWidget {
   final Widget child;
   final HiemalPalette scheme;
-  final EdgeInsetsGeometry padding;
-  const _HiemalCard({
-    required this.child,
-    required this.scheme,
-    this.padding = const EdgeInsets.all(HiemalShape.padCard),
-  });
+  const _HiemalCard({required this.child, required this.scheme});
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: padding,
+      padding: const EdgeInsets.all(HiemalShape.padCard),
       decoration: BoxDecoration(
         color: scheme.drift,
         borderRadius: HiemalShape.card,
@@ -1355,20 +1224,18 @@ class _HiemalButton extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
   final HiemalPalette scheme;
-  final bool loading;
   final bool enabled;
   const _HiemalButton({
     required this.label,
     required this.onTap,
     required this.scheme,
-    this.loading = false,
     this.enabled = true,
   });
 
   @override
   Widget build(BuildContext context) {
     return HiemalPressable(
-      onTap: (loading || !enabled) ? null : onTap,
+      onTap: enabled ? onTap : null,
       child: Container(
         height: 54,
         alignment: Alignment.center,
@@ -1376,14 +1243,7 @@ class _HiemalButton extends StatelessWidget {
           color: enabled ? scheme.glacier : scheme.snowbank,
           borderRadius: HiemalShape.pill,
         ),
-        child: loading
-            ? SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(
-                    strokeWidth: 2, color: scheme.frost),
-              )
-            : Text(
+        child: Text(
                 label,
                 style: TextStyle(
                   fontFamily: 'Geist',

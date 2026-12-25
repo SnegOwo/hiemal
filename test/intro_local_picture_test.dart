@@ -49,6 +49,9 @@ void main() {
         await tester.pump();
       }
     });
+    await tester.tap(find.text(S.current.intro_local_profile));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
     final preview = find.byWidgetPredicate(
         (w) => w is CircleAvatar && w.radius == 26);
     for (var i = 0; i < 50 && preview.evaluate().isEmpty; i++) {
@@ -87,6 +90,9 @@ void main() {
         await tester.pump();
       }
     });
+    await tester.tap(find.text(S.current.intro_local_profile));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 700));
 
     final button = find.ancestor(
       of: find.text(S.current.intro_create_profile),

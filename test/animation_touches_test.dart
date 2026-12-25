@@ -12,26 +12,26 @@ void main() {
     user = User.fromJson({});
   });
 
-  testWidgets('ready page celebration settles on the check + start button',
+  testWidgets('ready page celebration settles on the picture + start button',
       (tester) async {
     await S.load(const Locale('en'));
-    await tester.pumpWidget(const MaterialApp(home: IntroScreen()));
+    await tester.pumpWidget(const MaterialApp(home: IntroScreen(index: 1)));
     await tester.pump();
 
     await tester.tap(find.text('skip'));
     await tester.pump();
-    // Mid-burst: check mark is already in the tree.
+    // Mid-burst: the picture is already in the tree.
     await tester.pump(const Duration(milliseconds: 450));
-    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    expect(find.byType(CircleAvatar), findsOneWidget);
 
     // After the 900ms one-shot + switch, everything rests at final state.
     await tester.pump(const Duration(milliseconds: 1000));
-    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    expect(find.byType(CircleAvatar), findsOneWidget);
     expect(find.text(S.current.intro_ready_title), findsOneWidget);
     expect(find.text(S.current.intro_start), findsOneWidget);
   });
 
-  testWidgets('ready page under reduce-motion shows check without animating',
+  testWidgets('ready page under reduce-motion shows the picture without animating',
       (tester) async {
     await S.load(const Locale('en'));
     await tester.pumpWidget(MaterialApp(
@@ -45,7 +45,7 @@ void main() {
 
     await tester.tap(find.text('skip'));
     await tester.pump(const Duration(milliseconds: 200));
-    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    expect(find.byType(CircleAvatar), findsOneWidget);
     expect(find.text(S.current.intro_ready_title), findsOneWidget);
   });
 
