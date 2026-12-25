@@ -3,18 +3,17 @@ import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:hiemal/constant.dart'
     show hiemalColorScheme, hiemalThemeData;
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/util/share_image.dart';
 import 'package:hiemal/util/year_recap.dart';
+import 'package:hiemal/widgets/hiemal/hanabi.dart';
+import 'package:hiemal/widgets/hiemal/poster_flock.dart';
 import 'package:hiemal/widgets/hiemal/pressable.dart';
 import 'package:intl/intl.dart';
-
-const _monthNames = [
-  'january', 'february', 'march', 'april', 'may', 'june', //
-  'july', 'august', 'september', 'october', 'november', 'december',
-];
+import 'package:shared_preferences/shared_preferences.dart';
 
 String _count(num value) => NumberFormat.decimalPattern('en').format(value);
 
@@ -24,8 +23,11 @@ String _time(double hours) {
   return '${days < 10 ? days.toStringAsFixed(1) : days.round()} days';
 }
 
-/// The year in anime, told with the posters themselves. Tap to go on, tap the
-/// left edge to go back. Always dark, like a cinema.
+enum _Page { cover, number, scores, podium, disagreement, crystal, card }
+
+/// The year in anime, played by its own posters: one flock that flies from
+/// shape to shape. Tap to go on, tap the left edge to go back, drag to look
+/// around. Always dark, like a cinema.
 class YearRecapScreen extends StatefulWidget {
   const YearRecapScreen({super.key, required this.recap, required this.name});
 
@@ -38,59 +40,329 @@ class YearRecapScreen extends StatefulWidget {
 
 class _YearRecapScreenState extends State<YearRecapScreen>
     with TickerProviderStateMixin {
-  late final AnimationController _enter = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1900));
-  late final AnimationController _wall =
-      AnimationController(vsync: this, duration: const Duration(minutes: 2));
+  // Enough for the longest number and the fullest crystal.
+  // shortcut: a year of more than 140 anime shows its best 140.
+  late final int _posters = _year.titles.length.clamp(91, 140);
+  late final PosterFlock _flock = PosterFlock(_posters);
+  final _images = PosterImages();
+  late final Ticker _ticker = createTicker(_tick);
+
+  /// One entrance per visit to a page, so the page that leaves keeps its own.
+  final _entrances = <AnimationController>[];
+  late AnimationController _enter = _entrance();
+
   final _card = GlobalKey();
+  Duration _last = Duration.zero;
   int _page = 0;
   bool _busy = false;
+  bool _held = false;
+  bool _landed = false;
+  Size _size = Size.zero;
+  EdgeInsets _inset = EdgeInsets.zero;
 
   YearRecap get _year => widget.recap;
+  late List<RecapTitle> _podium = _year.scored.take(3).toList();
+  RecapTitle get _winner => _podium.isEmpty ? _year.cast.first : _podium.first;
+  late final int _seed = _year.titles.fold(0, (sum, t) => sum + t.id);
+  String get _podiumKey => 'recap_podium_${_year.year}';
 
-  late final List<Widget Function(HiemalPalette)> _pages = [
-    _cover,
-    _finished,
-    if (_year.busiest != null) _months,
-    if (_year.favourites.isNotEmpty) _favourite,
-    if (_year.disagreement != null) _disagreement,
-    if (_year.binge != null) _binge,
-    _share,
+  late final List<_Page> _pages = [
+    _Page.cover,
+    _Page.number,
+    if (_year.scored.length >= YearRecap.least) _Page.scores,
+    if (_year.scored.length >= 3) _Page.podium,
+    if (_year.disagreement != null) _Page.disagreement,
+    _Page.crystal,
+    _Page.card,
   ];
+
+  AnimationController _entrance() {
+    final enter = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 1900));
+    _entrances.add(enter);
+    return enter;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _keptPodium();
+  }
+
+  Future<void> _keptPodium() async {
+    final prefs = await SharedPreferences.getInstance();
+    final kept = [
+      for (final id in prefs.getStringList(_podiumKey) ?? const <String>[])
+        ..._year.scored.where((t) => '${t.id}' == id),
+    ];
+    if (mounted && kept.length == 3) setState(() => _podium = kept);
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (HiemalMotion.reduceMotion(context)) {
+    final sharp = MediaQuery.devicePixelRatioOf(context) > 1.5;
+    final loved = {
+      ..._podium,
+      if (_year.disagreement != null) _year.disagreement!,
+    };
+    for (final (i, title) in _year.cast.take(_posters).indexed) {
+      _images.load(title.poster,
+          width: i < 12 || loved.contains(title) ? (sharp ? 420 : 300) : 220);
+    }
+    final size = MediaQuery.sizeOf(context);
+    final still = HiemalMotion.reduceMotion(context);
+    if (size != _size) {
+      final first = _size == Size.zero;
+      _size = size;
+      _inset = MediaQuery.paddingOf(context);
+      first ? _fly(still) : _flock.reshape(_formation());
+    }
+    if (still) {
       _enter.value = 1;
-      _wall.stop();
+      _ticker.stop();
+      _flock.still();
     } else {
       if (_enter.isDismissed) _enter.forward();
-      if (!_wall.isAnimating && _page == 0) _wall.repeat();
+      if (!_ticker.isActive) {
+        _last = Duration.zero;
+        _ticker.start();
+      }
     }
   }
 
   @override
   void dispose() {
-    _enter.dispose();
-    _wall.dispose();
+    _ticker.dispose();
+    for (final enter in _entrances) {
+      enter.dispose();
+    }
+    _flock.dispose();
+    _images.dispose();
     super.dispose();
+  }
+
+  void _tick(Duration now) {
+    // A long pause is not a long step.
+    final step = min((now - _last).inMicroseconds / 1e6, .5);
+    _last = now;
+    _flock.tick(step, held: _held);
+    if (!_landed && _pages[_page] == _Page.podium && _flock.flown > .8) {
+      _landed = true;
+      HiemalHaptics.big();
+    }
   }
 
   void _go(int by) {
     final next = _page + by;
     if (next < 0 || next >= _pages.length) return;
     HiemalHaptics.select();
-    setState(() => _page = next);
-    if (HiemalMotion.reduceMotion(context)) return;
-    _enter.forward(from: 0);
-    // Only the cover needs the wall to move.
-    next == 0 ? _wall.repeat() : _wall.stop();
+    final still = HiemalMotion.reduceMotion(context);
+    setState(() {
+      _page = next;
+      _enter = _entrance();
+    });
+    still ? _enter.value = 1 : _enter.forward();
+    _landed = false;
+    _fly(still);
   }
+
+  // --- where everybody goes -------------------------------------------------
+
+  double get _w => _size.width;
+  double get _h => _size.height;
+  double get _top => _inset.top + 58;
+  double get _bottom => _inset.bottom + 26;
+
+  /// The middle of the screen is 0, so this is a height measured from the top.
+  double _y(double fromTop) => fromTop - _h / 2;
+
+  RecapTitle _titleOf(int poster) => _year.cast[poster % _year.cast.length];
+  int _posterOf(RecapTitle title) => _year.cast.indexOf(title);
+  int _placeOf(int poster) =>
+      _podium.indexWhere((title) => _posterOf(title) == poster);
+
+  void _fly(bool now) => _flock.fly(_formation(),
+      now: now,
+      wait: switch (_pages[_page]) {
+        _Page.number => (i) => (i / 60).clamp(0, 1),
+        _Page.scores => _scoreWait,
+        // Third, second, and then the winner.
+        _Page.podium => (i) => const [0.0, 1.0, .6, .2][_placeOf(i) + 1],
+        _ => null,
+      });
+
+  Formation _formation() => switch (_pages[_page]) {
+        _Page.cover => _orbit,
+        _Page.number => _number(),
+        _Page.scores => _scores(),
+        _Page.podium => _onPodium,
+        _Page.disagreement => _alone,
+        _Page.crystal => _crystal(),
+        _Page.card => _snowfall,
+      };
+
+  static double _chance(int seed) => PosterFlock.chance(seed);
+
+  /// Far behind, coming down like snow.
+  Pose _snowfall(int i, double time) {
+    final deep = _chance(i * 17);
+    final fall = (_chance(i * 19) + time * (.012 + .016 * (1 - deep))) % 1;
+    return Pose(
+      (_chance(i * 23) - .5) * _w * 2.6 + sin(time * .5 + i) * 14,
+      (fall - .5) * _h * 2.5,
+      z: -420 - 900 * deep,
+      width: _w * .2,
+      turn: sin(time * .3 + i) * .4,
+      flip: time * .35 * (_chance(i * 29) - .5) + i,
+      light: .24 * (1 - deep * .6),
+    );
+  }
+
+  Pose _orbit(int i, double time) {
+    const ring = 64;
+    if (i >= ring) return _snowfall(i, time);
+    final angle = i * 2.39996 + time * .26;
+    final near = (cos(angle) + 1) / 2;
+    final reach = _w * (.56 + .3 * _chance(i * 31));
+    // Leaning, so the ones in front pass under and over the year.
+    final height = ((i / ring + time * .006) % 1 - .5) * _h * 1.7;
+    return Pose(
+      sin(angle) * reach,
+      height + (height < 0 ? -1 : 1) * near * _h * .1,
+      z: cos(angle) * reach * .95 - _w * .08,
+      width: _w * .24,
+      turn: .08 * sin(angle * 2),
+      flip: sin(angle) * .95,
+      light: .28 + .72 * near,
+    );
+  }
+
+  Formation _number() {
+    final digits = '${_year.titles.length}'.split('').map(int.parse).toList();
+    final columns = digits.length * 6 - 1;
+    final cell = min(min((_w - 40) / columns, 48.0), _h * .5 / 7 / 1.5);
+    final middle = _y(_top + (_h * .72 - _top) / 2);
+    final spots = <Offset>[
+      for (final (d, digit) in digits.indexed)
+        for (var row = 0; row < 7; row++)
+          for (var column = 0; column < 5; column++)
+            if (pixelDigits[digit][row][column] == '1')
+              Offset((d * 6 + column - (columns - 1) / 2) * cell,
+                  middle + (row - 3) * cell * 1.5),
+    ];
+    return (i, time) {
+      if (i >= spots.length) return _snowfall(i, time);
+      final at = spots[i];
+      final wave = sin(time * 1.5 - at.dx * .018 + at.dy * .006);
+      return Pose(at.dx, at.dy,
+          z: 16 * wave, width: cell - 3, flip: .22 * wave);
+    };
+  }
+
+  double get _column => (_w - 40) / 10;
+  double get _floor => _h - _bottom - 34;
+
+  bool _isScored(int i) => i < _year.scored.length;
+
+  /// How many with the same score stand under this one.
+  int _rank(int i) {
+    var rank = 0;
+    for (var j = i - 1; j >= 0; j--) {
+      if (_year.cast[j].mine != _year.cast[i].mine) break;
+      rank++;
+    }
+    return rank;
+  }
+
+  double _scoreWait(int i) => _isScored(i)
+      ? (_rank(i) / max(1, _year.withScore(_year.usual) - 1)).clamp(0, 1)
+      : 0;
+
+  Formation _scores() {
+    final width = _column - 4, height = width * 1.5;
+    final most = _year.withScore(_year.usual);
+    final room = _floor - (_top + 150) - height;
+    final step = min(height * .72, room / max(1, most - 1));
+    return (i, time) {
+      if (!_isScored(i)) return _snowfall(i, time);
+      final score = _year.cast[i].mine, rank = _rank(i);
+      return Pose(
+        (score - 5.5) * _column,
+        _y(_floor - height / 2 - rank * step),
+        // The lower ones in front, so the top of each one shows.
+        z: -rank * .6,
+        width: width,
+        light: score == _year.usual ? 1 : .62,
+      );
+    };
+  }
+
+  double get _block => (_w - 40) / 3;
+  double _blockHeight(int place) =>
+      (_h * const [.26, .2, .155][place]).clamp(88.0, 250.0);
+
+  /// Second on the left, the winner in the middle.
+  static const _side = [0, -1, 1];
+
+  double _standing(int place) {
+    // Never into the words above, however short the screen is.
+    final room = _h - _bottom - _blockHeight(place) - 8 - (_top + 100);
+    return min(_block * const [1.04, .84, .84][place], room / 1.5);
+  }
+
+  Pose _onPodium(int i, double time) {
+    final place = _placeOf(i);
+    if (place < 0) return _snowfall(i, time);
+    final width = _standing(place);
+    return Pose(
+      _side[place] * _block,
+      _y(_h - _bottom - _blockHeight(place) - 8 - width * .75),
+      z: place == 0 ? 30 : 10,
+      width: width,
+      flip: sin(time * .9 + place * 2) * (place == 0 ? .2 : .12),
+    );
+  }
+
+  Pose _alone(int i, double time) {
+    if (i != _posterOf(_year.disagreement!)) return _snowfall(i, time);
+    final width = min(_w * .5, _h * .26);
+    return Pose(-_w / 2 + 24 + width / 2, _y(_h * .56),
+        z: 20, width: width, turn: -.045, flip: .16 * sin(time * .8));
+  }
+
+  Formation _crystal() {
+    final spots = posterCrystal(
+        reach: min(_w * .47, (_h - _top - _bottom - 130) / 2), seed: _seed);
+    final middle = _y(_top + (_h - _top - _bottom - 120) / 2);
+    // The winner takes the middle, and swaps seats with whoever had it.
+    final winner = _posterOf(_winner);
+    return (i, time) {
+      final seat = i == winner ? 0 : (i == 0 ? winner : i);
+      if (seat >= spots.length) return _snowfall(i, time);
+      final spot = spots[seat];
+      final turn = time * .1;
+      final x = spot.x * cos(turn) - spot.y * sin(turn);
+      final y = spot.x * sin(turn) + spot.y * cos(turn);
+      // A slow breath, from the middle out.
+      final wave = sin(time * 1.4 - sqrt(x * x + y * y) * .02);
+      return Pose(x, middle + y,
+          z: spot.z + 12 * wave,
+          width: spot.width,
+          // The middle one stays upright.
+          turn: seat == 0 ? 0 : spot.turn + turn,
+          light: seat == 0 ? 1 : .86 + .14 * wave);
+    };
+  }
+
+  // --- the screen -----------------------------------------------------------
 
   @override
   Widget build(BuildContext context) {
     final still = HiemalMotion.reduceMotion(context);
+    final page = _pages[_page];
+    // The last two are held and turned; a swipe there is not a page.
+    final swipes = page != _Page.crystal && page != _Page.card;
     return Theme(
       data: hiemalThemeData(hiemalColorScheme(Brightness.dark)),
       child: Builder(builder: (context) {
@@ -99,17 +371,40 @@ class _YearRecapScreenState extends State<YearRecapScreen>
           backgroundColor: p.frost,
           body: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTapUp: (details) => _go(details.globalPosition.dx <
-                    MediaQuery.sizeOf(context).width * .3
-                ? -1
-                : 1),
-            onHorizontalDragEnd: (details) {
-              final speed = details.primaryVelocity ?? 0;
-              if (speed.abs() > 120) _go(speed < 0 ? 1 : -1);
+            onTapUp: (details) =>
+                _go(details.globalPosition.dx < _w * .25 ? -1 : 1),
+            onPanStart: (_) => _held = true,
+            onPanCancel: () => _held = false,
+            onPanUpdate: still
+                ? null
+                : (details) => _flock.lean(Offset(
+                    details.delta.dx / _w * 2, details.delta.dy / _h * 2)),
+            onPanEnd: (details) {
+              _held = false;
+              final speed = details.velocity.pixelsPerSecond;
+              if (swipes && speed.dx.abs() > max(420, speed.dy.abs() * 1.5)) {
+                _go(speed.dx < 0 ? 1 : -1);
+              }
             },
             child: Stack(fit: StackFit.expand, children: [
+              RepaintBoundary(
+                child: CustomPaint(
+                  painter: _ScenePainter(
+                    flock: _flock,
+                    images: _images,
+                    title: _titleOf,
+                    page: page,
+                    year: '${_year.year}',
+                    winner: Offset(_w / 2,
+                        _h - _bottom - _blockHeight(0) - _standing(0) * .8),
+                    still: still,
+                  ),
+                ),
+              ),
               AnimatedSwitcher(
                 duration: still ? Duration.zero : HiemalMotion.tabSwitch,
+                // Gone before the next words are there.
+                reverseDuration: still ? Duration.zero : HiemalMotion.reveal,
                 transitionBuilder: (child, animation) => AnimatedBuilder(
                   animation: animation,
                   child: child,
@@ -118,14 +413,11 @@ class _YearRecapScreenState extends State<YearRecapScreen>
                     final sigma = HiemalMotion.blurLarge * (1 - t);
                     return Opacity(
                       opacity: t,
-                      child: Transform.scale(
-                        scale: 1.04 - .04 * t,
-                        child: ImageFiltered(
-                          enabled: sigma > .1,
-                          imageFilter: ui.ImageFilter.blur(
-                              sigmaX: sigma, sigmaY: sigma),
-                          child: child,
-                        ),
+                      child: ImageFiltered(
+                        enabled: sigma > .1,
+                        imageFilter:
+                            ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
+                        child: child,
                       ),
                     );
                   },
@@ -134,7 +426,16 @@ class _YearRecapScreenState extends State<YearRecapScreen>
                     fit: StackFit.expand,
                     children: [...previous, if (current != null) current]),
                 child: KeyedSubtree(
-                    key: ValueKey(_page), child: _pages[_page](p)),
+                    key: ValueKey(_page),
+                    child: switch (page) {
+                      _Page.cover => _cover(p),
+                      _Page.number => _finished(p),
+                      _Page.scores => _given(p),
+                      _Page.podium => _best(p),
+                      _Page.disagreement => _against(p),
+                      _Page.crystal => _frozen(p),
+                      _Page.card => _share(p),
+                    }),
               ),
               SafeArea(
                 child: Align(alignment: Alignment.topCenter, child: _bar(p)),
@@ -171,22 +472,26 @@ class _YearRecapScreenState extends State<YearRecapScreen>
 
   // --- pieces ---------------------------------------------------------------
 
-  /// 0..1 while the page's own time runs from [from] to [to].
-  double _at(double from, double to, [Curve curve = HiemalMotion.enter]) =>
-      curve.transform(((_enter.value - from) / (to - from)).clamp(0.0, 1.0));
+  /// 0..1 while [enter] runs from [from] to [to].
+  static double _at(AnimationController enter, double from, double to,
+          [Curve curve = HiemalMotion.enter]) =>
+      curve.transform(((enter.value - from) / (to - from)).clamp(0.0, 1.0));
 
-  Widget _rise(Widget child, double from) => AnimatedBuilder(
-        animation: _enter,
-        child: child,
-        builder: (context, child) {
-          final t = _at(from, from + .35);
-          return Opacity(
-            opacity: t,
-            child: Transform.translate(
-                offset: Offset(0, 26 * (1 - t)), child: child),
-          );
-        },
-      );
+  Widget _rise(Widget child, double from) {
+    final enter = _enter;
+    return AnimatedBuilder(
+      animation: enter,
+      child: child,
+      builder: (context, child) {
+        final t = _at(enter, from, from + .35);
+        return Opacity(
+          opacity: t,
+          child:
+              Transform.translate(offset: Offset(0, 26 * (1 - t)), child: child),
+        );
+      },
+    );
+  }
 
   Widget _title(String text, HiemalPalette p, {double size = 46}) => Text(
         text,
@@ -215,332 +520,351 @@ class _YearRecapScreenState extends State<YearRecapScreen>
         ),
       );
 
-  Widget _body(List<Widget> children,
-          {MainAxisAlignment align = MainAxisAlignment.center}) =>
-      SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 64, 24, 28),
-          child: Column(
-            mainAxisAlignment: align,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: children,
+  /// Words at the top or the bottom, never taller than [height]: they shrink
+  /// before they touch the posters.
+  Widget _words(List<Widget> children,
+          {bool low = false, double height = 120}) =>
+      Positioned(
+        left: 24,
+        right: 24,
+        top: low ? null : _top,
+        bottom: low ? _bottom : null,
+        height: height,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: low ? Alignment.bottomLeft : Alignment.topLeft,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: _w - 48),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: children,
+            ),
           ),
         ),
       );
 
   // --- pages ----------------------------------------------------------------
 
-  Widget _cover(HiemalPalette p) => Stack(fit: StackFit.expand, children: [
-        _PosterWall(titles: _year.titles, drift: _wall),
-        // The posters sink into the dark, so the words keep a plain ground.
-        DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                p.frost.withValues(alpha: .35),
-                p.frost.withValues(alpha: .55),
-                p.frost,
-              ],
-              stops: const [0, .45, .82],
+  Widget _cover(HiemalPalette p) => Stack(children: [
+        // Sinks into the dark, so the words keep a plain ground.
+        Positioned.fill(
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [p.frost.withValues(alpha: 0), p.frost],
+                stops: const [.6, .9],
+              ),
             ),
           ),
         ),
-        _body(align: MainAxisAlignment.end, [
-          _rise(
-              FittedBox(
-                  fit: BoxFit.fitWidth,
-                  child: _title('${_year.year}', p, size: 150)),
-              .05),
-          _rise(_title('your year in anime.', p, size: 28), .2),
-          const SizedBox(height: 10),
-          _rise(_text('tap to go on', p), .5),
+        _words(low: true, [
+          _rise(_title('your year in anime.', p, size: 32), .35),
+          const SizedBox(height: 8),
+          _rise(_text('tap to go on', p), .6),
         ]),
       ]);
 
-  Widget _finished(HiemalPalette p) {
-    final shown = _year.titles.take(70).toList();
-    return _body([
-      _rise(_text('you finished', p, size: 20), 0),
-      AnimatedBuilder(
-        animation: _enter,
-        builder: (context, _) => FittedBox(
-          fit: BoxFit.scaleDown,
-          child: _title(
-              _count((_year.titles.length * _at(.05, .7, Curves.easeOutCubic))
-                  .round()),
-              p,
-              size: 150),
+  Widget _finished(HiemalPalette p) => Stack(children: [
+        _words(low: true, height: _h * .22, [
+          _rise(
+              Semantics(
+                  label: '${_year.titles.length}',
+                  child: _title('anime.', p, size: 60)),
+              .4),
+          const SizedBox(height: 8),
+          _rise(
+              _text(
+                  '${_count(_year.episodes)} episodes. '
+                  '${_time(_year.hours)} of your life.',
+                  p),
+              .55),
+        ]),
+      ]);
+
+  Widget _given(HiemalPalette p) {
+    final tens = _year.withScore(10);
+    final averages = _year.averages;
+    final more = averages == null ? 0.0 : averages.$1 - averages.$2;
+    final manner = more > .4
+        ? "you're kinder than most"
+        : more < -.4
+            ? "you're hard to please"
+            : 'you and everyone else agree';
+    return Stack(children: [
+      _words([
+        _rise(
+            _title(tens >= 3 ? '$tens tens.' : 'mostly ${_year.usual}s.', p,
+                size: 52),
+            .05),
+        const SizedBox(height: 8),
+        if (averages != null)
+          _rise(
+              _text(
+                  '$manner: ${averages.$1.toStringAsFixed(1)} on average, '
+                  'they say ${averages.$2.toStringAsFixed(1)}.',
+                  p),
+              .2),
+      ]),
+      for (var score = 1; score <= 10; score++)
+        Positioned(
+          left: 20 + (score - 1) * _column,
+          width: _column,
+          top: _floor + 8,
+          height: 20,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: _text('$score', p, size: 14, strong: score == _year.usual),
+          ),
         ),
-      ),
-      _rise(_title('anime.', p), .15),
-      const SizedBox(height: 12),
-      _rise(
-          _text(
-              '${_count(_year.episodes)} episodes. '
-              '${_time(_year.hours)} of your life.',
-              p),
-          .35),
-      const SizedBox(height: 26),
-      Flexible(
-        child: LayoutBuilder(builder: (context, box) {
-          // The largest posters that still all fit.
-          var columns = 5;
-          double cell() => (box.maxWidth - (columns - 1) * 5) / columns;
-          while (columns < 14 &&
-              (shown.length / columns).ceil() * (cell() * 1.5 + 5) >
-                  box.maxHeight) {
-            columns++;
-          }
-          return ClipRect(
-            child: Wrap(spacing: 5, runSpacing: 5, children: [
-              for (final (i, title) in shown.indexed)
-                AnimatedBuilder(
-                  animation: _enter,
-                  child: _Poster(title.poster,
-                      width: cell(), height: cell() * 1.5, radius: 7),
-                  builder: (context, child) {
-                    final from = .25 + .55 * i / shown.length;
-                    final t = _at(from, from + .2, Curves.easeOutBack);
-                    return Opacity(
-                      opacity: t.clamp(0.0, 1.0),
-                      child: Transform.scale(scale: t, child: child),
-                    );
-                  },
-                ),
-            ]),
-          );
-        }),
-      ),
     ]);
   }
 
-  /// A bar chart whose bars are the posters of that month.
-  Widget _months(HiemalPalette p) {
-    final best = _year.busiest!;
-    final most = _year.months[best].length;
-    return _body([
-      _rise(_title('mostly ${_monthNames[best]}.', p), 0),
-      const SizedBox(height: 10),
-      _rise(_text('$most finished in one month.', p), .12),
-      const SizedBox(height: 30),
-      Flexible(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxHeight: 420),
-          child: LayoutBuilder(builder: (context, box) {
-            final width = (box.maxWidth - 11 * 5) / 12;
-            // Tall months stand for more than one title per poster.
-            final rows = min(most, 14);
-            int shown(int month) =>
-                (_year.months[month].length * rows / most).ceil();
-            final height = min(width * 1.5, (box.maxHeight - 26) / rows - 3);
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                for (var month = 0; month < 12; month++) ...[
-                  if (month > 0) const SizedBox(width: 5),
-                  SizedBox(
-                    width: width,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final (i, title)
-                            in _year.months[month]
-                                .take(shown(month))
-                                .toList()
-                                .reversed
-                                .indexed)
-                          AnimatedBuilder(
-                            animation: _enter,
-                            child: Padding(
-                              padding: const EdgeInsets.only(bottom: 3),
-                              child: _Poster(title.poster,
-                                  width: width, height: height, radius: 5),
-                            ),
-                            builder: (context, child) {
-                              final row = shown(month) - 1 - i;
-                              final from =
-                                  .15 + month * .025 + row * .4 / rows;
-                              final t = _at(from, from + .22);
-                              return Opacity(
-                                opacity: t *
-                                    (month == best
-                                        ? 1
-                                        : 1 - .55 * _at(.7, 1)),
-                                child: Transform.translate(
-                                    offset: Offset(0, -60 * (1 - t)),
-                                    child: child),
-                              );
-                            },
-                          ),
-                        const SizedBox(height: 5),
-                        SizedBox(
-                          height: 18,
-                          child: _text(_monthNames[month][0], p,
-                              size: 13, strong: month == best),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            );
-          }),
-        ),
-      ),
-    ]);
-  }
-
-  Widget _favourite(HiemalPalette p) {
-    final best = _year.favourites.first;
-    final rest = _year.favourites.skip(1).take(4).toList();
-    return _body([
-      _rise(_title('nothing beat this.', p, size: 40), 0),
-      const SizedBox(height: 22),
-      Flexible(
-        child: _rise(
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 360),
-              child: AspectRatio(
-                aspectRatio: 2 / 3,
-                child: _Poster(best.poster, radius: HiemalShape.radiusPoster),
+  Widget _best(HiemalPalette p) {
+    final tens = _year.withScore(10);
+    return Stack(children: [
+      _words(height: 92, [
+        _rise(_title('the podium.', p), .05),
+        const SizedBox(height: 6),
+        _rise(
+            _text(
+                tens > 3
+                    ? '$tens tens. tap one to decide who stands here.'
+                    : 'tap one to change it.',
+                p,
+                size: 15),
+            .2),
+      ]),
+      for (var place = 0; place < 3; place++)
+        Positioned(
+          left: _w / 2 + (_side[place] - .5) * _block + 3,
+          width: _block - 6,
+          bottom: _bottom,
+          height: _blockHeight(place) + 8 + _standing(place) * 1.5,
+          child: Semantics(
+            button: true,
+            label: '${place + 1}. ${_podium[place].title}',
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => _choose(place),
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: _step(p, place, _enter),
               ),
             ),
-            .1),
-      ),
-      const SizedBox(height: 16),
-      _rise(
-          Row(children: [
-            Expanded(
-              child: Text(best.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      fontFamily: 'Geist',
-                      fontSize: 19,
-                      height: 1.25,
-                      fontWeight: FontWeight.w700,
-                      color: p.glacier)),
-            ),
-            const SizedBox(width: 16),
-            _title('${best.mine}', p, size: 44),
-          ]),
-          .25),
-      if (rest.isNotEmpty) ...[
-        const SizedBox(height: 20),
-        _rise(_text('close behind', p, size: 14), .4),
-        const SizedBox(height: 8),
-        Row(children: [
-          for (final (i, title) in rest.indexed)
-            Padding(
-              padding: const EdgeInsets.only(right: 10),
-              child: _rise(
-                  _Poster(title.poster, width: 58, height: 87, radius: 12),
-                  .42 + i * .06),
-            ),
-        ]),
-      ],
+          ),
+        ),
     ]);
   }
 
-  Widget _disagreement(HiemalPalette p) {
+  /// A block of ice that grows out of the ground.
+  Widget _step(HiemalPalette p, int place, AnimationController enter) =>
+      AnimatedBuilder(
+        animation: enter,
+        builder: (context, child) => SizedBox(
+          height: _blockHeight(place) * _at(enter, .08 * (2 - place), .5),
+          width: double.infinity,
+          child: child,
+        ),
+        child: ClipRRect(
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [p.rimeStrong, p.snowbank.withValues(alpha: .35)],
+              ),
+            ),
+            child: OverflowBox(
+              alignment: Alignment.topCenter,
+              minHeight: 0,
+              maxHeight: _blockHeight(place),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 14, 8, 6),
+                child: MediaQuery.withNoTextScaling(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Text('${place + 1}',
+                        style: TextStyle(
+                            fontFamily: 'PressStart2P',
+                            fontSize: place == 0 ? 30 : 22,
+                            height: 1,
+                            color: place == 0 ? p.glacier : p.flurry)),
+                    const SizedBox(height: 10),
+                    Flexible(
+                      child: Text(_podium[place].title,
+                          textAlign: TextAlign.center,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              fontFamily: 'Geist',
+                              fontSize: 12,
+                              height: 1.25,
+                              fontWeight: FontWeight.w600,
+                              color: p.glacier)),
+                    ),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  Future<void> _choose(int place) async {
+    HiemalHaptics.tap();
+    final picked = await showModalBottomSheet<RecapTitle>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: HiemalPalette.dark.drift,
+      builder: (context) => ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: _h * .66),
+        child: GridView.builder(
+          shrinkWrap: true,
+          padding: const EdgeInsets.all(20),
+          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 100,
+              childAspectRatio: 2 / 3,
+              crossAxisSpacing: 8,
+              mainAxisSpacing: 8),
+          itemCount: min(_posters, _year.scored.length),
+          itemBuilder: (context, i) => HiemalPressable(
+            semanticLabel: _year.scored[i].title,
+            onTap: () => Navigator.of(context).pop(_year.scored[i]),
+            child: Opacity(
+              opacity: _podium.contains(_year.scored[i]) ? .35 : 1,
+              child: _Poster(_year.scored[i].poster),
+            ),
+          ),
+        ),
+      ),
+    );
+    if (picked == null || !mounted || picked == _podium[place]) return;
+    final already = _podium.indexOf(picked);
+    setState(() {
+      _podium = [..._podium];
+      if (already >= 0) _podium[already] = _podium[place];
+      _podium[place] = picked;
+    });
+    _landed = false;
+    _fly(HiemalMotion.reduceMotion(context));
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(
+        _podiumKey, [for (final title in _podium) '${title.id}']);
+  }
+
+  Widget _against(HiemalPalette p) {
     final it = _year.disagreement!;
-    final loved = it.mine > it.mean;
+    final width = min(_w * .5, _h * .26);
     Widget score(String who, String value, double size, double from) => _rise(
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _text(who, p, size: 14),
           _title(value, p, size: size),
         ]),
         from);
-    return _body([
-      _rise(
-          _title(
-              loved ? 'you saw something\nthey didn\'t.' : 'everyone else\nliked it.',
-              p,
-              size: 36),
-          0),
-      const SizedBox(height: 26),
-      Flexible(
+    return Stack(children: [
+      _words([
+        _rise(
+            _title(
+                it.mine > it.mean
+                    ? "you saw something\nthey didn't."
+                    : 'everyone else\nliked it.',
+                p,
+                size: 38),
+            .05),
+      ]),
+      Positioned(
+        left: 24 + width + 26,
+        right: 20,
+        top: _h * .56 - width * .75,
+        height: width * 1.5,
         child: FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Row(
+          child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _rise(
-                    _Poster(it.poster,
-                        width: 168,
-                        height: 252,
-                        radius: HiemalShape.radiusPoster),
-                    .12),
-                const SizedBox(width: 22),
-                Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      score('everyone', it.mean.toStringAsFixed(1), 34, .3),
-                      const SizedBox(height: 14),
-                      score('you', '${it.mine}', 84, .45),
-                    ]),
+                score('everyone', it.mean.toStringAsFixed(1), 36, .35),
+                const SizedBox(height: 14),
+                score('you', '${it.mine}', 92, .5),
               ]),
         ),
       ),
-      const SizedBox(height: 18),
-      _rise(_text(it.title, p, strong: true, lines: 2), .3),
+      _words(low: true, height: _h * .1, [
+        _rise(_text(it.title, p, strong: true, lines: 2), .4),
+      ]),
     ]);
   }
 
-  Widget _binge(HiemalPalette p) {
-    final it = _year.binge!;
-    final days = it.days!;
-    return _body([
-      _rise(_title('${it.episodes} episodes.', p), 0),
-      _rise(_title(days == 1 ? 'one day.' : '$days days.', p), .22),
-      const SizedBox(height: 26),
-      Flexible(
-        child: _rise(
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 300),
-              child: AspectRatio(
-                aspectRatio: 2 / 3,
-                child: _Poster(it.poster, radius: HiemalShape.radiusPoster),
-              ),
-            ),
-            .38),
-      ),
-      const SizedBox(height: 18),
-      _rise(_text(it.title, p, strong: true, lines: 2), .5),
-      _rise(_text('hope you drank some water.', p, size: 15), .62),
-    ]);
-  }
+  Widget _frozen(HiemalPalette p) => Stack(children: [
+        _words(low: true, height: 104, [
+          _rise(_title('all of it, frozen.', p, size: 34), .5),
+          const SizedBox(height: 6),
+          _rise(_text('turn it with your finger.', p), .65),
+        ]),
+      ]);
 
-  Widget _share(HiemalPalette p) => _body([
-        Flexible(
-          child: Center(
-            child: _rise(
-                FittedBox(
-                  child: ClipRRect(
-                    borderRadius: HiemalShape.card,
-                    child: RepaintBoundary(
-                      key: _card,
-                      child: YearRecapCard(recap: _year, name: widget.name),
-                    ),
-                  ),
-                ),
-                0),
+  Widget _share(HiemalPalette p) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 58, 24, 26),
+          child: Column(children: [
+            Expanded(child: Center(child: FittedBox(child: _foil(p, _enter)))),
+            const SizedBox(height: 20),
+            _rise(
+                Row(children: [
+                  Expanded(
+                      child: _button(p, 'share', true, () => _export(true))),
+                  const SizedBox(width: 10),
+                  Expanded(
+                      child: _button(p, 'save', false, () => _export(false))),
+                ]),
+                .45),
+          ]),
+        ),
+      );
+
+  /// The card turns over once, then follows the finger. The shine is only for
+  /// the hand: it isn't in the picture that gets shared.
+  Widget _foil(HiemalPalette p, AnimationController enter) => AnimatedBuilder(
+        animation: Listenable.merge([_flock, enter]),
+        child: RepaintBoundary(
+          key: _card,
+          child: YearRecapCard(
+            recap: _year,
+            name: widget.name,
+            podium: _podium,
+            images: _images,
+            seed: _seed,
           ),
         ),
-        const SizedBox(height: 20),
-        _rise(
-            Row(children: [
-              Expanded(child: _button(p, 'share', true, () => _export(true))),
-              const SizedBox(width: 10),
-              Expanded(child: _button(p, 'save', false, () => _export(false))),
-            ]),
-            .3),
-      ]);
+        builder: (context, child) {
+          final open = _at(enter, 0, .75, Curves.easeOutCubic);
+          final turn = (1 - open) * pi;
+          final idle = _flock.time;
+          final tilt = HiemalMotion.reduceMotion(context)
+              ? Offset.zero
+              : _flock.tilt +
+                  Offset(sin(idle * .7) * .1, cos(idle * .9) * .07) * open;
+          return Transform(
+            alignment: Alignment.center,
+            transform: Matrix4.identity()
+              ..setEntry(3, 2, -.0011)
+              ..rotateY(turn + tilt.dx * .75)
+              ..rotateX(-tilt.dy * .75),
+            child: ClipRRect(
+              borderRadius: HiemalShape.card,
+              child: CustomPaint(
+                foregroundPainter: _Shine(tilt, back: turn > pi / 2),
+                child: child,
+              ),
+            ),
+          );
+        },
+      );
 
   Widget _button(
           HiemalPalette p, String label, bool strong, VoidCallback onTap) =>
@@ -570,12 +894,153 @@ class _YearRecapScreenState extends State<YearRecapScreen>
   }
 }
 
-/// The picture people keep: 9:16, so it fills a story.
+class _ScenePainter extends CustomPainter {
+  _ScenePainter({
+    required this.flock,
+    required this.images,
+    required this.title,
+    required this.page,
+    required this.year,
+    required this.winner,
+    required this.still,
+  }) : super(repaint: Listenable.merge([flock, images]));
+
+  final PosterFlock flock;
+  final PosterImages images;
+  final RecapTitle Function(int poster) title;
+  final _Page page;
+  final String year;
+  final Offset winner;
+  final bool still;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (page == _Page.podium && !still) _fireworks(canvas, size);
+    paintPosters(
+      canvas,
+      size,
+      poses: flock.poses(),
+      image: (i) => images[title(i).poster],
+      tilt: flock.tilt,
+      between: page == _Page.cover ? (canvas) => _numerals(canvas, size) : null,
+    );
+  }
+
+  /// The year stands in the middle of the ring: some pass behind it, some in
+  /// front.
+  void _numerals(Canvas canvas, Size size) {
+    final arrive = still
+        ? 1.0
+        : HiemalMotion.enter.transform((flock.since / 1.6).clamp(0.0, 1.0));
+    final words = TextPainter(
+      textDirection: ui.TextDirection.ltr,
+      text: TextSpan(
+          text: year,
+          style: TextStyle(
+            fontFamily: 'Poppins',
+            fontSize: 100,
+            height: 1,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -6,
+            color: HiemalPalette.dark.glacier.withValues(alpha: arrive),
+          )),
+    )..layout();
+    canvas
+      ..save()
+      ..translate(size.width / 2 + flock.tilt.dx * 20,
+          size.height * .47 + flock.tilt.dy * 20)
+      ..scale((size.width - 36) / words.width * (1.25 - .25 * arrive));
+    words.paint(canvas, Offset(-words.width / 2 - 2, -words.height / 2));
+    canvas.restore();
+    words.dispose();
+  }
+
+  /// For whoever just won.
+  void _fireworks(Canvas canvas, Size size) {
+    const shots = [
+      (-.3, -.34, 1.55, .3),
+      (.32, -.26, 1.8, .26),
+      (.02, -.52, 2.1, .36),
+      (-.36, -.1, 2.7, .22),
+      (.36, -.46, 3.0, .28),
+    ];
+    for (final (x, y, start, reach) in shots) {
+      paintHanabi(canvas,
+          from: Offset(winner.dx, size.height),
+          at: winner + Offset(x * size.width, y * size.width),
+          t: (flock.since - start) / 1.9,
+          reach: reach * size.width * .72,
+          color: HiemalPalette.dark.glacier,
+          pixel: 4,
+          turn: start);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ScenePainter old) =>
+      old.page != page || old.winner != winner || old.still != still;
+}
+
+/// Light running over a card as it tilts, and its back while it turns.
+class _Shine extends CustomPainter {
+  const _Shine(this.tilt, {required this.back});
+
+  final Offset tilt;
+  final bool back;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const p = HiemalPalette.dark;
+    final box = Offset.zero & size;
+    if (back) {
+      canvas.drawRect(box, Paint()..color = p.snowbank);
+      paintFlake(canvas, box.center, size.width * .26, p.glacier, 5);
+      return;
+    }
+    final strength = (tilt.distance * .5).clamp(.05, .3);
+    final at = tilt.dx * 1.6 + tilt.dy * .8;
+    canvas.drawRect(
+        box,
+        Paint()
+          ..blendMode = BlendMode.plus
+          ..shader = LinearGradient(
+            begin: Alignment(-1 + at * 2, -1),
+            end: Alignment(1 + at * 2, 1),
+            colors: [
+              for (final light in const [0.0, .12, 1.0, .2, .55, 0.0])
+                Colors.white.withValues(alpha: light * strength),
+            ],
+            stops: const [.3, .42, .5, .55, .6, .72],
+          ).createShader(box));
+    canvas.drawRRect(
+        HiemalShape.card.toRRect(box).deflate(.75),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..color = p.glacier.withValues(alpha: .1 + strength * .6));
+  }
+
+  @override
+  bool shouldRepaint(_Shine old) => old.tilt != tilt || old.back != back;
+}
+
+/// The picture people keep: 9:16, so it fills a story. Their year as a snow
+/// crystal, every piece of it a poster.
 class YearRecapCard extends StatelessWidget {
-  const YearRecapCard({super.key, required this.recap, required this.name});
+  const YearRecapCard({
+    super.key,
+    required this.recap,
+    required this.name,
+    required this.podium,
+    required this.images,
+    required this.seed,
+  });
 
   final YearRecap recap;
   final String name;
+  final List<RecapTitle> podium;
+  final PosterImages images;
+  final int seed;
 
   @override
   Widget build(BuildContext context) {
@@ -593,78 +1058,116 @@ class YearRecapCard extends StatelessWidget {
         fontWeight: FontWeight.w700,
         letterSpacing: -size * .045,
         color: p.glacier);
-    Widget stat(String value, String label) => Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              FittedBox(
-                  fit: BoxFit.scaleDown, child: Text(value, style: poppins(30))),
-              const SizedBox(height: 3),
-              Text(label, style: geist(12, FontWeight.w500, p.flurry)),
-            ],
-          ),
-        );
-    // Your best ones, or the first ones when nothing was scored.
-    final wall = [
-      ...recap.favourites,
-      ...recap.titles.where((t) => !recap.favourites.contains(t)),
-    ].take(6).toList();
-    final days = recap.hours / 24;
     return MediaQuery.withNoTextScaling(
       child: Container(
         width: 360,
         height: 640,
         color: p.frost,
-        padding: const EdgeInsets.fromLTRB(24, 26, 24, 22),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('${recap.year}', style: poppins(104)),
-            const SizedBox(height: 4),
-            Text("$name's year in anime",
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: geist(15, FontWeight.w600, p.flurry)),
-            const SizedBox(height: 18),
-            Expanded(
-              child: LayoutBuilder(builder: (context, box) {
-                final rows = (wall.length / 3).ceil();
-                final width = (box.maxWidth - 16) / 3;
-                final height =
-                    min(width * 1.5, (box.maxHeight - (rows - 1) * 8) / rows);
-                return Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final title in wall)
-                    _Poster(title.poster,
-                        width: width, height: height, radius: 13),
-                ]);
-              }),
+        child: Stack(children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 48,
+            height: 360,
+            child: CustomPaint(
+                painter: _CrystalPainter(
+                    images,
+                    recap.cast,
+                    podium.isEmpty ? recap.cast.first : podium.first,
+                    seed)),
+          ),
+          Positioned(
+            left: 24,
+            right: 24,
+            top: 22,
+            child: Row(children: [
+              Expanded(
+                child: Text(name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: geist(15, FontWeight.w700, p.glacier)),
+              ),
+              Text('hiemal', style: poppins(16)),
+            ]),
+          ),
+          Positioned(
+            left: 24,
+            right: 24,
+            bottom: 22,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                  Text('${recap.year}', style: poppins(74)),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 9),
+                      child: Text(
+                          '${_count(recap.titles.length)} anime\n'
+                          '${_count(recap.episodes)} episodes\n'
+                          '${_time(recap.hours)}',
+                          style: geist(12.5, FontWeight.w600, p.flurry)),
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 12),
+                for (final (place, title) in podium.indexed)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Row(children: [
+                      SizedBox(
+                        width: 22,
+                        child: Text('${place + 1}',
+                            style: TextStyle(
+                                fontFamily: 'PressStart2P',
+                                fontSize: 11,
+                                height: 1,
+                                color: place == 0 ? p.glacier : p.flurry)),
+                      ),
+                      Expanded(
+                        child: Text(title.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: geist(14, FontWeight.w600,
+                                place == 0 ? p.glacier : p.flurry)),
+                      ),
+                    ]),
+                  ),
+              ],
             ),
-            const SizedBox(height: 14),
-            Row(children: [
-              stat(_count(recap.titles.length), 'anime'),
-              stat(_count(recap.episodes), 'episodes'),
-              days >= 2
-                  ? stat(days.toStringAsFixed(days < 10 ? 1 : 0), 'days')
-                  : stat('${recap.hours.round()}', 'hours'),
-            ]),
-            if (recap.genres.isNotEmpty) ...[
-              const SizedBox(height: 14),
-              Text('mostly ${recap.genres.join(', ').toLowerCase()}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: geist(13, FontWeight.w500, p.glacier)),
-            ],
-            const SizedBox(height: 14),
-            Row(children: [
-              Expanded(child: Text('hiemal', style: poppins(17))),
-              Text('hiemal.vercel.app',
-                  style: geist(12, FontWeight.w500, p.flurry)),
-            ]),
-          ],
-        ),
+          ),
+        ]),
       ),
     );
   }
+}
+
+class _CrystalPainter extends CustomPainter {
+  _CrystalPainter(this.images, this.cast, this.winner, this.seed)
+      : super(repaint: images);
+
+  final PosterImages images;
+  final List<RecapTitle> cast;
+  final RecapTitle winner;
+  final int seed;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rest = [...cast]..remove(winner);
+    if (rest.isEmpty) rest.add(winner);
+    paintPosters(
+      canvas,
+      size,
+      poses: posterCrystal(reach: size.shortestSide * .485, seed: seed),
+      image: (i) =>
+          images[(i == 0 ? winner : rest[(i - 1) % rest.length]).poster],
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CrystalPainter old) =>
+      old.winner != winner || old.cast != cast || old.seed != seed;
 }
 
 class _Poster extends StatelessWidget {
@@ -700,79 +1203,6 @@ class _Poster extends StatelessWidget {
   }
 }
 
-/// Columns of posters sliding past each other, a little askew.
-class _PosterWall extends StatelessWidget {
-  const _PosterWall({required this.titles, required this.drift});
-
-  final List<RecapTitle> titles;
-  final Animation<double> drift;
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, box) {
-          const columns = 4, gap = 10.0;
-          final width = box.maxWidth * 1.3 / columns - gap;
-          final height = width * 1.5;
-          final rows = (box.maxHeight * 1.4 / (height + gap)).ceil();
-          final loop = rows * (height + gap);
-          return ClipRect(
-            child: OverflowBox(
-              maxWidth: box.maxWidth * 1.3,
-              maxHeight: double.infinity,
-              child: Transform.rotate(
-                angle: -.12,
-                child: SizedBox(
-                  height: box.maxHeight * 1.4,
-                  child: Row(children: [
-                    for (var column = 0; column < columns; column++)
-                      Padding(
-                        padding: const EdgeInsets.only(right: gap),
-                        child: SizedBox(
-                          width: width,
-                          child: AnimatedBuilder(
-                            animation: drift,
-                            child: RepaintBoundary(
-                              child: Column(children: [
-                                for (var i = 0; i < rows * 2; i++)
-                                  Padding(
-                                    padding:
-                                        const EdgeInsets.only(bottom: gap),
-                                    child: _Poster(
-                                      titles[(column * 5 + i % rows) %
-                                              titles.length]
-                                          .poster,
-                                      width: width,
-                                      height: height,
-                                      radius: 14,
-                                    ),
-                                  ),
-                              ]),
-                            ),
-                            builder: (context, child) => OverflowBox(
-                              alignment: Alignment.topCenter,
-                              maxHeight: double.infinity,
-                              child: Transform.translate(
-                                offset: Offset(
-                                    0,
-                                    -loop *
-                                        (column.isEven
-                                            ? drift.value
-                                            : 1 - drift.value)),
-                                child: child,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ]),
-                ),
-              ),
-            ),
-          );
-        },
-      );
-}
-
 /// The way in, on the profile, around new year.
 class YearRecapDoor extends StatelessWidget {
   const YearRecapDoor({super.key, required this.recap, required this.name});
@@ -783,10 +1213,7 @@ class YearRecapDoor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = HiemalPalette.of(context);
-    final posters = [
-      ...recap.favourites,
-      ...recap.titles.where((t) => !recap.favourites.contains(t)),
-    ].take(3).toList().reversed.toList();
+    final posters = recap.cast.take(3).toList().reversed.toList();
     return HiemalPressable(
       borderRadius: HiemalShape.card,
       semanticLabel: 'your ${recap.year}',

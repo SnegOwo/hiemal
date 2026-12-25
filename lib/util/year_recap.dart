@@ -13,7 +13,6 @@ class RecapTitle {
     this.episodes = 0,
     this.minutes = 0,
     this.started,
-    this.genres = const [],
   });
 
   final int id;
@@ -25,7 +24,6 @@ class RecapTitle {
   final int episodes;
   final double minutes;
   final DateTime? started;
-  final List<String> genres;
 
   int? get days {
     final from = started;
@@ -77,10 +75,6 @@ class YearRecap {
         episodes: episodes,
         minutes: episodes * (anime.averageEpisodeDuration ?? 24 * 60) / 60,
         started: status.started,
-        genres: [
-          for (final genre in anime.genres ?? const <MalGenre>[])
-            if (genre.name != null) genre.name!,
-        ],
       ));
     }
     // A pile finished on one day, with nothing to say it was started earlier,
@@ -100,30 +94,31 @@ class YearRecap {
   late final int episodes = titles.fold(0, (sum, t) => sum + t.episodes);
   late final double hours = titles.fold(0.0, (sum, t) => sum + t.minutes) / 60;
 
-  /// January first.
-  late final List<List<RecapTitle>> months = [
-    for (var month = 1; month <= 12; month++)
-      titles.where((t) => t.finished.month == month).toList(),
+  /// Best first: your score, then what everyone thought.
+  late final List<RecapTitle> scored = titles.where((t) => t.mine > 0).toList()
+    ..sort((a, b) => a.mine != b.mine
+        ? b.mine.compareTo(a.mine)
+        : b.mean.compareTo(a.mean));
+
+  /// Everybody, the ones you loved in front.
+  late final List<RecapTitle> cast = [
+    ...scored,
+    ...titles.where((t) => t.mine == 0),
   ];
 
-  /// 0 for January, or null when no month stands out.
-  late final int? busiest = () {
-    var best = 0;
-    for (var i = 1; i < 12; i++) {
-      if (months[i].length > months[best].length) best = i;
-    }
-    final most = months[best].length;
-    final ties = months.where((month) => month.length == most).length;
-    return most < 2 || ties > 1 ? null : best;
-  }();
+  int withScore(int score) => scored.where((t) => t.mine == score).length;
 
-  /// Best first: your score, then what everyone thought.
-  late final List<RecapTitle> favourites = () {
-    final scored = titles.where((t) => t.mine > 0).toList()
-      ..sort((a, b) => a.mine != b.mine
-          ? b.mine.compareTo(a.mine)
-          : b.mean.compareTo(a.mean));
-    return scored.take(6).toList();
+  /// The score you gave the most, the higher one when it's a tie.
+  late final int usual = [for (var s = 10; s > 0; s--) s]
+      .reduce((a, b) => withScore(b) > withScore(a) ? b : a);
+
+  /// What you gave on average, and what everyone else gave the same titles.
+  late final (double, double)? averages = () {
+    final both = scored.where((t) => t.mean > 0).toList();
+    if (both.length < least) return null;
+    double mean(num Function(RecapTitle) of) =>
+        both.fold(0.0, (sum, t) => sum + of(t)) / both.length;
+    return (mean((t) => t.mine), mean((t) => t.mean));
   }();
 
   /// Where you and everyone else disagree the most.
@@ -135,32 +130,5 @@ class YearRecap {
       if (found == null || gap(t) > gap(found)) found = t;
     }
     return found;
-  }();
-
-  /// The most watched per day, as long as a person could have done it.
-  late final RecapTitle? binge = () {
-    RecapTitle? found;
-    double pace(RecapTitle t) => t.episodes / t.days!;
-    for (final t in titles) {
-      final days = t.days;
-      if (days == null || days > 4 || t.episodes < 10) continue;
-      if (t.minutes / days > 16 * 60) continue;
-      if (found == null || pace(t) > pace(found)) found = t;
-    }
-    return found;
-  }();
-
-  late final List<String> genres = () {
-    final counts = <String, int>{};
-    for (final t in titles) {
-      for (final genre in t.genres) {
-        counts.update(genre, (n) => n + 1, ifAbsent: () => 1);
-      }
-    }
-    final names = counts.keys.toList()
-      ..sort((a, b) => counts[a] != counts[b]
-          ? counts[b]!.compareTo(counts[a]!)
-          : a.compareTo(b));
-    return names.take(3).toList();
   }();
 }

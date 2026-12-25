@@ -6,6 +6,7 @@ import 'package:hiemal/screens/year_recap_screen.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:hiemal/util/year_recap.dart';
 import 'package:hiemal_commons/hiemal_commons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 BaseNode _done(
   int id, {
@@ -23,7 +24,6 @@ BaseNode _done(
         title: 'A rather long title for show number $id',
         mean: mean,
         averageEpisodeDuration: 1440,
-        genres: [MalGenre(id: 1, name: id.isEven ? 'Drama' : 'Action')],
         myListStatus: MyAnimeListStatus(
           status: status,
           score: score,
@@ -62,12 +62,11 @@ void main() {
     expect(recap.titles.map((t) => t.id), [1, 5, 2, 3, 4]);
     expect(recap.episodes, 60);
     expect(recap.hours, 24);
-    expect(recap.busiest, 9);
-    expect(recap.favourites.map((t) => t.id).take(3), [3, 2, 4]);
+    expect(recap.scored.map((t) => t.id), [3, 2, 4, 1, 5]);
+    expect(recap.withScore(10), 2);
+    expect(recap.usual, 10);
+    expect(recap.averages!.$1, closeTo(8.8, .01));
     expect(recap.disagreement?.id, 4);
-    expect(recap.binge?.id, 5);
-    expect(recap.binge?.days, 2);
-    expect(recap.genres, ['Action', 'Drama']);
   });
 
   test('says nothing about a year with almost nothing in it', () {
@@ -93,17 +92,6 @@ void main() {
     expect(recap.titles.length, 6);
   });
 
-  test('nobody watches 100 episodes in a day', () {
-    final recap = YearRecap.from([
-      ..._aYear().where((n) => n.content?.id != 5),
-      _done(8,
-          started: DateTime(2026, 2, 1),
-          finished: DateTime(2026, 2, 1),
-          episodes: 100),
-    ], 2026)!;
-    expect(recap.binge, isNull);
-  });
-
   for (final (size, scale) in [
     (const Size(320, 568), 1.0),
     (const Size(360, 740), 1.3),
@@ -112,6 +100,7 @@ void main() {
     testWidgets('every page fits at $size, text x$scale', (tester) async {
       await S.load(const Locale('en'));
       user = User.fromJson({});
+      SharedPreferences.setMockInitialValues({});
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -124,7 +113,7 @@ void main() {
         home: YearRecapScreen(
             recap: YearRecap.from(_aYear(), 2026)!, name: 'SnegOwo'),
       ));
-      // The cover's wall never stops, so no pumpAndSettle.
+      // The snow never stops, so no pumpAndSettle.
       Future<void> settle() async {
         await tester.pump();
         for (var i = 0; i < 5; i++) {
@@ -133,16 +122,16 @@ void main() {
       }
 
       await settle();
-      expect(find.text('2026'), findsOneWidget);
+      expect(find.text('your year in anime.'), findsOneWidget);
       for (final words in [
         'anime.',
-        'mostly october.',
-        'nothing beat this.',
+        'mostly 10s.',
+        'the podium.',
         "you saw something\nthey didn't.",
-        '12 episodes.',
+        'all of it, frozen.',
         'share',
       ]) {
-        await tester.tapAt(Offset(size.width * .8, size.height * .5));
+        await tester.tapAt(Offset(size.width * .8, size.height * .2));
         await settle();
         expect(find.text(words), findsOneWidget);
         expect(tester.takeException(), isNull, reason: words);
@@ -150,7 +139,46 @@ void main() {
       // The left edge goes back.
       await tester.tapAt(Offset(10, size.height * .5));
       await settle();
-      expect(find.text('12 episodes.'), findsOneWidget);
+      expect(find.text('all of it, frozen.'), findsOneWidget);
     });
   }
+
+  testWidgets('the podium is yours to decide, and it is remembered',
+      (tester) async {
+    await S.load(const Locale('en'));
+    user = User.fromJson({});
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(400, 860);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Future<void> wait([int seconds = 3]) async {
+      for (var i = 0; i < seconds * 4; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+    }
+
+    Future<void> openPodium() async {
+      await tester.pumpWidget(MaterialApp(
+          key: UniqueKey(),
+          home: YearRecapScreen(
+              recap: YearRecap.from(_aYear(), 2026)!, name: 'SnegOwo')));
+      await wait();
+      for (var i = 0; i < 3; i++) {
+        await tester.tapAt(const Offset(330, 170));
+        await wait();
+      }
+    }
+
+    await openPodium();
+    final winner = find.bySemanticsLabel(RegExp('^1\\. .*number 3'));
+    expect(winner, findsOneWidget);
+    await tester.tap(winner);
+    await wait(1);
+    await tester.tap(find.bySemanticsLabel(RegExp(r'^A rather.*number 5$')));
+    await wait();
+    expect(find.bySemanticsLabel(RegExp('^1\\. .*number 5')), findsOneWidget);
+
+    await openPodium();
+    expect(find.bySemanticsLabel(RegExp('^1\\. .*number 5')), findsOneWidget);
+  });
 }

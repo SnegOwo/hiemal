@@ -265,6 +265,20 @@ class _NewYearSkyState extends State<NewYearSky> with TickerProviderStateMixin {
       );
 }
 
+/// 0 to 9, five dots wide and seven tall.
+const pixelDigits = [
+  ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
+  ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
+  ['01110', '10001', '00001', '00010', '00100', '01000', '11111'],
+  ['11110', '00001', '00001', '01110', '00001', '00001', '11110'],
+  ['00010', '00110', '01010', '10010', '11111', '00010', '00010'],
+  ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
+  ['00110', '01000', '10000', '11110', '10001', '10001', '01110'],
+  ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
+  ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
+  ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
+];
+
 /// Fireworks, then the sparks of the last one gather into the year, stay a
 /// moment, and come down like snow.
 class _SkyPainter extends CustomPainter {
@@ -275,19 +289,6 @@ class _SkyPainter extends CustomPainter {
   final HiemalPalette palette;
 
   static const gathers = .3, stands = .46, falls = .74;
-
-  static const _digits = [
-    ['01110', '10001', '10011', '10101', '11001', '10001', '01110'],
-    ['00100', '01100', '00100', '00100', '00100', '00100', '01110'],
-    ['01110', '10001', '00001', '00010', '00100', '01000', '11111'],
-    ['11110', '00001', '00001', '01110', '00001', '00001', '11110'],
-    ['00010', '00110', '01010', '10010', '11111', '00010', '00010'],
-    ['11111', '10000', '11110', '00001', '00001', '10001', '01110'],
-    ['00110', '01000', '10000', '11110', '10001', '10001', '01110'],
-    ['11111', '00001', '00010', '00100', '01000', '01000', '01000'],
-    ['01110', '10001', '10001', '01110', '10001', '10001', '01110'],
-    ['01110', '10001', '10001', '01111', '00001', '00010', '01100'],
-  ];
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -328,7 +329,7 @@ class _SkyPainter extends CustomPainter {
           final late = random.nextDouble();
           final angle = random.nextDouble() * 2 * pi;
           final sway = random.nextDouble();
-          if (_digits[digit][row][column] == '0') continue;
+          if (pixelDigits[digit][row][column] == '0') continue;
           final home =
               Offset(left + (d * 6 + column) * cell, top + row * cell);
           final wide = size.shortestSide * (.3 + .4 * sway);
