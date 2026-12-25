@@ -9,6 +9,9 @@ project.
 
 ### Added
 
+- **Anime calendar redesign**: a week ribbon that glides to any day, the next
+  episode up front with a live countdown, and a timeline with a "now" line.
+- **Support popup**: tap the ice three times to free Frieren.
 - **Settings redesign**: a bento of tall, wide and small tiles. Each has its own
   drawing that moves while pressed, and cards tilt toward the finger.
 - **Frosted version card**: wipe the ice away with a finger; it freezes back.
