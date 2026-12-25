@@ -15,6 +15,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:hiemal/widgets/home/accordion.dart';
 import 'package:hiemal/widgets/togglebutton.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show MethodChannel;
 import 'package:hiemal/generated/l10n.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:uuid/uuid.dart';
@@ -292,6 +293,16 @@ class _UserPrefSettingsState extends State<UserPrefSettings> {
                     size: 20,
                 ),
               ),
+            ),
+          if (Platform.isAndroid)
+            OptionTile(
+              text: 'Open links in Hiemal',
+              iconData: Icons.link_rounded,
+              desc: 'Turn on myanimelist.net and anilist.co in the page that '
+                  'opens. Android only lets you do it.',
+              onPressed: () =>
+                  const MethodChannel('com.sneg.hiemal/native')
+                      .invokeMethod('openLinkSettings'),
             ),
           SB.h10,
           startUpPageFeature(

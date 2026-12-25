@@ -1,6 +1,8 @@
 import 'package:hiemal/api/auth/auth.dart';
 import 'package:hiemal/api/anilist/anilist_auth.dart';
+import 'package:hiemal/api/anilist/anilist_user.dart';
 import 'package:hiemal/api/credmal.dart';
+import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/main.dart';
 import 'package:hiemal/pages/userpage.dart';
 import 'package:hiemal/screens/characterscreen.dart';
@@ -98,6 +100,10 @@ class HiemalPathUtils {
   static Future<Widget?> handleUri(Uri? uri, [BuildContext? context]) async {
     Widget? widget;
     if (uri != null) {
+      if (uri.host.endsWith('anilist.co')) {
+        final malUri = await _malUriForAniList(uri);
+        return malUri == null ? null : _contentDetailed(malUri);
+      }
       switch (uri.pathSegments.tryAt()) {
         case 'anime':
         case 'manga':
@@ -119,7 +125,7 @@ class HiemalPathUtils {
           break;
         case 'profile':
           final username = uri.pathSegments.tryAt(1);
-          if (username != null && context != null) {
+          if (username != null) {
             widget = UserProfilePage(username: username, isSelf: false);
           }
         default:
@@ -143,6 +149,22 @@ class HiemalPathUtils {
       }
     }
     return widget;
+  }
+
+  /// Pages here are keyed by MAL id, AniList links carry AniList's own.
+  static Future<Uri?> _malUriForAniList(Uri uri) async {
+    final kind = uri.pathSegments.tryAt();
+    final id = int.tryParse(uri.pathSegments.tryAt(1) ?? '');
+    if (id == null || (kind != 'anime' && kind != 'manga')) return null;
+    try {
+      final malId = await AniListUser.malIdOf(id, category: kind!);
+      if (malId != null) return Uri(pathSegments: [kind, '$malId']);
+      showToast("that one isn't on MyAnimeList");
+    } catch (e) {
+      logHiemal(e);
+      showToast(S.current.Couldnt_connect_network);
+    }
+    return null;
   }
 
   static Future<Widget> resolveRoute(

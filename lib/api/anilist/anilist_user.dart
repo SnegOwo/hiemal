@@ -151,6 +151,16 @@ class AniListUser {
     return map;
   }
 
+  /// The MAL id of an AniList title, or null when MAL doesn't have it.
+  static Future<int?> malIdOf(int aniListId, {required String category}) async {
+    final data = await AniListClient.query(
+      'query (\$id: Int, \$type: MediaType) { Media(id: \$id, type: \$type) { idMal } }',
+      {'id': aniListId, 'type': category == 'manga' ? 'MANGA' : 'ANIME'},
+    );
+    final media = data['Media'];
+    return media is Map ? (media['idMal'] as num?)?.toInt() : null;
+  }
+
   /// Raw list entries for the account sync/merge (includes media.idMal).
   static Future<List<Map<String, dynamic>>> fetchEntriesForSync(
       String category,

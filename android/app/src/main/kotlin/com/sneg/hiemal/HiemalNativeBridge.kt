@@ -2,17 +2,21 @@ package com.sneg.hiemal
 
 import android.Manifest
 import android.app.ActivityManager
+import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaScannerConnection
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
+import android.provider.Settings
 import com.sneg.hiemal.widget.HiemalWidgetUpdater
 import com.sneg.hiemal.widget.HiemalWidgetStore
 import io.flutter.plugin.common.BinaryMessenger
@@ -68,6 +72,22 @@ class HiemalNativeBridge(
         "isLowRamDevice" -> {
           val am = appContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
           result.success(am?.isLowRamDevice == true)
+        }
+        // Since Android 12 only the user can let an app open web links.
+        "openLinkSettings" -> {
+          val action = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS
+          } else {
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS
+          }
+          val intent = Intent(action, Uri.parse("package:${appContext.packageName}"))
+              .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+          try {
+            appContext.startActivity(intent)
+            result.success(true)
+          } catch (e: ActivityNotFoundException) {
+            result.success(false)
+          }
         }
         "encodeJpeg" -> {
                     try {
