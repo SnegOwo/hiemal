@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:hiemal/theme/design_system.dart';
+import 'package:hiemal/widgets/hiemal/character_name.dart';
 import 'package:hiemal/widgets/hiemal/pressable.dart';
 import 'package:hiemal/widgets/hiemal/stagger.dart';
 import 'package:carousel_slider/carousel_slider.dart';
@@ -232,8 +233,7 @@ class _CharacterScreenState extends State<CharacterScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       child: Column(
         children: [
-          Text(name ?? S.current.Loading_Content,
-              textAlign: TextAlign.center,
+          CharacterName(name ?? S.current.Loading_Content,
               style: TextStyle(
                   fontFamily: 'Poppins',
                   fontWeight: FontWeight.w700,
