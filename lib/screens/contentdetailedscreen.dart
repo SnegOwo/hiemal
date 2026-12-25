@@ -465,7 +465,6 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
           () => VisibleSection(
                 S.current.Adaptations,
                 AdaptationsWidget(
-                  imageUrl: _url,
                   nodes: animeDetailedHtml!.adaptedNodes!,
                 ),
               )),
@@ -669,7 +668,6 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
           () => VisibleSection(
                 S.current.Adaptations,
                 AdaptationsWidget(
-                  imageUrl: _url,
                   nodes: animeDetailedHtml!.adaptedNodes!,
                 ),
               )),
