@@ -917,11 +917,18 @@ class EpisodeWatchProgressBar extends StatelessWidget {
         borderRadius: BorderRadius.circular(HiemalShape.radiusPill),
         child: SizedBox(
           height: 3,
-          child: LinearProgressIndicator(
-            value: fraction.clamp(0.0, 1.0),
-            minHeight: 3,
-            backgroundColor: palette.rime,
-            valueColor: AlwaysStoppedAnimation<Color>(palette.ice),
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(end: fraction.clamp(0.0, 1.0)),
+            duration: HiemalMotion.reduceMotion(context)
+                ? Duration.zero
+                : HiemalMotion.large,
+            curve: HiemalMotion.inOut,
+            builder: (context, value, _) => LinearProgressIndicator(
+              value: value,
+              minHeight: 3,
+              backgroundColor: palette.rime,
+              valueColor: AlwaysStoppedAnimation<Color>(palette.ice),
+            ),
           ),
         ),
       ),

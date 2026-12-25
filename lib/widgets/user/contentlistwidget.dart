@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:hiemal/widgets/hiemal/frost_burst.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:hiemal/api/hiemalapi.dart';
 import 'package:hiemal/api/malapi.dart';
@@ -681,7 +682,9 @@ class _ContentAllWidgetState extends State<ContentAllWidget>
   Widget build(BuildContext context) {
     final String nodeTitle = getNodeTitle(widget.dynContent?.content);
     NodeStatusValue nsv = NodeStatusValue.fromListStatus(myListStatus);
-    return ((widget.displayType == DisplayType.grid ||
+    return HiemalFrostBurst(
+      completed: myListStatus?.status == 'completed',
+      child: ((widget.displayType == DisplayType.grid ||
                 widget.displayType == DisplayType.list_horiz) &&
             (contentTypes.contains(widget.category) ||
                 widget.category.equals('news')))
@@ -691,7 +694,8 @@ class _ContentAllWidgetState extends State<ContentAllWidget>
             done: (AsyncSnapshot<Map<int, ScheduleData>> data) =>
                 _buildAnimeGridCard(data.data, nsv, context),
           )
-        : _buildListTile(nsv, nodeTitle);
+        : _buildListTile(nsv, nodeTitle),
+    );
   }
 
   AnimeGridCard _buildAnimeGridCard(
@@ -1465,6 +1469,7 @@ class _ContentAllWidgetState extends State<ContentAllWidget>
   }
 
   updateEpisode(content, int episodes, {int add = 1}) async {
+    HiemalHaptics.change();
     showToast(S.current.Updating);
     if (mounted)
       setState(() {

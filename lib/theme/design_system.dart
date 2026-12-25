@@ -140,6 +140,9 @@ class HiemalMotion {
   static const Duration large = Duration(milliseconds: 320);
   static const Duration sheetSettle = Duration(milliseconds: 320);
 
+  /// The one long moment: finishing a series.
+  static const Duration burst = Duration(milliseconds: 720);
+
   /// Decelerating — hovers, hovers out, everything floated.
   static const Curve air = Cubic(0.22, 0.61, 0.36, 1);
 
