@@ -14,7 +14,7 @@ anime & manga tracker for Android · MyAnimeList first · AniList optional (expe
 [![Platform](https://img.shields.io/badge/platform-android-111111?style=flat-square)](#getting-started)
 [![Version](https://img.shields.io/badge/version-0.1.5--alpha-2A2A2A?style=flat-square)](#getting-started)
 
-<img src="store-assets/feature-graphic-anilist.gif" alt="Hiemal — AniList support is experimental" width="800"/>
+<img src="store-assets/feature-graphic-blizzard.gif" alt="hiemal 0.1.5-alpha, the BLIZZARD edition" width="800"/>
 
 [hiemal.vercel.app](https://hiemal.vercel.app/) · [docs](https://hiemal.vercel.app/docs) · [changelog](CHANGELOG.md)
 
@@ -35,6 +35,7 @@ by Jica98 (thanks to him!!), continued by Sneg (me). Not affiliated with or endo
   <img src="store-assets/phone-03-profile.png" width="23%" alt="Profile stats"/>
   <img src="store-assets/phone-04-explore.png" width="23%" alt="Explore and search"/>
   <br/>
+  <img src="store-assets/phone-12-calendar.png" width="23%" alt="Anime calendar with the next episode and a timeline"/>
   <img src="store-assets/phone-05-settings.png" width="23%" alt="Settings"/>
   <img src="store-assets/phone-06-forums.png" width="23%" alt="Forums"/>
   <img src="store-assets/phone-07-connect.png" width="23%" alt="Connect MyAnimeList"/>
