@@ -10,6 +10,7 @@ import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/main.dart';
 import 'package:hiemal/pages/animedetailed/reviewpage.dart';
 import 'package:hiemal/screens/generalsearchscreen.dart';
+import 'package:hiemal/screens/pick_for_me_screen.dart';
 import 'package:hiemal/user/hompagepref.dart';
 import 'package:hiemal/widgets/custombutton.dart';
 import 'package:hiemal/widgets/customfuture.dart';
@@ -53,7 +54,11 @@ class UserContentBuilder extends StatefulWidget {
   final Future<List<BaseNode>> Function(CustomSearchInput) customFuture;
   final int pageSize;
 
+  /// This is the plan-to-watch (or read) list: offer to pick one from it.
+  final bool planned;
+
   const UserContentBuilder({
+    this.planned = false,
     this.category = "anime",
     required this.username,
     Key? key,
@@ -339,6 +344,7 @@ class _UserContentBuilderState extends State<UserContentBuilder>
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  if (widget.planned) _pickButton(),
                   _posterModeButton(),
                   _sortDisplayRefresh(),
                 ],
@@ -448,6 +454,20 @@ class _UserContentBuilderState extends State<UserContentBuilder>
         option.displaySubType == DisplaySubType.cover_only_grid &&
         option.gridCrossAxisCount == 2;
   }
+
+  Widget _pickButton() => InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => gotoPage(
+            context: context,
+            newPage: PickForMeScreen(category: widget.category)),
+        child: const Tooltip(
+          message: 'Pick one for me',
+          child: Padding(
+            padding: EdgeInsets.symmetric(vertical: 5, horizontal: 5),
+            child: Icon(Icons.casino_outlined, size: 18),
+          ),
+        ),
+      );
 
   InkWell _posterModeButton() {
     final palette = HiemalPalette.of(context);
