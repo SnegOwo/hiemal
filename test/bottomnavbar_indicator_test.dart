@@ -40,10 +40,7 @@ void main() {
   }
 
   double indicatorX(WidgetTester tester) => tester
-      .getTopLeft(find.descendant(
-        of: find.byType(AnimatedPositioned),
-        matching: find.byType(Container),
-      ))
+      .getCenter(find.byKey(const ValueKey('navPill')))
       .dx;
 
   for (final width in [360.0, 500.0]) {
@@ -62,7 +59,8 @@ void main() {
           )
           .at(3));
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 130));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 230));
 
       final mid = indicatorX(tester);
       expect(mid, greaterThan(start), reason: 'moves right mid-animation');
@@ -84,9 +82,6 @@ void main() {
   testWidgets('reduce motion jumps instantly', (tester) async {
     await pumpNav(tester, 400, reduceMotion: true);
     final start = indicatorX(tester);
-    final positioned =
-        tester.widget<AnimatedPositioned>(find.byType(AnimatedPositioned));
-    expect(positioned.duration, Duration.zero);
 
     await tester.tap(find
         .descendant(
@@ -101,10 +96,8 @@ void main() {
   testWidgets('selected pill is a centered 34x34 glacier capsule',
       (tester) async {
     await pumpNav(tester, 400);
-    final bar = tester.widget<Container>(find.descendant(
-      of: find.byType(AnimatedPositioned),
-      matching: find.byType(Container),
-    ));
+    final bar =
+        tester.widget<Container>(find.byKey(const ValueKey('navPill')));
     expect(bar.constraints!.maxWidth, 34);
     expect(bar.constraints!.maxHeight, 34);
     expect((bar.decoration as BoxDecoration).color,

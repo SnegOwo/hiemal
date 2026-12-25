@@ -33,12 +33,16 @@ class BottomNavBar extends StatefulWidget {
 class _BottomNavBarState extends State<BottomNavBar>
     with SingleTickerProviderStateMixin {
   int pageIndex = 0;
-  // Runs once per tab change and stretches the pill while it travels.
+  // Runs once per tab change: carries the pill and stretches it on the way.
   late final AnimationController _travel = AnimationController(
     vsync: this,
-    duration: HiemalMotion.standard,
+    duration: HiemalMotion.tabSwitch,
     value: 1,
   );
+  late double _pillFrom = widget.startIndex.toDouble();
+  double get _pillAt =>
+      _pillFrom +
+      (pageIndex - _pillFrom) * HiemalMotion.inOut.transform(_travel.value);
   double iconSize = 20.0;
   // The profile future is created once, not in build(): a fresh future per
   // build made the FutureBuilder reset to its loading placeholder (person
@@ -59,8 +63,7 @@ class _BottomNavBarState extends State<BottomNavBar>
     // Follow programmatic tab changes from the parent, not only taps.
     if (widget.startIndex != oldWidget.startIndex &&
         widget.startIndex != pageIndex) {
-      pageIndex = widget.startIndex;
-      _stretchPill();
+      _movePill(widget.startIndex);
     }
   }
 
@@ -70,9 +73,19 @@ class _BottomNavBarState extends State<BottomNavBar>
     super.dispose();
   }
 
-  void _stretchPill() {
-    if (HiemalMotion.reduceMotion(context)) return;
-    _travel.forward(from: 0);
+  void _movePill(int index) {
+    // From wherever it is now, so quick taps redirect it mid-flight.
+    _pillFrom = _pillAt;
+    pageIndex = index;
+    if (HiemalMotion.reduceMotion(context)) {
+      _travel.value = 1;
+      return;
+    }
+    _travel.value = 0;
+    // Next frame: this one may be busy building a first-visit page.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _travel.forward();
+    });
   }
 
   @override
@@ -146,39 +159,35 @@ class _BottomNavBarState extends State<BottomNavBar>
                         // One soft pill glides between the equal slots. It is
                         // painted underneath the icons so the selected glyph
                         // stays crisp while the fill travels.
-                        AnimatedPositioned(
-                          duration: HiemalMotion.reduceMotion(context)
-                              ? Duration.zero
-                              : HiemalMotion.standard,
-                          curve: HiemalMotion.inOut,
-                          left: slot * (pageIndex + .5) - 17,
-                          top: 13,
+                        AnimatedBuilder(
+                          animation: _travel,
+                          builder: (context, child) {
+                            final pull = sin(pi * _travel.value);
+                            return Positioned(
+                              left: slot * (_pillAt + .5) - 17,
+                              top: 13,
+                              child: Transform.scale(
+                                scaleX: 1 + .7 * pull,
+                                scaleY: 1 - .2 * pull,
+                                child: child,
+                              ),
+                            );
+                          },
                           child: IgnorePointer(
-                            child: AnimatedBuilder(
-                              animation: _travel,
-                              builder: (context, child) {
-                                final pull = sin(pi * _travel.value);
-                                return Transform.scale(
-                                  scaleX: 1 + .5 * pull,
-                                  scaleY: 1 - .14 * pull,
-                                  child: child,
-                                );
-                              },
-                              child: Container(
-                                width: 34,
-                                height: 34,
-                                decoration: BoxDecoration(
-                                  color: palette.glacier.withValues(alpha: .92),
-                                  borderRadius: HiemalShape.pill,
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color:
-                                          Colors.black.withValues(alpha: .22),
-                                      blurRadius: 10,
-                                      offset: const Offset(0, 3),
-                                    ),
-                                  ],
-                                ),
+                            child: Container(
+                              key: const ValueKey('navPill'),
+                              width: 34,
+                              height: 34,
+                              decoration: BoxDecoration(
+                                color: palette.glacier.withValues(alpha: .92),
+                                borderRadius: HiemalShape.pill,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: .22),
+                                    blurRadius: 10,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -363,10 +372,7 @@ class _BottomNavBarState extends State<BottomNavBar>
     } else {
       HiemalHaptics.select();
       widget.onChanged?.call(index);
-      setState(() {
-        pageIndex = index;
-      });
-      _stretchPill();
+      setState(() => _movePill(index));
     }
   }
 }

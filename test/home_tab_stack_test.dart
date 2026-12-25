@@ -85,7 +85,10 @@ void main() {
     final state = tester.state<_HarnessState>(find.byType(_Harness));
     state.select(1);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 50));
+    // The clock starts a frame later, once the new page is built.
+    expect(_opacity(tester, 0), 1);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 80));
 
     // The old page stays mounted once; it is faded, swished, and both
     // visible pages are blurred.
@@ -107,7 +110,7 @@ void main() {
             .where((f) => f.enabled),
         isNotEmpty);
 
-    await tester.pump(const Duration(milliseconds: 320));
+    await tester.pump(const Duration(milliseconds: 480));
     await tester.pump();
 
     expect(mounts0, 1);
@@ -134,13 +137,16 @@ void main() {
 
     state.select(2);
     await tester.pump();
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 70));
     state.select(1);
+    await tester.pump();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 70));
     state.select(2);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 320));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 480));
     await tester.pump();
 
     expect(mounts, {0: 1, 1: 1, 2: 1});

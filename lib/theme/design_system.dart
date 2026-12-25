@@ -130,15 +130,17 @@ class HiemalShape {
 class HiemalMotion {
   const HiemalMotion._();
 
-  /// Snappy, modern timings: content settles before a 300ms frame budget and
-  /// repeated navigation never feels like waiting on an animation.
-  static const Duration micro = Duration(milliseconds: 90);
-  static const Duration standard = Duration(milliseconds: 220);
+  /// Unhurried on purpose: motion is part of the look and has to be seen.
+  static const Duration micro = Duration(milliseconds: 120);
+  static const Duration standard = Duration(milliseconds: 300);
+
+  /// Main tab change: blur, swish and fade over the whole page.
+  static const Duration tabSwitch = Duration(milliseconds: 460);
 
   /// Skeleton → content: short enough to read as a settle, not a wait.
-  static const Duration reveal = Duration(milliseconds: 140);
-  static const Duration large = Duration(milliseconds: 320);
-  static const Duration sheetSettle = Duration(milliseconds: 320);
+  static const Duration reveal = Duration(milliseconds: 180);
+  static const Duration large = Duration(milliseconds: 420);
+  static const Duration sheetSettle = Duration(milliseconds: 420);
 
   /// The one long moment: finishing a series.
   static const Duration burst = Duration(milliseconds: 720);
@@ -161,7 +163,8 @@ class HiemalMotion {
       SpringDescription(mass: 1, stiffness: 260, damping: 30);
 
   /// Peak blur of a one-shot frost fade. Never for scrolling lists.
-  static const double blurSmall = 6;
+  static const double blurSmall = 8;
+  static const double blurLarge = 10;
 
   static const Duration staggerItem = Duration(milliseconds: 18);
   static const int staggerMaxItems = 8;

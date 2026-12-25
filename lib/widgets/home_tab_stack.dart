@@ -57,13 +57,13 @@ class _Layer {
 
 class _HomeTabStackState extends State<HomeTabStack>
     with SingleTickerProviderStateMixin {
-  static const _swish = 24.0;
-  static const _duration = HiemalMotion.standard;
+  static const _swish = 64.0;
+  static const _duration = HiemalMotion.tabSwitch;
   static const _reduceDuration = HiemalMotion.micro;
-  static const _maxBlur = 3.0;
-  // The filter is the expensive part of the switch. Blur during the overlap
-  // (when both pages are visible) and let the remaining fade/swish run sharp.
-  static const _blurFraction = 0.45;
+  static const _maxBlur = HiemalMotion.blurLarge;
+  // Blur during the overlap, when both pages are visible, and let the last
+  // stretch of the swish land sharp.
+  static const _blurFraction = 0.85;
 
   late final AnimationController _controller = AnimationController(
     vsync: this,
@@ -154,7 +154,12 @@ class _HomeTabStackState extends State<HomeTabStack>
     layers.add(incoming);
     _layers = layers;
     _controller.duration = _reduce ? _reduceDuration : _duration;
-    _controller.forward(from: 0);
+    // Start after this frame. A first visit builds the whole page in it, and
+    // a clock already running would skip most of the animation.
+    _controller.value = 0;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _controller.forward();
+    });
   }
 
   @override
@@ -216,9 +221,7 @@ class _HomeTabStackState extends State<HomeTabStack>
   _Visual _visualFor(_Layer layer, double v) {
     final t = _reduce
         ? v
-        : (layer.incoming
-            ? HiemalMotion.enter.transform(v)
-            : HiemalMotion.air.transform(v));
+        : HiemalMotion.air.transform(v);
     return layer.at(t);
   }
 

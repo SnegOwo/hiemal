@@ -16,6 +16,9 @@ project.
 
 ### Changed
 
+- **Motion is back in front**: tab changes blur, swish and fade over a longer
+  beat, pages come into focus as they open, and shared timings return to
+  their earlier, slower values. A first visit no longer skips the animation.
 - New sign-in screen with proper buttons and no provider logo.
 - Episode progress fills smoothly.
 - The detail header drops its empty band; the artwork now sits behind the
@@ -26,6 +29,7 @@ project.
 
 - The detail page no longer jumps back to the first tab, or rebuilds
   finished sections, while the rest of the page loads.
+- Seiyuu and character cards on Explore no longer overflow.
 - The Profile tab invites you to sign in instead of showing an error when
   signed out.
 - The profile chart stops rotating under reduced motion and Potato Mode, and
