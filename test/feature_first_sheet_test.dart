@@ -31,7 +31,8 @@ void main() {
         supportedLocales: S.delegate.supportedLocales,
         home: const Scaffold(body: FeatureShowCase()),
       ));
-      await tester.pumpAndSettle();
+      // The fireworks never stop, so no pumpAndSettle.
+      await tester.pump(const Duration(seconds: 1));
 
       expect(tester.takeException(), isNull);
       expect(find.byType(SingleChildScrollView), findsNothing);
@@ -52,7 +53,8 @@ void main() {
     ));
     key.currentState!.push(
         MaterialPageRoute<void>(builder: (_) => const FeatureShowCase()));
-    await tester.pumpAndSettle();
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
     key.currentState!.pop();
     await tester.pumpAndSettle();
     expect(await shouldShowWhatsNew(), isFalse);
