@@ -39,8 +39,11 @@ void main() {
       home: const Scaffold(),
     ));
     final result = StarPrompt.showNow(navigatorKey.currentContext!);
-    await tester.pumpAndSettle();
-    for (final line in ['it cracked! again', 'one more']) {
+    // The ice keeps asking until it is tapped, so nothing settles yet.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.text('tap to break the ice').hitTestable(), findsOneWidget);
+    for (final line in ['again!', 'one more!']) {
       await tester.tap(find.byType(HiemalIceBlock));
       await tester.pumpAndSettle();
       expect(find.text(line), findsOneWidget);

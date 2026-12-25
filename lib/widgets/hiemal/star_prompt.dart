@@ -88,9 +88,8 @@ class _StarDialogState extends State<_StarDialog> {
 
   String get _line => switch (_hits) {
         _ when HiemalMotion.reduceMotion(context) => _thawed,
-        0 => 'someone is stuck in the ice. tap to help',
-        1 => 'it cracked! again',
-        2 => 'one more',
+        0 => 'Frieren got stuck in the ice. get her out?',
+        < 3 => 'it is cracking',
         _ => _thawed,
       };
   static const _thawed = 'free! a star keeps the project warm';
