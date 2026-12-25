@@ -78,6 +78,12 @@ void main() {
     final day = DateTime(2026, 6, 1, 12);
     final imported = [for (var i = 10; i < 60; i++) _done(i, changed: day)];
     expect(YearRecap.from(imported, 2026), isNull);
+    // The same with a finish date that was filled in for all of them.
+    expect(
+        YearRecap.from([
+          for (var i = 10; i < 60; i++) _done(i, started: day, finished: day)
+        ], 2026),
+        isNull);
     final recap = YearRecap.from([
       ..._aYear(),
       ...imported,

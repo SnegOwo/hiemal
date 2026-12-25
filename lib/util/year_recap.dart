@@ -58,17 +58,16 @@ class YearRecap {
 
   static YearRecap? from(Iterable<BaseNode> nodes, int year) {
     final titles = <RecapTitle>[];
-    // Without a finish date, the last change is the best guess there is.
-    final guesses = <RecapTitle>[];
     for (final node in nodes) {
       final anime = node.content;
       final status = listStatusOf(node);
       if (anime is! AnimeDetailed || status == null) continue;
       if (status.status != 'completed' || anime.id == null) continue;
+      // Without a finish date, the last change is the best guess there is.
       final date = status.finished ?? status.changed?.toLocal();
       if (date == null || date.year != year) continue;
       final episodes = status.watched;
-      (status.finished == null ? guesses : titles).add(RecapTitle(
+      titles.add(RecapTitle(
         id: anime.id!,
         title: anime.title ?? '',
         finished: date,
@@ -84,14 +83,16 @@ class YearRecap {
         ],
       ));
     }
-    // Many changed on one day is an import or a clean-up, not a marathon.
+    // A pile finished on one day, with nothing to say it was started earlier,
+    // is somebody filling in their list and not a marathon. Leave it out.
     final perDay = <String, int>{};
     String day(RecapTitle t) => '${t.finished.month}-${t.finished.day}';
-    for (final guess in guesses) {
-      perDay.update(day(guess), (n) => n + 1, ifAbsent: () => 1);
+    bool logged(RecapTitle t) => (t.days ?? 1) <= 1;
+    for (final title in titles.where(logged)) {
+      perDay.update(day(title), (n) => n + 1, ifAbsent: () => 1);
     }
     titles
-      ..addAll(guesses.where((guess) => perDay[day(guess)]! <= 4))
+      ..removeWhere((title) => logged(title) && perDay[day(title)]! > 4)
       ..sort((a, b) => a.finished.compareTo(b.finished));
     return titles.length < least ? null : YearRecap._(year, titles);
   }

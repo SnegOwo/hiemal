@@ -330,7 +330,11 @@ class _YearRecapScreenState extends State<YearRecapScreen>
           constraints: const BoxConstraints(maxHeight: 420),
           child: LayoutBuilder(builder: (context, box) {
             final width = (box.maxWidth - 11 * 5) / 12;
-            final height = min(width * 1.5, (box.maxHeight - 26) / most - 3);
+            // Tall months stand for more than one title per poster.
+            final rows = min(most, 14);
+            int shown(int month) =>
+                (_year.months[month].length * rows / most).ceil();
+            final height = min(width * 1.5, (box.maxHeight - 26) / rows - 3);
             return Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
@@ -342,7 +346,11 @@ class _YearRecapScreenState extends State<YearRecapScreen>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         for (final (i, title)
-                            in _year.months[month].reversed.indexed)
+                            in _year.months[month]
+                                .take(shown(month))
+                                .toList()
+                                .reversed
+                                .indexed)
                           AnimatedBuilder(
                             animation: _enter,
                             child: Padding(
@@ -351,9 +359,9 @@ class _YearRecapScreenState extends State<YearRecapScreen>
                                   width: width, height: height, radius: 5),
                             ),
                             builder: (context, child) {
-                              final row = _year.months[month].length - 1 - i;
+                              final row = shown(month) - 1 - i;
                               final from =
-                                  .15 + month * .025 + row * .4 / most;
+                                  .15 + month * .025 + row * .4 / rows;
                               final t = _at(from, from + .22);
                               return Opacity(
                                 opacity: t *
