@@ -5,10 +5,15 @@ metadata (`+N`) identifies a specific uploaded APK. For history before the
 Hiemal rename, see the upstream [DailyAL](https://github.com/JICA98/DailyAL)
 project.
 
-## Unreleased
+## 0.1.5-alpha - 2026-12-25
 
 ### Added
 
+- **Settings redesign**: a bento of tall, wide and small tiles. Each has its own
+  drawing that moves while pressed, and cards tilt toward the finger.
+- **Frosted version card**: wipe the ice away with a finger; it freezes back.
+- **BLIZZARD 0.1.5-alpha**: a monochrome pixel tag with blowing snow replaces
+  the rainbow `SUPER` in Settings and About.
 - **Finishing a series** grows a snow crystal over its card, once.
 - Detail sections frost in as they load.
 - The bottom nav reacts on touch and its pill stretches as it moves. Tapping
@@ -19,6 +24,7 @@ project.
 - **Motion is back in front**: tab changes blur, swish and fade over a longer
   beat, pages come into focus as they open, and shared timings return to
   their earlier, slower values. A first visit no longer skips the animation.
+- **Version**: app version is now `0.1.5-alpha` (build +6).
 - New sign-in screen with proper buttons and no provider logo.
 - Episode progress fills smoothly.
 - The detail header drops its empty band; the artwork now sits behind the

@@ -12,9 +12,9 @@ anime & manga tracker for Android · MyAnimeList first · AniList optional (expe
 [![Flutter](https://img.shields.io/badge/built%20with-flutter-02569B?style=flat-square&logo=flutter&logoColor=white)](#)
 [![License: MIT](https://img.shields.io/badge/license-MIT-black?style=flat-square)](/LICENSE)
 [![Platform](https://img.shields.io/badge/platform-android-111111?style=flat-square)](#getting-started)
-[![Version](https://img.shields.io/badge/version-0.1.4--alpha-2A2A2A?style=flat-square)](#getting-started)
+[![Version](https://img.shields.io/badge/version-0.1.5--alpha-2A2A2A?style=flat-square)](#getting-started)
 
-<img src="store-assets/feature-graphic-anilist.gif" alt="Hiemal 0.1.4-alpha — AniList support is experimental" width="800"/>
+<img src="store-assets/feature-graphic-anilist.gif" alt="Hiemal — AniList support is experimental" width="800"/>
 
 [hiemal.vercel.app](https://hiemal.vercel.app/) · [docs](https://hiemal.vercel.app/docs) · [changelog](CHANGELOG.md)
 
@@ -68,8 +68,11 @@ Known limits (open issue/pr or contact me contact@sneg.dev, if you know how to f
   charts, monthly history on MAL, and a one-tap share card.
 - **frost wipe switching** — switch profiles with the target service name under
   a frost sheet instead of a full app restart flash.
-- **SUPER 0.1.4** — an animated pixel rainbow `SUPER` sits above the version in
-  Settings and About. It respects reduced motion and Potato Mode.
+- **settings you can play with** — wipe the ice off the version card, and
+  press any tile to set its little drawing moving.
+- **motion everywhere** — tabs blur and swish, pages open into focus, and
+  finishing a series grows a snow crystal. All of it respects reduced motion
+  and Potato Mode.
 - **support** — a one-time prompt offers to star the repo or report a bug; the
   same prompt can be opened any time from **Settings → Support**.
 - **Potato Mode** — flat background, no blur/snow animation, shorter transitions
@@ -81,7 +84,20 @@ Known limits (open issue/pr or contact me contact@sneg.dev, if you know how to f
 - **updates and no account needed** — in-app APK checks, local profile, and
   optional MyAnimeList/AniList sync.
 
-## what's new in 0.1.4-alpha
+## what's new in 0.1.5-alpha
+
+- **BLIZZARD** — the new pixel tag beside the version: icy monochrome letters
+  with snow blowing through.
+- **settings, redesigned** — a bento of tall, wide and small tiles with
+  hand-drawn figures that move under your finger, below a frosted version card
+  you can wipe clear.
+- **motion** — longer blur-and-swish tab changes, pages that come into focus,
+  a pill that stretches as it travels, and a crystal for finished series.
+- **detail page** — no empty band above the poster, and it keeps your tab
+  while the rest loads.
+- **sign-in** — a new screen, also shown on Profile when signed out.
+
+## what was new in 0.1.4-alpha
 
 - **AniList support (experimental)** — connect AniList beside MyAnimeList,
   mirror edits, merge lists, switch profiles and use AniList profile stats.

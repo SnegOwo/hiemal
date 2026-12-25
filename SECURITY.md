@@ -2,7 +2,7 @@
 
 ## supported version
 
-hiemal is `0.1.4-alpha` and still moving fast. Security fixes land on the
+hiemal is `0.1.5-alpha` and still moving fast. Security fixes land on the
 `main` branch; please reproduce issues there.
 
 ## reporting a vulnerability

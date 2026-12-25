@@ -51,8 +51,8 @@ flutter test --concurrency=1   # full suite must pass; 1 opt-in live test is ski
   No accent hues, no decorative gradients, no shadows except the bottom
   pill's. Posters are the only colour. Tokens live in
   `lib/theme/design_system.dart` — screens read tokens, never raw hex.
-  The animated `SUPER` wordmark in Settings/About is the single deliberate
-  rainbow exception and must stay reduced-motion aware.
+  Each release has a pixel wordmark in Settings/About (`BLIZZARD` for 0.1.5);
+  it is monochrome too and must stay reduced-motion aware.
 - **Motion:** springs/opacity/transform only, reduced-motion respected,
   no new looping animations without a reason.
 - **Accounts:** sync edits must work for both providers when dual sync is on.
