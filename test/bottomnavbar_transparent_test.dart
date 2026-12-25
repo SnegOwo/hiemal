@@ -149,10 +149,8 @@ void main() {
     await pumpNav(tester);
     await tester.pumpAndSettle();
 
-    final pill = tester.widget<Container>(find.descendant(
-      of: find.byType(AnimatedPositioned),
-      matching: find.byType(Container),
-    ));
+    final pill =
+        tester.widget<Container>(find.byKey(const ValueKey('navPill')));
     final deco = pill.decoration as BoxDecoration;
     expect(deco.color, HiemalPalette.light.glacier.withValues(alpha: .92));
     expect(deco.boxShadow, isNotNull);

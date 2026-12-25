@@ -163,8 +163,10 @@ class HiemalMotion {
       SpringDescription(mass: 1, stiffness: 260, damping: 30);
 
   /// Peak blur of a one-shot frost fade. Never for scrolling lists.
-  static const double blurSmall = 8;
-  static const double blurLarge = 10;
+  static const double blurSmall = 5;
+
+  /// Whole pages. Any stronger and the near-black cards break into bands.
+  static const double blurLarge = 5;
 
   static const Duration staggerItem = Duration(milliseconds: 18);
   static const int staggerMaxItems = 8;
