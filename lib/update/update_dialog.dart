@@ -116,7 +116,9 @@ class _UpdateDialogState extends State<UpdateDialog>
               'come back.',
         _Step.download => 'Downloading',
         _Step.check => "Making sure it's really Hiemal",
-        _Step.confirm => 'Confirm in the Android window',
+        _Step.confirm =>
+          'Say yes if Android asks. Hiemal closes when it\'s done, just open it '
+              'again.',
         _Step.problem => _problem,
       };
 
