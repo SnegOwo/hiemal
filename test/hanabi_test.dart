@@ -87,6 +87,7 @@ void main() {
     'Frieren',
     'Mai Sakurajima',
     'Rem',
+    'Emilia',
     'Saitama',
     'Thorfinn Karlsefni',
     'Anya Forger',

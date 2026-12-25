@@ -1328,7 +1328,7 @@ class YearRecapDoor extends StatelessWidget {
           Positioned.fill(
             child: CustomPaint(
                 painter: _RoomPainter(
-                    ValueNotifier(0), DitherRoom.night, p.rimeStrong)),
+                    ValueNotifier(0), DitherRoom.night, p.drift)),
           ),
           for (final (i, title) in posters.indexed)
             PositionedDirectional(

@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/widgets/hiemal/hanabi.dart';
+import 'package:hiemal/widgets/hiemal/poster_flock.dart' show paintFlake;
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum _Secret {
@@ -26,7 +27,8 @@ enum _Secret {
   infinity(4200),
   forgotten(4600),
   hide(4200),
-  tidy(2200);
+  tidy(2200),
+  frozen(4600);
 
   const _Secret(this.milliseconds);
 
@@ -43,6 +45,7 @@ const _secrets = {
   'makoto edamura': (_Secret.alias, ''),
   'frieren': (_Secret.flowers, ''),
   'rem': (_Secret.forgotten, 'who?'),
+  'emilia': (_Secret.frozen, ''),
   'saitama': (_Secret.line, 'ok.'),
   'thorfinn': (_Secret.line, 'i have no enemies.'),
   'thorfinn karlsefni': (_Secret.line, 'i have no enemies.'),
@@ -226,6 +229,12 @@ class _SecretNameState extends State<_SecretName>
               _Secret.forgotten => _forgotten(),
               _Secret.hide => _hide(),
               _Secret.tidy => _tidy(),
+              _Secret.frozen => CustomPaint(
+                  foregroundPainter:
+                      _Frost(_time.value, HiemalPalette.of(context).glacier),
+                  child: Opacity(
+                      opacity: 1 - .45 * (_at(.1, .4) - _at(.74, .8)),
+                      child: _text())),
             },
           ),
         ),
@@ -758,6 +767,40 @@ class _Infinity extends CustomPainter {
 
   @override
   bool shouldRepaint(_Infinity old) => old.t != t;
+}
+
+/// Crystals that grow over the letters, hold, and then let go all at once.
+class _Frost extends CustomPainter {
+  const _Frost(this.t, this.color);
+
+  final double t;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (t == 0 || t == 1) return;
+    final random = Random(11);
+    final count = (size.width / 9).round().clamp(12, 40);
+    for (var i = 0; i < count; i++) {
+      final x = size.width * (i + random.nextDouble()) / count;
+      final y = size.height * random.nextDouble();
+      final start = .04 + .34 * random.nextDouble();
+      final grown = Curves.easeOutCubic
+          .transform(((t - start) / .22).clamp(0.0, 1.0));
+      final drop = ((t - .74 - .05 * random.nextDouble()) / .2).clamp(0.0, 1.0);
+      final reach = 5 + 9 * random.nextDouble();
+      if (grown == 0 || drop == 1) continue;
+      paintFlake(
+          canvas,
+          Offset(x, y + 70 * drop * drop),
+          reach * grown,
+          color.withValues(alpha: (1 - drop) * .95),
+          1.4);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Frost old) => old.t != t;
 }
 
 class _Explosion extends CustomPainter {
