@@ -12,8 +12,11 @@ project.
 - **New home-screen widgets.** Next Up shows when the next episode airs, on its
   own poster. Watching is a row of posters with your progress, more of them the
   wider you make it. Both follow light and dark.
-- **Onboarding you can play with.** Wipe the ice, finish a series, pick MAL,
-  AniList or this phone on one page, and see dark and light side by side.
+- **Onboarding starts frozen.** Touch it anywhere and the ice shatters into the
+  app. Three short steps after that, and one tap to sign in.
+- The anime/manga switch slides, stretches and can be dragged.
+- What's new is one small card, and new users don't get it at all.
+- Empty lists come with a shuttlecock.
 - Adaptations are proper cards, with titles you can read.
 - The support popup now says that the ice wants to be tapped.
 
