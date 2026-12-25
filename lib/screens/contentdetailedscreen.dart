@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:hiemal/widgets/hiemal/frost_in.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:hiemal/api/hiemalapi.dart';
 import 'package:hiemal/api/external_api.dart';
@@ -145,6 +147,9 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
   bool showContentEdit = false;
   final GlobalKey _listKey = GlobalKey();
   List<GlobalKey> _globalKeys = [];
+  // Kept per title: new keys on every load would rebuild finished sections.
+  final Map<String, GlobalKey> _sectionKeys = {};
+  final Set<String> _shownSections = {};
   ScheduleData? _scheduleData;
   double get _leftPanelWidth {
     final screenWidth = MediaQuery.of(context).size.width;
@@ -331,19 +336,30 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
         : widget.category.equals("manga")
             ? _mangaVisibleSections
             : [];
+    final previousTitles = visibleTabSections;
     visibleTabSections =
         visibleSections.where((e) => e.isTab).map((e) => e.title).toList();
     final previousTabController = _tabController;
-    _tabController = TabController(
-        length: visibleTabSections.length, vsync: this, initialIndex: 0);
-    if (previousTabController != null) {
-      WidgetsBinding.instance
-          .addPostFrameCallback((_) => previousTabController.dispose());
+    if (previousTabController == null ||
+        !listEquals(previousTitles, visibleTabSections)) {
+      // Sections land from three requests; stay on the tab being read.
+      final selected = previousTabController == null || previousTitles.isEmpty
+          ? -1
+          : visibleTabSections
+              .indexOf(previousTitles[previousTabController.index]);
+      _tabController = TabController(
+          length: visibleTabSections.length,
+          vsync: this,
+          initialIndex: selected < 0 ? 0 : selected);
+      if (previousTabController != null) {
+        WidgetsBinding.instance
+            .addPostFrameCallback((_) => previousTabController.dispose());
+      }
     }
-    _globalKeys = List.generate(
-      visibleSections.length,
-      (index) => GlobalKey(debugLabel: index.toString()),
-    );
+    _globalKeys = visibleTabSections
+        .map((title) => _sectionKeys.putIfAbsent(
+            title, () => GlobalKey(debugLabel: title)))
+        .toList();
     if (mounted) setState(() {});
   }
 
@@ -365,7 +381,6 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
 
   @override
   void dispose() {
-    super.dispose();
     _autoScrollController?.removeListener(_syncTabWithScroll);
     _autoScrollController?.removeListener(_syncHeaderCollapse);
     _headerCollapse.dispose();
@@ -374,6 +389,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
     bodyHeaderController.dispose();
     fabListener.dispose();
     _userDefinedLeftPanelWidth.dispose();
+    super.dispose();
   }
 
   List<VisibleSection> get _animeVisibleSections {
@@ -1706,7 +1722,10 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
             ),
           ),
         SB.h20,
-        section.child,
+        HiemalFrostIn(
+          play: _shownSections.add(section.title),
+          child: section.child,
+        ),
         // SB.h10,
       ],
     );

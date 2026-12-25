@@ -157,6 +157,9 @@ class HiemalMotion {
   static const SpringDescription sheetSpring =
       SpringDescription(mass: 1, stiffness: 260, damping: 30);
 
+  /// Peak blur of a one-shot frost fade. Never for scrolling lists.
+  static const double blurSmall = 6;
+
   static const Duration staggerItem = Duration(milliseconds: 18);
   static const int staggerMaxItems = 8;
   static const Offset staggerDrift = Offset(0.04, -0.02);
