@@ -6,7 +6,7 @@ import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/update/update_check.dart';
 import 'package:hiemal/widgets/avatarwidget.dart';
 import 'package:hiemal/widgets/hiemal/frost_horse_background.dart';
-import 'package:hiemal/widgets/hiemal/super_badge.dart';
+import 'package:hiemal/widgets/hiemal/blizzard_badge.dart';
 import 'package:dio/dio.dart';
 import 'dart:math' as math;
 
@@ -15,7 +15,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 String _malAgreement = 'https://myanimelist.net/static/apiagreement.html';
 
-const appVersion = '0.1.4-alpha';
+const appVersion = '0.1.5-alpha';
 
 class AppBadge extends StatelessWidget {
   const AppBadge({super.key, required this.size});
@@ -209,7 +209,7 @@ class _AboutPageState extends State<AboutPage> {
                         letterSpacing: -1.5,
                         color: p.glacier))),
             const SizedBox(height: 4),
-            const SuperBadge(size: 14),
+            const BlizzardBadge(size: 14),
             const SizedBox(height: 6),
             Text('hiemal | ${_info?.version ?? appVersion}',
                 textAlign: TextAlign.center,

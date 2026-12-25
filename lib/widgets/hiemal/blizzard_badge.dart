@@ -1,34 +1,27 @@
-import 'dart:math' as math;
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:hiemal/theme/design_system.dart';
 
-/// The playful pixel "SUPER" wordmark used beside the version. A wave runs
-/// through the letters with Mario-ish colours; reduced motion keeps the
-/// lettering static but still colourful.
-class SuperBadge extends StatefulWidget {
-  const SuperBadge({super.key, this.size = 18});
+/// The pixel "BLIZZARD" wordmark of 0.1.5, shown beside the version. A gust
+/// crosses the letters, leans and lights them, and drives square snow along.
+/// Reduced motion and Potato Mode keep the lettering still.
+class BlizzardBadge extends StatefulWidget {
+  const BlizzardBadge({super.key, this.size = 18});
 
   final double size;
 
   @override
-  State<SuperBadge> createState() => _SuperBadgeState();
+  State<BlizzardBadge> createState() => _BlizzardBadgeState();
 }
 
-class _SuperBadgeState extends State<SuperBadge>
+class _BlizzardBadgeState extends State<BlizzardBadge>
     with SingleTickerProviderStateMixin {
-  static const _letters = ['S', 'U', 'P', 'E', 'R'];
-  static const _colors = [
-    Color(0xFFFF4D4D),
-    Color(0xFFFF9F1C),
-    Color(0xFFFFE44D),
-    Color(0xFF4DD87C),
-    Color(0xFF6EC6FF),
-  ];
+  static const _word = 'BLIZZARD';
 
   late final AnimationController _controller = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1400),
+    duration: const Duration(milliseconds: 2600),
   );
 
   @override
@@ -49,83 +42,86 @@ class _SuperBadgeState extends State<SuperBadge>
 
   @override
   Widget build(BuildContext context) {
+    final p = HiemalPalette.of(context);
     final reduce = HiemalMotion.reduceMotion(context);
-    final letters = Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        for (var i = 0; i < _letters.length; i++)
-          Padding(
-            padding: EdgeInsets.only(right: i == _letters.length - 1 ? 0 : 1.5),
-            child: Text(
-              _letters[i],
-              style: TextStyle(
-                fontFamily: 'PressStart2P',
-                fontSize: widget.size,
-                height: 1.0,
-                color: _colors[i],
-                shadows: const [
-                  Shadow(
-                    color: Color(0xAA000000),
-                    offset: Offset(1.5, 1.5),
-                    blurRadius: 1,
-                  ),
-                ],
-              ),
-            ),
-          ),
-      ],
-    );
-    final staticBadge = SizedBox(
-      height: widget.size * 1.45,
-      child: letters,
-    );
-    if (reduce) return staticBadge;
 
-    return AnimatedBuilder(
-      animation: _controller,
-      child: staticBadge,
-      builder: (context, child) {
-        final wave = _controller.value * math.pi * 2;
-        return SizedBox(
-          height: widget.size * 1.45,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (var i = 0; i < _letters.length; i++)
-                Transform.translate(
-                  offset: Offset(
-                      0, math.sin(wave + i * 0.85) * widget.size * 0.22),
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                        right: i == _letters.length - 1 ? 0 : 1.5),
-                    child: Text(
-                      _letters[i],
-                      style: TextStyle(
-                        fontFamily: 'PressStart2P',
-                        fontSize: widget.size,
-                        height: 1.0,
-                        color: HSVColor.fromAHSV(
-                          1,
-                          (i * 60 + _controller.value * 360) % 360,
-                          0.82,
-                          1,
-                        ).toColor(),
-                        shadows: const [
-                          Shadow(
-                            color: Color(0xAA000000),
-                            offset: Offset(1.5, 1.5),
-                            blurRadius: 1,
-                          ),
-                        ],
-                      ),
+    Widget letters(double t) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < _word.length; i++)
+              _letter(_word[i], reduce ? .5 : _gustAt(i, t), p),
+          ],
+        );
+
+    return Semantics(
+      label: _word,
+      child: ExcludeSemantics(
+        child: RepaintBoundary(
+          child: SizedBox(
+            height: widget.size * 1.45,
+            child: reduce
+                ? letters(0)
+                : AnimatedBuilder(
+                    animation: _controller,
+                    builder: (context, _) => CustomPaint(
+                      foregroundPainter:
+                          _SnowPainter(_controller.value, p.ice, widget.size),
+                      child: letters(_controller.value),
                     ),
                   ),
-                ),
-            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
+
+  /// 0 calm, 1 with the gust right on letter [i]. It enters and leaves well
+  /// outside the word, so the loop has no seam.
+  double _gustAt(int i, double t) {
+    final distance = (t * 1.8 - .4) * _word.length - i;
+    return exp(-distance * distance / 2.2);
+  }
+
+  Widget _letter(String letter, double gust, HiemalPalette p) => Transform(
+        alignment: Alignment.bottomCenter,
+        transform: Matrix4.skewX(-.28 * gust)
+          ..multiply(Matrix4.translationValues(
+              widget.size * .12 * gust, -widget.size * .1 * gust, 0)),
+        child: Text(
+          letter,
+          style: TextStyle(
+            fontFamily: 'PressStart2P',
+            fontSize: widget.size,
+            height: 1,
+            color: Color.lerp(p.flurry, p.ice, gust),
+          ),
+        ),
+      );
+}
+
+class _SnowPainter extends CustomPainter {
+  const _SnowPainter(this.t, this.color, this.size);
+
+  final double t;
+  final Color color;
+  final double size;
+
+  @override
+  void paint(Canvas canvas, Size box) {
+    final random = Random(3);
+    final paint = Paint();
+    for (var i = 0; i < 18; i++) {
+      // Whole laps per loop, so every flake meets its own start.
+      final laps = 1 + random.nextInt(2);
+      final x = (random.nextDouble() + t * laps) % 1;
+      final y = random.nextDouble() + .1 * sin((t * laps + x) * pi * 2);
+      final edge = random.nextBool() ? size / 9 : size / 6;
+      paint.color = color.withValues(alpha: .75 * sin(x * pi));
+      canvas.drawRect(
+          Rect.fromLTWH(x * box.width, y * box.height, edge, edge), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_SnowPainter old) => old.t != t || old.color != color;
 }

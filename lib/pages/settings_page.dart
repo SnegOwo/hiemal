@@ -22,9 +22,10 @@ import 'package:hiemal/screens/intro/introscreen.dart';
 import 'package:hiemal/widgets/common/adaptive_layout.dart';
 import 'package:hiemal/widgets/hiemal/fade_strip.dart';
 import 'package:hiemal/widgets/custombutton.dart';
-import 'package:hiemal/widgets/hiemal/pressable.dart';
+import 'package:hiemal/widgets/hiemal/setting_tile.dart';
 import 'package:hiemal/widgets/hiemal/stagger.dart';
-import 'package:hiemal/widgets/hiemal/super_badge.dart';
+import 'package:hiemal/widgets/hiemal/blizzard_badge.dart';
+import 'package:hiemal/widgets/hiemal/frost_pane.dart';
 import 'package:hiemal/widgets/hiemal/star_prompt.dart';
 import 'package:hiemal/main.dart';
 import 'dart:io';
@@ -236,7 +237,8 @@ class _SettingsPageState extends State<SettingsPage> {
         child: CustomScrollView(slivers: [
           SettingsSliverHeader(title: S.current.Settings),
           SliverPadding(
-            padding: const EdgeInsets.all(16),
+            // The title bar's fade already spaces the first card.
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             sliver: SliverList.list(children: _buildCompactSettingOptions(context)),
           ),
         ]),
@@ -396,102 +398,135 @@ class _SettingsPageState extends State<SettingsPage> {
     );
   }
 
-  // Compact layout settings options (navigate to new pages).
-  // Bento: one wide feature tile (Theme), list-heavy rows full-width with
-  // disc leading, compact pairs side-by-side. Same destinations throughout.
+  // Compact layout settings options (navigate to new pages). A bento of
+  // tall, wide and small tiles; each has a drawing that moves when touched.
   List<Widget> _buildCompactSettingOptions(BuildContext context) {
+    void open(Widget page) => gotoPage(context: context, newPage: page);
     final rows = <Widget>[
-      _versionCard(() => gotoPage(context: context, newPage: const AboutPage())),
-      const SettingHeader('Account', inset: 4),
-      OptionTile(
-          text: 'Accounts & sync',
-          iconData: Icons.swap_horiz_rounded,
-          desc: 'Connect MyAnimeList and AniList, switch profiles and sync lists.',
-          discLeading: true,
-          onPressed: () =>
-              gotoPage(context: context, newPage: const AccountsSyncPage())),
-      const SettingHeader('Support', inset: 4),
-      _supportTile(),
-      const SettingHeader('Personalization', inset: 4),
-      _featureTile(
-        Icons.color_lens,
-        S.current.Theme_Settings,
-        S.current.Theme_setting_desc_v2,
-        () => gotoPage(context: context, newPage: ThemeSettings()),
+      _versionCard(() => open(const AboutPage())),
+      const SizedBox(height: 10),
+      SettingTile(
+        wide: true,
+        art: SettingArt.link,
+        label: 'Accounts & sync',
+        desc: 'Connect MyAnimeList and AniList, switch profiles and sync lists.',
+        onTap: () => open(const AccountsSyncPage()),
       ),
-      _pairRow([
-        _halfTile(Icons.language, S.current.Language_settings,
-            () => _openLanguageSettings(context)),
-        _halfTile(Icons.notifications, S.current.Notification_Settings,
-            () => gotoPage(context: context, newPage: NotificationSettingsPage())),
+      const SettingHeader('Personalization', inset: 4),
+      _tileRow([
+        SettingTile(
+          art: SettingArt.moon,
+          artSize: 96,
+          label: S.current.Theme_Settings,
+          desc: S.current.Theme_setting_desc_v2,
+          onTap: () => open(ThemeSettings()),
+        ),
+        Column(children: [
+          Expanded(
+            child: SettingTile(
+              art: SettingArt.globe,
+              label: S.current.Language_settings,
+              onTap: () => _openLanguageSettings(context),
+            ),
+          ),
+          const SizedBox(height: 10),
+          Expanded(
+            child: SettingTile(
+              art: SettingArt.bell,
+              label: S.current.Notification_Settings,
+              onTap: () => open(NotificationSettingsPage()),
+            ),
+          ),
+        ]),
       ]),
-      OptionTile(
-          text: S.current.User_Preferences,
-          iconData: Icons.room_preferences,
-          desc: S.current.User_Preferences_desc,
-          onPressed: () => _openUserPreferences(context)),
+      SettingTile(
+        wide: true,
+        art: SettingArt.sliders,
+        label: S.current.User_Preferences,
+        desc: S.current.User_Preferences_desc,
+        onTap: () => _openUserPreferences(context),
+      ),
       const SettingHeader('Library', inset: 4),
-      OptionTile(
-          text: S.current.List_preferences,
-          iconData: Icons.list_alt,
-          desc: S.current.List_preferences_desc,
-          discLeading: true,
-          onPressed: () =>
-              gotoPage(context: context, newPage: ListPreferenceSettings())),
-      OptionTile(
-          text: S.current.Home_Page_Setting,
-          iconData: Icons.home_work,
-          desc: S.current.HomePageSettings_desc,
-          discLeading: true,
-          onPressed: () {
-            gotoPage(
-                context: context,
-                newPage: HomePageSettings(
-                  onUiChange: () {
-                    if (widget.onUiChange != null) widget.onUiChange!();
-                  },
-                ));
-          }),
-      OptionTile(
-          text: S.current.Anime_Manga_settings,
-          iconData: LineIcons.columns,
-          desc: S.current.Anime_Manga_settings_desc,
-          discLeading: true,
-          onPressed: () {
-            gotoPage(context: context, newPage: AnimeMangaSettings());
-          }),
-      _pairRow([
-        _halfTile(LineIcons.microphone, S.current.Dub_Settings,
-            () => gotoPage(context: context, newPage: DubSettingsPage())),
-        _halfTile(LineIcons.play, S.current.Replay_onboarding,
-            () => _replayOnboarding(context)),
+      _tileRow([
+        SettingTile(
+          art: SettingArt.rows,
+          label: S.current.List_preferences,
+          onTap: () => open(ListPreferenceSettings()),
+        ),
+        SettingTile(
+          art: SettingArt.house,
+          label: S.current.Home_Page_Setting,
+          onTap: () =>
+              open(HomePageSettings(onUiChange: () => widget.onUiChange?.call())),
+        ),
+      ]),
+      _tileRow([
+        SettingTile(
+          art: SettingArt.tabs,
+          label: S.current.Anime_Manga_settings,
+          onTap: () => open(AnimeMangaSettings()),
+        ),
+        SettingTile(
+          art: SettingArt.wave,
+          label: S.current.Dub_Settings,
+          onTap: () => open(DubSettingsPage()),
+        ),
       ]),
       const SettingHeader('App & data', inset: 4),
-      OptionTile(
-          text: 'Performance',
-          iconData: Icons.speed_rounded,
-          desc: 'Potato mode for older or low-RAM phones.',
-          discLeading: true,
-          onPressed: () =>
-              gotoPage(context: context, newPage: const PerformanceSettingsPage())),
-      if (kDebugMode)
-        OptionTile(
-          text: 'Cache Settings',
-          onPressed: () => gotoPage(context: context, newPage: CacheSettingsPage()),
+      SettingTile(
+        wide: true,
+        art: SettingArt.gauge,
+        label: 'Performance',
+        desc: 'Potato mode for older or low-RAM phones.',
+        onTap: () => open(const PerformanceSettingsPage()),
+      ),
+      const SizedBox(height: 10),
+      _tileRow([
+        SettingTile(
+          art: SettingArt.restore,
+          label: S.current.Backup_And_Restore,
+          onTap: () => open(BackUpAndRestorePage()),
         ),
-      _pairRow([
-        _halfTile(Icons.settings_backup_restore, S.current.Backup_And_Restore,
-            () => gotoPage(context: context, newPage: BackUpAndRestorePage())),
-        // Null (signed out) drops out below, leaving Backup full-width.
-        if (user.status == AuthStatus.AUTHENTICATED)
-          _halfTile(Icons.logout, S.current.Logout,
-              () => launchLogOutConfirmation(context: context)),
+        SettingTile(
+          art: SettingArt.play,
+          label: S.current.Replay_onboarding,
+          onTap: () => _replayOnboarding(context),
+        ),
       ]),
-      if (Platform.isLinux || Platform.isWindows || Platform.isMacOS)
-        _pairRow([
-          _halfTile(Icons.delete_forever, "Clear App Storage",
-              () => _clearAppStorage(context)),
-        ]),
+      SettingTile(
+        wide: true,
+        art: SettingArt.star,
+        label: 'Support Hiemal',
+        desc: 'Star the repo or report a bug.',
+        onTap: () => StarPrompt.showAndHandle(context),
+      ),
+      if (user.status == AuthStatus.AUTHENTICATED) ...[
+        const SizedBox(height: 10),
+        SettingTile(
+          wide: true,
+          art: SettingArt.door,
+          label: S.current.Logout,
+          onTap: () => launchLogOutConfirmation(context: context),
+        ),
+      ],
+      if (kDebugMode) ...[
+        const SizedBox(height: 10),
+        SettingTile(
+          wide: true,
+          art: SettingArt.layers,
+          label: 'Cache Settings',
+          onTap: () => open(CacheSettingsPage()),
+        ),
+      ],
+      if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) ...[
+        const SizedBox(height: 10),
+        SettingTile(
+          wide: true,
+          art: SettingArt.layers,
+          label: 'Clear App Storage',
+          onTap: () => _clearAppStorage(context),
+        ),
+      ],
       PlainButton(
         onPressed: () =>
             launchURLWithConfirmation('https://flutter.dev/', context: context),
@@ -527,125 +562,79 @@ class _SettingsPageState extends State<SettingsPage> {
     }
   }
 
-  Widget _disc(IconData icon, double size) {
-    final p = HiemalPalette.of(context);
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: p.snowbank,
-        shape: BoxShape.circle,
-        border: Border.all(color: p.rime),
-      ),
-      child: Icon(icon, size: size * 0.48, color: p.flurry),
-    );
-  }
-
-  /// Half-width compact tile for [_pairRow]; label wraps to 2 lines max so
-  /// long names shrink gracefully instead of overflowing at 320dp.
-  Widget _halfTile(IconData icon, String label, VoidCallback open) {
-    final p = HiemalPalette.of(context);
-    return Expanded(child: HiemalPressScale(child: SettingsCard(child: InkWell(
-      onTap: open,
-      child: Padding(padding: const EdgeInsets.all(14), child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          _disc(icon, 38),
-          const SizedBox(width: 10),
-          Expanded(child: Text(label, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontFamily: 'Geist', fontSize: 15,
-                  fontWeight: FontWeight.w700, color: p.glacier))),
-        ],
-      )),
-    ))));
-  }
-
-  /// Side-by-side compact tiles, equal height, 10dp gap, 10dp below
-  /// (matches OptionTile's bottom spacing so rows align).
-  Widget _pairRow(List<Widget> tiles) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: IntrinsicHeight(child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (var i = 0; i < tiles.length; i++) ...[
-            if (i > 0) const SizedBox(width: 10),
-            tiles[i],
-          ],
-        ],
-      )),
-    );
-  }
-
-  Widget _supportTile() {
-    return OptionTile(
-      text: 'Support Hiemal',
-      iconData: Icons.star_rounded,
-      desc: 'Star the repo or report a bug.',
-      discLeading: true,
-      onPressed: () => StarPrompt.showAndHandle(context),
-    );
-  }
-
-  /// The wide feature tile: bigger disc, type and height than a plain row.
-  Widget _featureTile(
-      IconData icon, String label, String desc, VoidCallback open) {
-    final p = HiemalPalette.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: HiemalPressScale(child: SettingsCard(child: InkWell(onTap: open,
-          child: Padding(padding: const EdgeInsets.all(18), child: Row(
-        children: [
-          _disc(icon, 48),
-          const SizedBox(width: 14),
-          Expanded(child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
+  /// Side-by-side tiles of equal height, 10dp apart and 10dp above the next.
+  Widget _tileRow(List<Widget> tiles) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontFamily: 'Geist', fontSize: 19,
-                      fontWeight: FontWeight.w700, color: p.glacier)),
-              const SizedBox(height: 4),
-              Text(desc, maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontFamily: 'Geist', fontSize: 13,
-                      fontWeight: FontWeight.w500, color: p.flurry)),
+              for (final (i, tile) in tiles.indexed) ...[
+                if (i > 0) const SizedBox(width: 10),
+                Expanded(child: tile),
+              ],
             ],
-          )),
-          Icon(Icons.chevron_right, size: 20, color: p.flurry),
-        ],
-      ))))),
-    );
-  }
+          ),
+        ),
+      );
 
+  /// The version under iced-over glass. A tap opens About, a wipe clears it.
   Widget _versionCard(VoidCallback open) {
     final p = HiemalPalette.of(context);
-    return SettingsCard(child: HiemalPressScale(child: InkWell(onTap: open, child: Padding(
-      padding: const EdgeInsets.all(20),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const AppBadge(size: 36),
-          const SizedBox(width: 10),
-          Expanded(child: Text('${S.current.About} hiemal', style: TextStyle(
-              fontFamily: 'Geist', color: p.flurry, fontWeight: FontWeight.w500))),
-          Icon(Icons.arrow_forward_rounded, color: p.flurry),
+    return SettingsCard(
+      child: InkWell(
+        onTap: open,
+        child: Stack(children: [
+          HiemalFrostPane(
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(20, 76, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: BlizzardBadge(size: 18),
+                  ),
+                  const SizedBox(height: 4),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(appVersion,
+                        style: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontWeight: FontWeight.w700,
+                            fontSize: 52,
+                            height: 1.1,
+                            letterSpacing: -2,
+                            color: p.glacier)),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          // Above the ice, so the way into About is always readable.
+          Positioned(
+            left: 20,
+            right: 20,
+            top: 20,
+            child: IgnorePointer(
+              child: Row(children: [
+                const AppBadge(size: 36),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text('${S.current.About} hiemal',
+                      style: TextStyle(
+                          fontFamily: 'Geist',
+                          color: p.glacier,
+                          fontWeight: FontWeight.w600)),
+                ),
+                Icon(Icons.arrow_forward_rounded, color: p.glacier),
+              ]),
+            ),
+          ),
         ]),
-        const SizedBox(height: 14),
-        const SuperBadge(size: 18),
-        const SizedBox(height: 2),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(appVersion,
-              style: TextStyle(
-                  fontFamily: 'Poppins',
-                  fontWeight: FontWeight.w700,
-                  fontSize: 46,
-                  height: 1.1,
-                  letterSpacing: -1.8,
-                  color: p.glacier)),
-        ),
-      ]),
-    ))));
+      ),
+    );
   }
 
   void _openLanguageSettings(BuildContext context) {
