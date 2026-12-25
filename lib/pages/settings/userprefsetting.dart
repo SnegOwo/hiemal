@@ -309,8 +309,8 @@ class _UserPrefSettingsState extends State<UserPrefSettings> {
             OptionTile(
               text: 'Open links in Hiemal',
               iconData: Icons.link_rounded,
-              desc: 'Turn on myanimelist.net and anilist.co in the page that '
-                  'opens. Android only lets you do it.',
+              desc: 'Tap "add link" on the page that opens and tick them all. '
+                  'Or just share a link to Hiemal.',
               onPressed: () =>
                   const MethodChannel('com.sneg.hiemal/native')
                       .invokeMethod('openLinkSettings'),
