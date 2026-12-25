@@ -17,6 +17,22 @@ details or secrets:
 I'll acknowledge reports as soon as I can. Please give a fix a reasonable
 chance to land before disclosing it publicly.
 
+## how updates work
+
+Hiemal can install its own updates on Android. Before it does:
+
+- it only downloads over https, from this repo's releases or
+  `hiemal.vercel.app`
+- the file has to match the SHA-256 published with the release, when there is one
+- it has to be Hiemal, a newer version, and signed with the same key as the
+  copy you already have
+
+If any of that fails, nothing gets installed. Android checks the signature again
+on its own. The app asks for the "install unknown apps" permission only when you
+tap **Update now**, and you can take it back in Android's settings.
+
+Found a way around this? That's exactly the kind of thing to report privately.
+
 ## secrets & credentials
 
 - Hiemal ships public client ids for MyAnimeList and AniList. Neither needs a

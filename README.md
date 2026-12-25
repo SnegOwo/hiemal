@@ -68,11 +68,12 @@ Known limits (open issue/pr or contact me contact@sneg.dev, if you know how to f
   charts, monthly history on MAL, and a one-tap share card.
 - **frost wipe switching** — switch profiles with the target service name under
   a frost sheet instead of a full app restart flash.
-- **settings you can play with** — wipe the ice off the version card, and
-  press any tile to set its little drawing moving.
-- **motion everywhere** — tabs blur and swish, pages open into focus, and
-  finishing a series grows a snow crystal. All of it respects reduced motion
-  and Potato Mode.
+- **updates itself** — tap once and the new version installs. it checks the
+  file is really hiemal first, and your lists and logins stay where they are.
+- **anime calendar** — your week, what airs next, and how long you have to wait.
+- **settings you can poke** — hold a tile and see. also, wipe the ice.
+- **motion** — tabs swish, pages come into focus, and finishing a series does
+  something nice. reduced motion and Potato Mode turn it all off.
 - **support** — a one-time prompt offers to star the repo or report a bug; the
   same prompt can be opened any time from **Settings → Support**.
 - **Potato Mode** — flat background, no blur/snow animation, shorter transitions
@@ -81,21 +82,21 @@ Known limits (open issue/pr or contact me contact@sneg.dev, if you know how to f
 - **share cards** — anime/manga detail cards and profile stats cards, saved to
   `Pictures/Hiemal` or sent through Android's share sheet.
 - **new-episode alerts** — grouped digests with a daily cap and quiet hours.
-- **updates and no account needed** — in-app APK checks, local profile, and
-  optional MyAnimeList/AniList sync.
+- **no account needed** — local profile by default, MyAnimeList and AniList
+  when you want them.
 
 ## what's new in 0.1.5-alpha
 
-- **BLIZZARD** — the new pixel tag beside the version: icy monochrome letters
-  with snow blowing through.
-- **settings, redesigned** — a bento of tall, wide and small tiles with
-  hand-drawn figures that move under your finger, below a frosted version card
-  you can wipe clear.
-- **motion** — longer blur-and-swish tab changes, pages that come into focus,
-  a pill that stretches as it travels, and a crystal for finished series.
-- **detail page** — no empty band above the poster, and it keeps your tab
-  while the rest loads.
-- **sign-in** — a new screen, also shown on Profile when signed out.
+the **BLIZZARD** one. i spent it on how the app feels:
+
+- hiemal updates itself now, no more apk hunting on github
+- a real anime calendar, with a countdown to the next episode
+- settings you can play with (please wipe the ice)
+- a new setup, a new sign-in screen, and animations you can actually see
+- the detail page stops jumping back to the first tab
+
+on 0.1.4? install this one over it, don't uninstall first. your lists and
+logins stay. it's the last time you do it by hand.
 
 ## what was new in 0.1.4-alpha
 

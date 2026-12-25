@@ -7,42 +7,40 @@ project.
 
 ## 0.1.5-alpha - 2026-12-25
 
+The BLIZZARD one. Mostly about how the app feels.
+
 ### Added
 
-- **Anime calendar redesign**: a week ribbon that glides to any day, the next
-  episode up front with a live countdown, and a timeline with a "now" line.
-- **Support popup**: tap the ice three times to free Frieren.
-- **Settings redesign**: a bento of tall, wide and small tiles. Each has its own
-  drawing that moves while pressed, and cards tilt toward the finger.
-- **Frosted version card**: wipe the ice away with a finger; it freezes back.
-- **BLIZZARD 0.1.5-alpha**: a monochrome pixel tag with blowing snow replaces
-  the rainbow `SUPER` in Settings and About.
-- **Finishing a series** grows a snow crystal over its card, once.
-- Detail sections frost in as they load.
-- The bottom nav reacts on touch and its pill stretches as it moves. Tapping
-  the current tab glides back to the top.
+- **Hiemal updates itself.** Tap once, it downloads and installs. Android asks
+  you to allow it the first time. Coming from 0.1.4 you still install this one
+  by hand; after that it's one tap. Your lists and logins stay put.
+- **New anime calendar.** Your week in a strip at the top, the next episode with
+  a countdown, and everything else on a timeline. Tap a day to jump to it.
+- **New Settings.** Every tile has a small drawing that moves when you hold it.
+  The version card is iced over: wipe it.
+- **What's new** sheet, once after setup and once after each update.
+- Finish a series and a snow crystal grows over its card.
+- Tap the tab you're on to go back to the top.
+- `BLIZZARD` replaces `SUPER` next to the version.
 
 ### Changed
 
-- **Motion is back in front**: tab changes blur, swish and fade over a longer
-  beat, pages come into focus as they open, and shared timings return to
-  their earlier, slower values. A first visit no longer skips the animation.
-- **Version**: app version is now `0.1.5-alpha` (build +6).
-- New sign-in screen with proper buttons and no provider logo.
-- Episode progress fills smoothly.
-- The detail header drops its empty band; the artwork now sits behind the
-  poster.
-- Search results fade in faster.
+- Animations are slower and easier to see. Tabs blur and slide, pages open into
+  focus, the white pill in the nav stretches as it moves.
+- Setup starts with a wipe too, and its steps slide the way you're going.
+- The support popup: someone is stuck in the ice.
+- New sign-in screen. No more MAL logo.
+- Smaller header on the detail page, with the artwork behind the poster.
+- The episode bar fills instead of jumping. Search results show up faster.
 
 ### Fixed
 
-- The detail page no longer jumps back to the first tab, or rebuilds
-  finished sections, while the rest of the page loads.
-- Seiyuu and character cards on Explore no longer overflow.
-- The Profile tab invites you to sign in instead of showing an error when
-  signed out.
-- The profile chart stops rotating under reduced motion and Potato Mode, and
-  while its page is hidden.
+- The detail page kept throwing you back to the first tab while it loaded.
+- The Profile tab showed an error when you weren't signed in. Now it lets you
+  sign in.
+- The first visit to a tab skipped its animation.
+- Overflow stripes under the people cards on Explore.
+- The profile chart kept spinning with reduced motion or Potato Mode on.
 
 ## 0.1.4-alpha - 2026-12-21
 
