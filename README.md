@@ -46,7 +46,7 @@ by Jica98 (thanks to him!!), continued by Sneg (me). Not affiliated with or endo
   <img src="store-assets/phone-11-potato.png" width="23%" alt="Potato Mode"/>
 </div>
 
-## AniList support (experimental)
+## AniList support (experimental, since 0.1.4)
 
 Connect AniList next to MyAnimeList from **Settings → Accounts & sync**.
 The active profile controls the list, profile stats, links and quick switch.
