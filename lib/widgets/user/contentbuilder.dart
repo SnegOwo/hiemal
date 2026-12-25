@@ -311,16 +311,15 @@ class _UserContentBuilderState extends State<UserContentBuilder>
     );
   }
 
-  Widget _empty() => LayoutBuilder(
-        builder: (context, constraints) =>
-            constraints.maxHeight < HiemalShuttlecock.height + 120 ||
-                    HiemalMotion.reduceMotion(context)
-                ? showNoContent()
-                : Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [const HiemalShuttlecock(), showNoContent()],
-                  ),
-      );
+  /// Your own empty lists come with something to play with.
+  Widget _empty() => !widget.username.equals('@me') ||
+          MediaQuery.sizeOf(context).height < 600 ||
+          HiemalMotion.reduceMotion(context)
+      ? showNoContent()
+      : Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [const HiemalShuttlecock(), showNoContent()],
+        );
 
   Widget _listSubHeaderWidget() {
     // No vertical padding: the band starts flush under the pinned bar, so the

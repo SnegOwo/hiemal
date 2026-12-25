@@ -38,10 +38,9 @@ class _HiemalShuttlecockState extends State<HiemalShuttlecock>
     super.dispose();
   }
 
-  Offset get _rest => Offset(_width / 2, HiemalShuttlecock.height - 24);
-
   void _hit(TapDownDetails details) {
-    final off = _rest + _at - details.localPosition;
+    _width = context.size!.width;
+    final off = _restIn(_width) + _at - details.localPosition;
     if (off.distance > _reach) return;
     HiemalHaptics.tap();
     setState(() {
@@ -84,41 +83,41 @@ class _HiemalShuttlecockState extends State<HiemalShuttlecock>
   @override
   Widget build(BuildContext context) {
     final p = HiemalPalette.of(context);
-    return LayoutBuilder(builder: (context, constraints) {
-      _width = constraints.maxWidth;
-      return GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        excludeFromSemantics: true,
-        onTapDown: _hit,
-        child: SizedBox(
-          height: HiemalShuttlecock.height,
-          width: double.infinity,
-          child: Stack(children: [
-            if (_rally > 1)
-              Center(
-                child: Text(
-                  '$_rally',
-                  style: TextStyle(
-                    fontFamily: 'Poppins',
-                    fontSize: 88,
-                    height: 1,
-                    fontWeight: FontWeight.w700,
-                    color: p.rime,
-                  ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTapDown: _hit,
+      child: SizedBox(
+        height: HiemalShuttlecock.height,
+        width: double.infinity,
+        child: Stack(children: [
+          if (_rally > 1)
+            Center(
+              child: Text(
+                '$_rally',
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 88,
+                  height: 1,
+                  fontWeight: FontWeight.w700,
+                  color: p.rime,
                 ),
               ),
-            Positioned.fill(
-              child: RepaintBoundary(
-                child: CustomPaint(
-                    painter: _ShuttlePainter(_rest + _at, _angle, p)),
-              ),
             ),
-          ]),
-        ),
-      );
-    });
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: CustomPaint(painter: _ShuttlePainter(_at, _angle, p)),
+            ),
+          ),
+        ]),
+      ),
+    );
   }
 }
+
+/// Where it lies in an area this wide.
+Offset _restIn(double width) =>
+    Offset(width / 2, HiemalShuttlecock.height - 24);
 
 class _ShuttlePainter extends CustomPainter {
   const _ShuttlePainter(this.at, this.angle, this.palette);
@@ -130,7 +129,8 @@ class _ShuttlePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
-    canvas.translate(at.dx, at.dy);
+    final spot = _restIn(size.width) + at;
+    canvas.translate(spot.dx, spot.dy);
     canvas.rotate(angle);
     final fill = Paint()..color = palette.snowbank;
     final pen = Paint()
