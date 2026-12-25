@@ -23,6 +23,7 @@ import 'package:hiemal/widgets/common/adaptive_layout.dart';
 import 'package:hiemal/widgets/hiemal/fade_strip.dart';
 import 'package:hiemal/widgets/custombutton.dart';
 import 'package:hiemal/widgets/hiemal/setting_tile.dart';
+import 'package:hiemal/widgets/hiemal/snow_yard.dart';
 import 'package:hiemal/widgets/hiemal/stagger.dart';
 import 'package:hiemal/widgets/hiemal/blizzard_badge.dart';
 import 'package:hiemal/widgets/hiemal/frost_pane.dart';
@@ -240,6 +241,18 @@ class _SettingsPageState extends State<SettingsPage> {
             // The title bar's fade already spaces the first card.
             padding: const EdgeInsets.symmetric(horizontal: 16),
             sliver: SliverList.list(children: _buildCompactSettingOptions(context)),
+          ),
+          SliverToBoxAdapter(
+            child: HiemalSnowYard(
+              child: InkWell(
+                onTap: () => launchURLWithConfirmation('https://flutter.dev/',
+                    context: context),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Text('${S.current.Made_With_Flutter} Flutter'),
+                ),
+              ),
+            ),
           ),
         ]),
       ),
@@ -527,12 +540,6 @@ class _SettingsPageState extends State<SettingsPage> {
           onTap: () => _clearAppStorage(context),
         ),
       ],
-      PlainButton(
-        onPressed: () =>
-            launchURLWithConfirmation('https://flutter.dev/', context: context),
-        child: title('${S.current.Made_With_Flutter} Flutter'),
-      ),
-      SB.h120,
     ];
     // One-shot entrance: fade+rise per row/header, capped inside
     // HiemalStagger (18ms steps, max 8), instant under reduce-motion.
