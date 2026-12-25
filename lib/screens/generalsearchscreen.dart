@@ -548,12 +548,10 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
   }
 
   void startAnimation() {
-    Future.delayed(Duration(milliseconds: 100)).then((value) => {
-          if (mounted)
-            setState(() {
-              opacity = 1;
-            })
-        });
+    // Next frame, so the results mount transparent and then fade in.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => opacity = 1);
+    });
   }
 
   void generateAllSectionList() {
@@ -982,7 +980,8 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
             .copyWith(color: HiemalPalette.of(context).drift),
         child: _build,
       ),
-      duration: Duration(milliseconds: 500),
+      duration: HiemalMotion.standard,
+      curve: HiemalMotion.air,
     );
   }
 

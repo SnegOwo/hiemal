@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/main.dart';
 import 'package:hiemal/widgets/avatarwidget.dart';
@@ -88,7 +89,11 @@ class _UserChartState extends State<UserChart> {
       initColorData();
       _timer = Timer.periodic(Duration(seconds: 2), (timer) {
         final length = widget.data?.length ?? 0;
-        if (mounted && !stopTimer && length > 0) {
+        if (mounted &&
+            !stopTimer &&
+            length > 0 &&
+            !HiemalMotion.reduceMotion(context) &&
+            TickerMode.valuesOf(context).enabled) {
           setState(() {
             index = (index + 1) % length;
           });
