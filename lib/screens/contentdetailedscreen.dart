@@ -114,7 +114,9 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
   // both on continuous frost. Nothing here is collapse-driven, so no
   // scroll-offset rect can lag behind the content it must cover.
   static const _phoneToolbarHeight = kToolbarHeight;
-  static const _phoneArtReveal = 96.0;
+  static const _phoneArtReveal = 28.0;
+  // The artwork runs on behind the top of the poster and title.
+  static const _phoneArtHeight = 160.0;
   // 192 poster + 12 top pad + 12 bottom pad inside the sheet.
   static const _phoneSheetBaseHeight = 216.0;
   bool isCacheRefreshed = false;
@@ -207,7 +209,7 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
   void _syncHeaderCollapse() {
     final position = _autoScrollController?.position;
     if (position == null || !position.hasContentDimensions) return;
-    final f = (position.pixels / _phoneArtReveal).clamp(0.0, 1.0);
+    final f = (position.pixels / _phoneArtHeight).clamp(0.0, 1.0);
     // Quantised to 50 steps so a scroll frame rebuilds the (cheap, cached)
     // artwork opacity at most 50 times across the whole collapse.
     final q = (f * 50).round() / 50;
@@ -1365,9 +1367,9 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
         ]);
   }
 
-  /// Poster sheet in normal flow below the toolbar: artwork reveal on top,
-  /// then a frost sheet holding the whole poster (bottom pad 12) so its
-  /// bottom edge stays above the tab sliver that follows this header.
+  /// Poster header in normal flow below the toolbar: the artwork sits behind
+  /// the top of the poster and dissolves into frost, and the poster (bottom
+  /// pad 12) stays above the tab sliver that follows this header.
   Widget _phoneHeaderSliver(Widget metadataBlock, double sheetHeight) {
     final palette = HiemalPalette.of(context);
     return SliverToBoxAdapter(
@@ -1378,24 +1380,25 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
             left: 0,
             right: 0,
             top: 0,
-            bottom: sheetHeight - HiemalShape.radiusCard,
+            height: _phoneArtHeight,
             child: Stack(
               fit: StackFit.expand,
               children: [
-                _phoneHeaderArt,
-                // Dissolve the artwork into the frost sheet at its bottom
-                // edge instead of cutting it off with a hard line.
+                // The blurred copy would bleed past the fade otherwise.
+                ClipRect(child: _phoneHeaderArt),
+                // Both edges dissolve, and the title's area stays frosted
+                // enough to read over any poster.
                 IgnorePointer(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        stops: const [0.0, 0.55, 0.78, 1.0],
+                        stops: const [0.0, 0.14, 0.4, 1.0],
                         colors: [
-                          Colors.transparent,
-                          Colors.transparent,
                           palette.frost,
+                          palette.frost.withValues(alpha: .2),
+                          palette.frost.withValues(alpha: .6),
                           palette.frost,
                         ],
                       ),
@@ -1403,20 +1406,6 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
                   ),
                 ),
               ],
-            ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: sheetHeight,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: palette.frost,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(HiemalShape.radiusCard),
-                ),
-              ),
             ),
           ),
           Positioned(
@@ -1723,7 +1712,8 @@ class _ContentDetailedScreenState extends State<ContentDetailedScreen>
               ],
             ),
           ),
-        SB.h20,
+        // The tab strip's fade already spaces the first section.
+        if (index != 0) SB.h20,
         HiemalFrostIn(
           play: _shownSections.add(section.title),
           child: section.child,

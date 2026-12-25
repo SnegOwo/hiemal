@@ -16,7 +16,9 @@ project.
 ### Changed
 
 - New sign-in screen with proper buttons and no provider logo.
-- Episode progress fills smoothly, and +1 has haptic feedback.
+- Episode progress fills smoothly.
+- The detail header drops its empty band; the artwork now sits behind the
+  poster.
 - Search results fade in faster.
 
 ### Fixed
