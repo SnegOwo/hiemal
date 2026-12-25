@@ -24,7 +24,7 @@ import 'package:hiemal/widgets/hiemal/fade_strip.dart';
 import 'package:hiemal/widgets/custombutton.dart';
 import 'package:hiemal/widgets/hiemal/setting_tile.dart';
 import 'package:hiemal/widgets/hiemal/stagger.dart';
-import 'package:hiemal/widgets/hiemal/blizzard_badge.dart';
+import 'package:hiemal/widgets/hiemal/hanabi.dart';
 import 'package:hiemal/widgets/hiemal/frost_pane.dart';
 import 'package:hiemal/widgets/hiemal/star_prompt.dart';
 import 'package:hiemal/main.dart';
@@ -610,7 +610,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 children: [
                   const FittedBox(
                     fit: BoxFit.scaleDown,
-                    child: BlizzardBadge(size: 18),
+                    child: HanabiBadge(size: 18),
                   ),
                   const SizedBox(height: 4),
                   FittedBox(

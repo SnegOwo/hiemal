@@ -6,7 +6,7 @@ import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/update/update_check.dart';
 import 'package:hiemal/widgets/avatarwidget.dart';
 import 'package:hiemal/widgets/hiemal/frost_horse_background.dart';
-import 'package:hiemal/widgets/hiemal/blizzard_badge.dart';
+import 'package:hiemal/widgets/hiemal/hanabi.dart';
 import 'package:dio/dio.dart';
 import 'dart:math' as math;
 
@@ -209,7 +209,7 @@ class _AboutPageState extends State<AboutPage> {
                         letterSpacing: -1.5,
                         color: p.glacier))),
             const SizedBox(height: 4),
-            const BlizzardBadge(size: 14),
+            const HanabiBadge(size: 14),
             const SizedBox(height: 6),
             Text('hiemal | ${_info?.version ?? appVersion}',
                 textAlign: TextAlign.center,

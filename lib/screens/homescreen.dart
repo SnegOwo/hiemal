@@ -29,6 +29,7 @@ import 'package:hiemal/widgets/hiemal/frost_dialog.dart';
 import 'package:hiemal/widgets/home_tab_stack.dart';
 import 'package:hiemal/widgets/home/anime_calendar.dart';
 import 'package:hiemal/widgets/home/bookmarks_widget.dart';
+import 'package:hiemal/widgets/hiemal/hanabi.dart';
 import 'package:hiemal/widgets/home/feature_first.dart';
 import 'package:hiemal/widgets/rail_profile_icon.dart';
 import 'package:hiemal/widgets/will_pop_widget.dart';
@@ -198,6 +199,7 @@ class _HomeScreenState extends State<HomeScreen> {
           widget.uri == null &&
           widget.notifNode == null &&
           widget.loadWidget == null) {
+        maybeCelebrateNewYear(context);
         maybeSuggestPotato(context);
       }
     });
