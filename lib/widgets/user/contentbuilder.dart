@@ -344,7 +344,7 @@ class _UserContentBuilderState extends State<UserContentBuilder>
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (widget.planned) _pickButton(),
+                  widget.planned ? _pickButton() : _scoreButton(),
                   _posterModeButton(),
                   _sortDisplayRefresh(),
                 ],
@@ -468,6 +468,48 @@ class _UserContentBuilderState extends State<UserContentBuilder>
           ),
         ),
       );
+
+  /// The scores this list was given, one tap away.
+  Widget _scoreButton() {
+    final palette = HiemalPalette.of(context);
+    final option = myScoreFilter;
+    final chosen =
+        _sortFilterDisplay!.filterOutputs[option.apiFieldName]?.value;
+    return PopupMenuButton<String>(
+      tooltip: 'By score',
+      padding: EdgeInsets.zero,
+      initialValue: chosen ?? '',
+      onSelected: (value) {
+        HiemalHaptics.select();
+        final next = _sortFilterDisplay!.clone();
+        value.isEmpty
+            ? next.filterOutputs.remove(option.apiFieldName)
+            : next.filterOutputs[option.apiFieldName!] = (option..value = value);
+        _changeDropDownValue(next);
+      },
+      itemBuilder: (_) => [
+        const PopupMenuItem(value: '', child: Text('Every score')),
+        for (final value in option.values!)
+          PopupMenuItem(value: value, child: Text(value)),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 5),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(chosen == null ? Icons.star_outline_rounded : Icons.star_rounded,
+              size: 18, color: chosen == null ? null : palette.glacier),
+          if (chosen != null) ...[
+            const SizedBox(width: 2),
+            Text(chosen == option.values!.last ? '-' : chosen,
+                style: TextStyle(
+                    fontFamily: 'Geist',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: palette.glacier)),
+          ],
+        ]),
+      ),
+    );
+  }
 
   InkWell _posterModeButton() {
     final palette = HiemalPalette.of(context);
