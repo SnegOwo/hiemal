@@ -9,6 +9,7 @@ import 'package:hiemal/constant.dart'
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/util/share_image.dart';
 import 'package:hiemal/util/year_recap.dart';
+import 'package:hiemal/widgets/hiemal/dither.dart';
 import 'package:hiemal/widgets/hiemal/hanabi.dart';
 import 'package:hiemal/widgets/hiemal/poster_flock.dart';
 import 'package:hiemal/widgets/hiemal/pressable.dart';
@@ -57,6 +58,9 @@ class _YearRecapScreenState extends State<YearRecapScreen>
   bool _busy = false;
   bool _held = false;
   bool _landed = false;
+
+  /// The room behind changes twelve times a second. It is a small old screen.
+  final _room = ValueNotifier<int>(0);
   Size _size = Size.zero;
   EdgeInsets _inset = EdgeInsets.zero;
 
@@ -138,6 +142,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
       enter.dispose();
     }
     _flock.dispose();
+    _room.dispose();
     _images.dispose();
     super.dispose();
   }
@@ -147,6 +152,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
     final step = min((now - _last).inMicroseconds / 1e6, .5);
     _last = now;
     _flock.tick(step, held: _held);
+    _room.value = (_flock.time * 12).floor();
     if (!_landed && _pages[_page] == _Page.podium && _flock.flown > .8) {
       _landed = true;
       HiemalHaptics.big();
@@ -387,6 +393,16 @@ class _YearRecapScreenState extends State<YearRecapScreen>
               }
             },
             child: Stack(fit: StackFit.expand, children: [
+              AnimatedSwitcher(
+                duration: still ? Duration.zero : HiemalMotion.burst,
+                child: RepaintBoundary(
+                  key: ValueKey(_roomOf(page)),
+                  child: CustomPaint(
+                    size: Size.infinite,
+                    painter: _RoomPainter(_room, _roomOf(page), p.snowbank),
+                  ),
+                ),
+              ),
               RepaintBoundary(
                 child: CustomPaint(
                   painter: _ScenePainter(
@@ -446,6 +462,12 @@ class _YearRecapScreenState extends State<YearRecapScreen>
       }),
     );
   }
+
+  static DitherRoom _roomOf(_Page page) => switch (page) {
+        _Page.podium => DitherRoom.spotlight,
+        _Page.crystal => DitherRoom.halo,
+        _ => DitherRoom.night,
+      };
 
   Widget _bar(HiemalPalette p) => Padding(
         padding: const EdgeInsets.fromLTRB(20, 6, 8, 0),
@@ -894,6 +916,23 @@ class _YearRecapScreenState extends State<YearRecapScreen>
   }
 }
 
+class _RoomPainter extends CustomPainter {
+  _RoomPainter(this.frame, this.room, this.color) : super(repaint: frame);
+
+  final ValueNotifier<int> frame;
+  final DitherRoom room;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) => paintDither(canvas, size,
+      color: Color.lerp(color, Colors.white, .16)!,
+      light: (x, y) => room.at(x, y, frame.value / 12));
+
+  @override
+  bool shouldRepaint(_RoomPainter old) =>
+      old.room != room || old.color != color;
+}
+
 class _ScenePainter extends CustomPainter {
   _ScenePainter({
     required this.flock,
@@ -1064,6 +1103,11 @@ class YearRecapCard extends StatelessWidget {
         height: 640,
         color: p.frost,
         child: Stack(children: [
+          Positioned.fill(
+            child: CustomPaint(
+                painter: _RoomPainter(
+                    ValueNotifier(0), DitherRoom.halo, p.snowbank)),
+          ),
           Positioned(
             left: 0,
             right: 0,
