@@ -86,6 +86,23 @@ void main() {
     'Makoto Edamura',
     'Frieren',
     'Mai Sakurajima',
+    'Rem',
+    'Saitama',
+    'Thorfinn Karlsefni',
+    'Anya Forger',
+    'Kaguya Shinomiya',
+    'Spike Spiegel',
+    'Violet Evergarden',
+    'Light Yagami',
+    'Naruto Uzumaki',
+    'Luffy Monkey D.',
+    'Edward Elric',
+    'Lawliet, L',
+    'Rintarou Okabe',
+    'Megumin',
+    'Satoru Gojou',
+    'Hitori Gotou',
+    'Levi',
   ]) {
     testWidgets('$name answers, and is $name again after', (tester) async {
       await app(tester, CharacterName(name, style: style));
@@ -99,6 +116,21 @@ void main() {
       expect(find.bySemanticsLabel(name), findsOneWidget);
     });
   }
+
+  testWidgets('Subaru remembers how many times', (tester) async {
+    const name = 'Subaru Natsuki';
+    await app(tester, const CharacterName(name, style: style));
+    expect(find.textContaining('attempt'), findsNothing);
+    await tester.tap(find.byType(GestureDetector));
+    await tester.pumpAndSettle();
+    expect(find.text('attempt 2'), findsOneWidget);
+
+    // Another day, another page: he does not start again from one.
+    await app(tester, const SizedBox());
+    await app(tester, const CharacterName(name, style: style));
+    await tester.pump();
+    expect(find.text('attempt 2'), findsOneWidget);
+  });
 
   testWidgets('and stays plain with reduced motion', (tester) async {
     await app(tester, const CharacterName('Denji', style: style), still: true);
