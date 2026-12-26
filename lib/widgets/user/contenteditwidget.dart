@@ -1,5 +1,6 @@
 import 'dart:ui';
 
+import 'package:hiemal/api/account_provider.dart';
 import 'package:hiemal/api/hiemalapi.dart';
 import 'package:hiemal/api/malapi.dart';
 import 'package:hiemal/api/maluser.dart';
@@ -1329,7 +1330,8 @@ class _ContentEditWidgetState extends State<ContentEditWidget>
             100.0,
             CrossAxisAlignment.start,
             EdgeInsets.only(left: 20, bottom: 8)),
-        Padding(
+        if (_malKeepsMore)
+          Padding(
             padding: EdgeInsets.symmetric(vertical: 10),
             child: field(
                 S.current.Tags,
@@ -1442,7 +1444,8 @@ class _ContentEditWidgetState extends State<ContentEditWidget>
               ),
             ),
           ),
-          field(
+          if (_malKeepsMore)
+            field(
               S.current.Priority,
               _modifyWidget(
                   modifyPriority,
@@ -1469,6 +1472,12 @@ class _ContentEditWidgetState extends State<ContentEditWidget>
               S.current.Priority_level_qn)
         ],
       );
+
+  /// AniList has no tags, priority or rewatch value. Asking for them and then
+  /// forgetting the answer would be a lie.
+  bool get _malKeepsMore =>
+      user.provider == AccountProvider.mal ||
+      (user.hasBothAccounts && user.syncBothAccounts);
 
   Widget get rewatchWidget => Wrap(
         alignment: WrapAlignment.spaceAround,
@@ -1548,7 +1557,8 @@ class _ContentEditWidgetState extends State<ContentEditWidget>
               },
             ),
           ),
-          field(
+          if (_malKeepsMore)
+            field(
             (widget.category.equals('anime')
                     ? S.current.Rewatch
                     : S.current.Reread) +
