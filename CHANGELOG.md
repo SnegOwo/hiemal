@@ -15,9 +15,12 @@ The New Year one. Things to make, and things to show people.
   profile. Your posters circle the year, form the number you finished, stack up
   by score, and freeze into a snow crystal on a card you can share. The podium
   is yours to change. Touch the posters.
-- **It sounded like this.** After the podium, the official music video of a show
-  you loved, if there is one, in YouTube's player. YouTube is contacted when you
-  reach the podium; the button on the first page turns that off.
+- **It sounded like this.** Your year is a song, made on your phone from your
+  list. Every anime is a note, and the ones you loved go higher. It starts by
+  itself, unless you are already listening to something. The first page has a
+  button to turn it off.
+- **Your card in 3D.** Tilt it, or tap one of four ways to hold it. It is saved
+  and shared the way you leave it.
 - **Your 3x3.** Nine favourites in a grid, filled from your scores. Drag to
   swap, tap to change, shuffle, share.
 - **Pick for me.** The dice on your plan-to-watch list. It spins, it stops, you

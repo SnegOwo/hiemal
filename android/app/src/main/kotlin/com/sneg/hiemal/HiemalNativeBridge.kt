@@ -38,6 +38,7 @@ class HiemalNativeBridge(
     private val io = Executors.newSingleThreadExecutor()
     private val channel = MethodChannel(messenger, CHANNEL)
     private val updates = MethodChannel(messenger, UPDATE_CHANNEL)
+    private var music: YearMusic? = null
 
     init {
         HiemalUpdater.onStatus = { status ->
@@ -170,6 +171,38 @@ class HiemalNativeBridge(
                             main.post { result.error("widget_failed", e.message, null) }
                         }
                     }
+                }
+                "loadMusic" -> {
+                    music?.stop()
+                    music = null
+                    val file = File(call.argument<String>("file")!!)
+                    val rate = call.argument<Int>("rate")!!
+                    io.execute {
+                        try {
+                            val sound = file.readBytes()
+                            main.post {
+                                music = YearMusic(appContext, sound, rate)
+                                result.success(null)
+                            }
+                        } catch (e: Exception) {
+                            main.post { result.error("music_failed", e.message, null) }
+                        }
+                    }
+                }
+                "playMusic" -> result.success(music?.play(call.argument<Boolean>("force") == true) == true)
+                "stopMusic" -> {
+                    music?.stop()
+                    result.success(null)
+                }
+                "wholeSong" -> {
+                    music?.whole(call.argument<Boolean>("on") == true)
+                    result.success(null)
+                }
+                "songAt" -> result.success(music?.at() ?: -1.0)
+                "releaseMusic" -> {
+                    music?.stop()
+                    music = null
+                    result.success(null)
                 }
                 "getFavouriteWidget" ->
                     result.success(HiemalWidgetStore.favourite(appContext)?.toString())

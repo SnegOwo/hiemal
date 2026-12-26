@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/main.dart';
 import 'package:hiemal/screens/year_recap_screen.dart';
 import 'package:hiemal/user/user.dart';
+import 'package:hiemal/util/year_music.dart';
 import 'package:hiemal/util/year_recap.dart';
 import 'package:hiemal_commons/hiemal_commons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -142,6 +144,7 @@ void main() {
         'anime.',
         'mostly 10s.',
         'the podium.',
+        'it sounded\nlike this.',
         "you saw something\nthey didn't.",
         'all of it, frozen.',
         'share',
@@ -197,64 +200,33 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('^1\\. .*number 5')), findsOneWidget);
   });
 
-  for (final size in const [Size(320, 568), Size(412, 915)]) {
-    testWidgets('the opening is only there with a video, and leaves with it',
-        (tester) async {
-      await S.load(const Locale('en'));
-      user = User.fromJson({});
-      SharedPreferences.setMockInitialValues({});
-      tester.view.physicalSize = size;
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      Future<void> next() async {
-        await tester.tapAt(Offset(size.width * .8, size.height * .2));
-        for (var i = 0; i < 12; i++) {
-          await tester.pump(const Duration(milliseconds: 250));
-        }
-      }
-
-      const video = Key('the video');
-      await tester.pumpWidget(MaterialApp(
-          home: YearRecapScreen(
-        recap: YearRecap.from(_aYear(), 2026)!,
-        name: 'SnegOwo',
-        // Nobody on the podium has one; the next favourite does.
-        videos: (id) async => ExternalAnimeVideo(musicVideos: [
-          if (id == 1)
-            MusicVideos(
-                title: 'ED 1', video: Trailer(youtubeId: 'aaaaaaaaaaa')),
-          if (id == 1)
-            MusicVideos(
-                title: 'OP 1', video: Trailer(youtubeId: 'bbbbbbbbbbb')),
-        ]),
-        player: (id) => Text(id, key: video),
-      )));
-      for (var i = 0; i < 4; i++) {
-        await tester.pump(const Duration(milliseconds: 500));
-      }
-      expect(find.byKey(video), findsNothing);
-      for (var i = 0; i < 4; i++) {
-        await next();
-      }
-      expect(find.text('it sounded\nlike this.'), findsOneWidget);
-      expect(
-          find.text('A rather long title for show number 1'), findsOneWidget);
-      expect(tester.widget<Text>(find.byKey(video)).data, 'bbbbbbbbbbb');
-      expect(tester.takeException(), isNull);
-      await next();
-      expect(find.text("you saw something\nthey didn't."), findsOneWidget);
-      expect(find.byKey(video), findsNothing);
-    });
-  }
-
-  testWidgets('music switched off on the first page stays off', (tester) async {
+  testWidgets('its song starts by itself, grows, and can be switched off',
+      (tester) async {
     await S.load(const Locale('en'));
     user = User.fromJson({});
     SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    var asked = 0;
+    // A year no other test has started composing.
+    final year = YearRecap.from(
+        [..._aYear(), _done(77, finished: DateTime(2026, 8, 8), score: 6)],
+        2026)!;
+    const channel = MethodChannel('com.sneg.hiemal/native');
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
+        (call) async {
+      calls.add(call.method == 'wholeSong'
+          ? 'whole ${call.arguments['on']}'
+          : call.method);
+      return switch (call.method) {
+        'playMusic' => true,
+        'songAt' => 1.5,
+        _ => null,
+      };
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null));
     Future<void> wait() async {
       for (var i = 0; i < 12; i++) {
         await tester.pump(const Duration(milliseconds: 250));
@@ -264,33 +236,88 @@ void main() {
     Future<void> open() async {
       await tester.pumpWidget(MaterialApp(
           key: UniqueKey(),
-          home: YearRecapScreen(
-            recap: YearRecap.from(_aYear(), 2026)!,
-            name: 'SnegOwo',
-            videos: (id) async {
-              asked++;
-              return ExternalAnimeVideo(musicVideos: [
-                MusicVideos(
-                    title: 'OP 1', video: Trailer(youtubeId: 'bbbbbbbbbbb'))
-              ]);
-            },
-            player: (id) => const Text('player'),
-          )));
+          home: YearRecapScreen(recap: year, name: 'SnegOwo')));
+      // The song was made outside of the test's own time.
+      for (var i = 0; i < 5; i++) {
+        await tester.pump();
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)));
+      }
       await wait();
     }
 
+    // The door on the profile has done this by now.
+    await tester.runAsync(() => YearMusic.fileOf(YearMusic.songOf(year)));
     await open();
-    await tester.tap(find.text('music from YouTube: on'));
-    await wait();
-    asked = 0;
-    await open();
-    expect(find.text('music from YouTube: off'), findsOneWidget);
+    expect(calls, ['loadMusic', 'whole false', 'playMusic']);
     for (var i = 0; i < 4; i++) {
       await tester.tapAt(const Offset(256, 113));
       await wait();
-      expect(find.text('player'), findsNothing);
     }
-    expect(find.text("you saw something\nthey didn't."), findsOneWidget);
-    expect(asked, 0);
+    expect(find.text('it sounded\nlike this.'), findsOneWidget);
+    expect(calls, containsAllInOrder(['playMusic', 'whole true', 'songAt']));
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    expect(calls.last, 'releaseMusic');
+
+    calls.clear();
+    await open();
+    await tester.tap(find.text('sound: on'));
+    await wait();
+    expect(calls.last, 'stopMusic');
+    await tester.pumpWidget(const SizedBox());
+    calls.clear();
+    await open();
+    expect(find.text('sound: off'), findsOneWidget);
+    expect(calls, isEmpty);
+  });
+
+  testWidgets('the card stays as it was tilted, or straightens itself',
+      (tester) async {
+    await S.load(const Locale('en'));
+    user = User.fromJson({});
+    SharedPreferences.setMockInitialValues({'recap_music': false});
+    tester.view.physicalSize = const Size(400, 860);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Future<void> wait() async {
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+    }
+
+    await tester.pumpWidget(MaterialApp(
+        home: YearRecapScreen(
+            recap: YearRecap.from(_aYear(), 2026)!, name: 'SnegOwo')));
+    await wait();
+    for (var i = 0; i < 7; i++) {
+      await tester.tapAt(const Offset(330, 170));
+      await wait();
+    }
+    // How far it is turned to the side.
+    double turned() => tester
+        .widget<Transform>(find
+            .ancestor(
+                of: find.byType(YearRecapCard),
+                matching: find.byType(Transform))
+            .first)
+        .transform
+        .entry(2, 0)
+        .abs();
+    await tester.dragFrom(const Offset(200, 400), const Offset(150, 0));
+    await wait();
+    expect(turned(), greaterThan(.3));
+    await tester.dragFrom(const Offset(200, 400), const Offset(-140, 0));
+    await wait();
+    expect(turned(), lessThan(.12));
+    // Or without a finger on it.
+    await tester.tap(find.bySemanticsLabel('hold it left'));
+    await wait();
+    expect(turned(), greaterThan(.3));
+    await tester.tap(find.bySemanticsLabel('hold it front'));
+    await wait();
+    expect(turned(), lessThan(.12));
+    expect(find.byType(YearRecapCard), findsOneWidget);
   });
 }
