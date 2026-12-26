@@ -109,6 +109,7 @@ flutter:
   assets:
     - assets/serverConfig.json
     - assets/music/
+    - assets/sounds/
     - assets/images/cherry.jpg
     - assets/images/summer.jpg
     - assets/images/winter.png

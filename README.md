@@ -100,7 +100,7 @@ Known limits (open issue/pr or contact me contact@sneg.dev, if you know how to f
 **HANABI**. it means fireworks. this one is for showing people:
 
 - your year in anime, made of your own posters. touch them
-- your year has a song, and your posters play it on the beat
+- your year has a song, and your posters play it on the beat. so can you
 - tilt your card and share it like that, in 3D
 - your 3x3, and a dice for when you can't choose
 - a star on your list: only see your 10s, or what you never scored

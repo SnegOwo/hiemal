@@ -105,7 +105,61 @@ void main() {
       // Started this year, so finished this year whatever the day.
       _done(80, started: DateTime(2026, 4, 4), finished: day),
     ], 2026)!;
-    expect(recap.titles.map((t) => t.id), [1, 5, 2, 3, 4, 80]);
+    expect(recap.titles.map((t) => t.id), [1, 5, 80, 2, 3, 4]);
+  });
+
+  test('what the list was told counts where the dates are missing', () {
+    final recap = YearRecap.from(
+        [
+          ..._aYear(),
+          for (final id in [90, 91, 92]) _done(id),
+        ],
+        2026,
+        added: {
+          90: DateTime(2026, 2, 2),
+          91: DateTime(2025, 6, 6),
+          // Finished in another year, whenever it was put on the list.
+          6: DateTime(2026, 1, 1),
+        })!;
+    expect(recap.titles.map((t) => t.id), [1, 90, 5, 2, 3, 4]);
+    expect(recap.unsure.map((t) => t.id), [91, 92]);
+    final more = recap.including({92})!;
+    expect(more.titles.map((t) => t.id), [1, 90, 5, 2, 3, 4, 92]);
+    // Still there, to take it back.
+    expect(more.unsure.map((t) => t.id), containsAll([91, 92]));
+    expect(more.including({})!.titles.length, 6);
+  });
+
+  testWidgets('what is missing can be added, and the page counts again',
+      (tester) async {
+    await S.load(const Locale('en'));
+    user = User.fromJson({});
+    SharedPreferences.setMockInitialValues({'recap_music': false});
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Future<void> wait() async {
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+    }
+
+    await tester.pumpWidget(MaterialApp(
+        home: YearRecapScreen(
+            recap: YearRecap.from([..._aYear(), _done(90)], 2026)!,
+            name: 'SnegOwo',
+            page: 1)));
+    await wait();
+    expect(find.bySemanticsLabel(RegExp(r'^5\b')), findsOneWidget);
+    await tester.tap(find.text('something missing?'));
+    await wait();
+    await tester.tap(find.bySemanticsLabel(RegExp(r'number 90$')));
+    await wait();
+    await tester.tap(find.text('add 1'));
+    await wait();
+    expect(find.bySemanticsLabel(RegExp(r'^6\b')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    expect(await YearRecap.picked(2026), {90});
   });
 
   for (final (size, scale) in [
@@ -212,6 +266,7 @@ void main() {
     final calls = <String>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
         (call) async {
+      if (call.method.contains('Sound')) return null;
       calls.add(call.method == 'wholeSong'
           ? 'whole ${call.arguments['on']}'
           : call.method);

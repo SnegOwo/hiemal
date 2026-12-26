@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:hiemal/constant.dart'
     show hiemalColorScheme, hiemalThemeData, launchURLWithConfirmation;
 import 'package:hiemal/theme/design_system.dart';
+import 'package:hiemal/screens/year_game_screen.dart';
 import 'package:hiemal/util/share_image.dart';
 import 'package:hiemal/util/year_music.dart';
 import 'package:hiemal/util/year_recap.dart';
@@ -35,10 +36,12 @@ enum _Page { cover, number, scores, podium, song, disagreement, crystal, card }
 /// shape to shape. Tap to go on, tap the left edge to go back, drag to look
 /// around. Always dark, like a cinema.
 class YearRecapScreen extends StatefulWidget {
-  const YearRecapScreen({super.key, required this.recap, required this.name});
+  const YearRecapScreen(
+      {super.key, required this.recap, required this.name, this.page = 0});
 
   final YearRecap recap;
   final String name;
+  final int page;
 
   @override
   State<YearRecapScreen> createState() => _YearRecapScreenState();
@@ -63,7 +66,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
   /// While a picture is taken: signed, and without the hints.
   bool _posing = false;
   Duration _last = Duration.zero;
-  int _page = 0;
+  late int _page = widget.page;
   bool _busy = false;
   bool _held = false;
   bool _landed = false;
@@ -102,6 +105,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _keptPodium();
+    _native.invokeMethod<void>('loadSounds', {'assets': _bangs}).ignore();
     _startMusic();
   }
 
@@ -115,6 +119,11 @@ class _YearRecapScreenState extends State<YearRecapScreen>
   }
 
   static const _native = MethodChannel('com.sneg.hiemal/native');
+  static const _bangs = [
+    'assets/sounds/firework_1.ogg',
+    'assets/sounds/firework_2.ogg',
+    'assets/sounds/firework_3.ogg',
+  ];
   bool _music = true;
   bool _loaded = false;
   Map<YearMood, YearTune> _tunes = const {};
@@ -302,6 +311,16 @@ class _YearRecapScreenState extends State<YearRecapScreen>
       _Page.crystal => .97,
       _ => 2.0,
     };
+    if (_music && _pages[_page] == _Page.podium) {
+      final since = _flock.since;
+      for (final (i, (_, _, start, reach)) in _ScenePainter.shots.indexed) {
+        if (start > since || start <= since - step) continue;
+        _native.invokeMethod<void>('playSound', {
+          'asset': _bangs[i % _bangs.length],
+          'volume': .35 + reach,
+        }).ignore();
+      }
+    }
     if (!_landed && _flock.flown > lands) {
       _landed = true;
       HiemalHaptics.big();
@@ -932,7 +951,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
   }
 
   Widget _finished(HiemalPalette p) => Stack(children: [
-        _words(low: true, height: _h * .22, [
+        _words(low: true, height: _h * .27, [
           _rise(
               Semantics(
                   label: '${_year.titles.length}',
@@ -945,8 +964,56 @@ class _YearRecapScreenState extends State<YearRecapScreen>
                   '${_time(_year.hours)} of your life.',
                   p),
               .55),
+          if (_year.unsure.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            _hint(_rise(
+                HiemalPressable(
+                  borderRadius: HiemalShape.pill,
+                  onTap: _addMissing,
+                  child: Container(
+                    height: 48,
+                    padding: const EdgeInsets.symmetric(horizontal: 18),
+                    decoration: BoxDecoration(
+                        borderRadius: HiemalShape.pill,
+                        border: Border.all(color: p.rimeStrong)),
+                    child: Center(
+                        widthFactor: 1,
+                        child: _text('something missing?', p, size: 15)),
+                  ),
+                ),
+                .8)),
+          ],
         ]),
       ]);
+
+  /// Some are finished without a date. Only one person knows about those.
+  Future<void> _addMissing() async {
+    final before = await YearRecap.picked(_year.year);
+    if (!mounted) return;
+    final picked = await showModalBottomSheet<Set<int>>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: HiemalPalette.dark.drift,
+      builder: (context) =>
+          _MissingSheet(year: _year.year, titles: _year.unsure, picked: before),
+    );
+    if (picked == null || !mounted) return;
+    await YearRecap.pick(_year.year, picked);
+    final next = _year.including(picked);
+    if (next == null || !mounted) return;
+    // Everything is worked out anew, and this page counts again.
+    Navigator.of(context).pushReplacement(
+      PageRouteBuilder<YearRecap>(
+        transitionDuration: HiemalMotion.standard,
+        pageBuilder: (_, __, ___) =>
+            YearRecapScreen(recap: next, name: widget.name, page: _page),
+        transitionsBuilder: (_, animation, __, child) =>
+            FadeTransition(opacity: animation, child: child),
+      ),
+      result: next,
+    );
+  }
 
   Widget _given(HiemalPalette p) {
     final tens = _year.withScore(10);
@@ -1159,13 +1226,31 @@ class _YearRecapScreenState extends State<YearRecapScreen>
     return _titleOf(last.poster);
   }
 
+  Future<void> _play() async {
+    _inTime?.cancel();
+    _inTime = null;
+    await Navigator.of(context).push(PageRouteBuilder<void>(
+      transitionDuration: HiemalMotion.tabSwitch,
+      pageBuilder: (_, __, ___) => YearGameScreen(
+        recap: _year,
+        images: _images,
+        bpm: _tune?.bpm ?? 100,
+        chorus: _tune?.chorus ?? 0,
+        music: _music && _loaded,
+      ),
+      transitionsBuilder: (_, animation, __, child) =>
+          FadeTransition(opacity: animation, child: child),
+    ));
+    if (mounted) await _conduct();
+  }
+
   Widget _sound(HiemalPalette p) {
     final tune = _tune;
     return Stack(children: [
       _words([
         _rise(_title('it sounded\nlike ${_mood.name}.', p, size: 44), .05),
       ]),
-      _words(low: true, height: _h * .12, [
+      _words(low: true, height: _h * .2, [
         _rise(
             AnimatedBuilder(
               animation: _flock,
@@ -1189,6 +1274,33 @@ class _YearRecapScreenState extends State<YearRecapScreen>
               ),
               .4),
         ],
+        const SizedBox(height: 14),
+        _hint(_rise(
+            HiemalPressable(
+              borderRadius: HiemalShape.pill,
+              onTap: _play,
+              child: Container(
+                height: 54,
+                padding: const EdgeInsets.symmetric(horizontal: 26),
+                decoration: BoxDecoration(
+                    color: p.glacier, borderRadius: HiemalShape.pill),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.play_arrow_rounded, color: p.frost, size: 24),
+                  const SizedBox(width: 8),
+                  Flexible(
+                      child: Text('play your year',
+                          maxLines: 1,
+                          overflow: TextOverflow.fade,
+                          softWrap: false,
+                          style: TextStyle(
+                              fontFamily: 'Geist',
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: p.frost))),
+                ]),
+              ),
+            ),
+            .6)),
       ]),
     ]);
   }
@@ -1502,14 +1614,15 @@ class _ScenePainter extends CustomPainter {
   }
 
   /// For whoever just won.
+  static const shots = [
+    (-.3, -.34, 1.55, .3),
+    (.32, -.26, 1.8, .26),
+    (.02, -.52, 2.1, .36),
+    (-.36, -.1, 2.7, .22),
+    (.36, -.46, 3.0, .28),
+  ];
+
   void _fireworks(Canvas canvas, Size size) {
-    const shots = [
-      (-.3, -.34, 1.55, .3),
-      (.32, -.26, 1.8, .26),
-      (.02, -.52, 2.1, .36),
-      (-.36, -.1, 2.7, .22),
-      (.36, -.46, 3.0, .28),
-    ];
     for (final (x, y, start, reach) in shots) {
       paintHanabi(canvas,
           from: Offset(centre.dx, size.height),
@@ -1770,12 +1883,142 @@ class _Poster extends StatelessWidget {
   }
 }
 
+/// Everything finished without a date, to tap what was watched this year.
+class _MissingSheet extends StatefulWidget {
+  const _MissingSheet(
+      {required this.year, required this.titles, required this.picked});
+
+  final int year;
+  final List<RecapTitle> titles;
+  final Set<int> picked;
+
+  @override
+  State<_MissingSheet> createState() => _MissingSheetState();
+}
+
+class _MissingSheetState extends State<_MissingSheet> {
+  late final _picked = {...widget.picked};
+
+  @override
+  Widget build(BuildContext context) {
+    const p = HiemalPalette.dark;
+    return Theme(
+      data: hiemalThemeData(hiemalColorScheme(Brightness.dark)),
+      child: ConstrainedBox(
+        constraints:
+            BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .8),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 22, 20, 0),
+            child: Text(
+              'nobody wrote down when you finished these. '
+              'tap the ones from ${widget.year}.',
+              style: TextStyle(
+                  fontFamily: 'Geist',
+                  fontSize: 16,
+                  height: 1.35,
+                  fontWeight: FontWeight.w600,
+                  color: p.glacier),
+            ),
+          ),
+          Flexible(
+            child: GridView.builder(
+              shrinkWrap: true,
+              padding: const EdgeInsets.all(20),
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                  maxCrossAxisExtent: 100,
+                  childAspectRatio: 2 / 3,
+                  crossAxisSpacing: 8,
+                  mainAxisSpacing: 8),
+              itemCount: widget.titles.length,
+              itemBuilder: (context, i) {
+                final title = widget.titles[i];
+                final on = _picked.contains(title.id);
+                return Semantics(
+                  selected: on,
+                  child: HiemalPressable(
+                    semanticLabel: title.title,
+                    onTap: () => setState(() =>
+                        on ? _picked.remove(title.id) : _picked.add(title.id)),
+                    child: Stack(fit: StackFit.expand, children: [
+                      AnimatedOpacity(
+                        duration: HiemalMotion.standard,
+                        opacity: on ? 1 : .45,
+                        child: _Poster(title.poster),
+                      ),
+                      if (on)
+                        Align(
+                          alignment: Alignment.bottomRight,
+                          child: Container(
+                            margin: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                                color: p.glacier, shape: BoxShape.circle),
+                            child: Icon(Icons.check_rounded,
+                                size: 20, color: p.frost),
+                          ),
+                        ),
+                    ]),
+                  ),
+                );
+              },
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+              child: HiemalPressable(
+                borderRadius: HiemalShape.pill,
+                onTap: () => Navigator.of(context).pop(_picked),
+                child: Container(
+                  height: 54,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                      color: p.glacier, borderRadius: HiemalShape.pill),
+                  child: Text(
+                    _picked.isEmpty ? 'none of them' : 'add ${_picked.length}',
+                    style: TextStyle(
+                        fontFamily: 'Geist',
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: p.frost),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 /// The way in, on the profile, around new year.
-class YearRecapDoor extends StatelessWidget {
+class YearRecapDoor extends StatefulWidget {
   const YearRecapDoor({super.key, required this.recap, required this.name});
 
   final YearRecap recap;
   final String name;
+
+  @override
+  State<YearRecapDoor> createState() => _YearRecapDoorState();
+}
+
+class _YearRecapDoorState extends State<YearRecapDoor> {
+  late YearRecap recap = widget.recap;
+
+  @override
+  void didUpdateWidget(YearRecapDoor old) {
+    super.didUpdateWidget(old);
+    if (old.recap != widget.recap) recap = widget.recap;
+  }
+
+  Future<void> _open() async {
+    final changed = await Navigator.of(context).push(
+        MaterialPageRoute<YearRecap>(
+            builder: (_) => YearRecapScreen(recap: recap, name: widget.name)));
+    if (changed != null && mounted) setState(() => recap = changed);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1784,8 +2027,7 @@ class YearRecapDoor extends StatelessWidget {
     return HiemalPressable(
       borderRadius: HiemalShape.card,
       semanticLabel: 'your ${recap.year}',
-      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => YearRecapScreen(recap: recap, name: name))),
+      onTap: _open,
       child: Container(
         height: 128,
         clipBehavior: Clip.antiAlias,

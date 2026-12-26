@@ -73,6 +73,23 @@ class YearMusic(private val context: Context, asset: String, chorusSeconds: Doub
         if (playing) fade()
     }
 
+    /** The song from [seconds] on, for who wants to play along. */
+    fun from(seconds: Double, started: () -> Unit) {
+        if (!playing) return started()
+        chorus.pause()
+        loud[chorus] = 0f
+        chorus.setVolume(0f, 0f)
+        chorus.setOnSeekCompleteListener {
+            chorus.setOnSeekCompleteListener(null)
+            whole = true
+            if (playing) fade()
+            started()
+        }
+        val at = (seconds.coerceAtLeast(0.0) * 1000).toLong()
+        if (Build.VERSION.SDK_INT >= 26) chorus.seekTo(at, MediaPlayer.SEEK_CLOSEST)
+        else chorus.seekTo(at.toInt())
+    }
+
     /** Seconds into the file that are heard right now, or -1. */
     fun at(): Double {
         if (!playing || !whole || !chorus.isPlaying) return -1.0

@@ -39,6 +39,7 @@ class HiemalNativeBridge(
     private val channel = MethodChannel(messenger, CHANNEL)
     private val updates = MethodChannel(messenger, UPDATE_CHANNEL)
     private var music: YearMusic? = null
+    private val sounds by lazy { ShortSounds(appContext) }
 
     init {
         HiemalUpdater.onStatus = { status ->
@@ -197,6 +198,18 @@ class HiemalNativeBridge(
                 }
                 "wholeSong" -> {
                     music?.whole(call.argument<Boolean>("on") == true)
+                    result.success(null)
+                }
+                "songFrom" -> {
+                    val at = call.argument<Double>("at")!!
+                    music?.from(at) { result.success(true) } ?: result.success(false)
+                }
+                "loadSounds" -> {
+                    call.argument<List<String>>("assets")!!.forEach(sounds::load)
+                    result.success(null)
+                }
+                "playSound" -> {
+                    sounds.play(call.argument<String>("asset")!!, call.argument<Double>("volume")!!.toFloat())
                     result.success(null)
                 }
                 "songAt" -> result.success(music?.at() ?: -1.0)
