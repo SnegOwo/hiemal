@@ -6,7 +6,8 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
-import 'package:hiemal/constant.dart' show hiemalColorScheme, hiemalThemeData;
+import 'package:hiemal/constant.dart'
+    show hiemalColorScheme, hiemalThemeData, launchURLWithConfirmation;
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/util/share_image.dart';
 import 'package:hiemal/util/year_music.dart';
@@ -115,7 +116,11 @@ class _YearRecapScreenState extends State<YearRecapScreen>
 
   static const _native = MethodChannel('com.sneg.hiemal/native');
   bool _music = true;
-  bool _composed = false;
+  bool _loaded = false;
+  Map<YearMood, YearTune> _tunes = const {};
+  late YearMood _mood = YearMusic.guess(_year);
+  YearTune? get _tune => _tunes[_mood];
+  double get _beat => 60 / (_tune?.bpm ?? 100);
 
   late final YearSong _song = YearMusic.songOf(_year);
 
@@ -128,7 +133,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
     return parts;
   }();
 
-  /// When the song began, on the flock's clock. The posters play it on their
+  /// When the chorus began, on the flock's clock. The posters play it on their
   /// own while nothing is heard.
   double _songFrom = 0;
   Timer? _inTime;
@@ -136,21 +141,32 @@ class _YearRecapScreenState extends State<YearRecapScreen>
   Future<void> _startMusic({bool asked = false}) async {
     final wanted = asked || await YearMusic.wanted;
     if (!mounted) return;
-    if (!wanted) {
-      setState(() => _music = false);
-      return;
-    }
     try {
-      if (!_composed) {
-        final file = await YearMusic.fileOf(_song);
+      if (_tunes.isEmpty) {
+        final tunes = await YearMusic.tunes();
+        final mood = await YearMusic.moodOf(_year);
         if (!mounted) return;
+        setState(() {
+          _tunes = tunes;
+          _mood = mood;
+        });
+      }
+      if (!wanted) {
+        setState(() => _music = false);
+        return;
+      }
+      final tune = _tune;
+      if (tune == null) return;
+      if (!_loaded) {
         await _native.invokeMethod<void>(
-            'loadMusic', {'file': file, 'rate': YearSong.rate});
+            'loadMusic', {'asset': tune.asset, 'chorus': tune.chorus});
         if (!mounted) {
           _native.invokeMethod<void>('releaseMusic').ignore();
           return;
         }
-        _composed = true;
+        // Another one was picked in the meantime.
+        if (tune != _tune) return await _startMusic(asked: asked);
+        _loaded = true;
       }
       if (!mounted || !_music) return;
       await _conduct();
@@ -170,7 +186,21 @@ class _YearRecapScreenState extends State<YearRecapScreen>
     _native.invokeMethod<void>('stopMusic').ignore();
   }
 
-  /// Calm until the page of the song, all of it from there on.
+  Future<void> _pickMood(YearMood mood) async {
+    if (mood == _mood && _music) return;
+    HiemalHaptics.change();
+    setState(() {
+      _mood = mood;
+      _music = true;
+      _loaded = false;
+      _songFrom = _flock.time;
+    });
+    await YearMusic.pick(_year, mood);
+    await YearMusic.want(true);
+    await _startMusic(asked: true);
+  }
+
+  /// The beginning until the page of the song, the chorus from there on.
   Future<void> _conduct() async {
     final there = _pages.indexOf(_Page.song);
     if (_page == there) {
@@ -179,7 +209,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
       _inTime?.cancel();
       _inTime = null;
     }
-    if (!_composed) return;
+    if (!_loaded) return;
     try {
       await _native.invokeMethod<void>('wholeSong', {'on': _page >= there});
     } catch (e) {
@@ -189,10 +219,12 @@ class _YearRecapScreenState extends State<YearRecapScreen>
 
   /// The posters follow what comes out of the speaker.
   Future<void> _listen(Timer timer) async {
-    if (!_music || !_composed) return;
+    if (!_music || !_loaded) return;
     try {
       final at = await _native.invokeMethod<double>('songAt') ?? -1;
-      if (mounted && at >= 0) _songFrom = _flock.time - at;
+      if (mounted && at >= 0) {
+        _songFrom = _flock.time - (at - (_tune?.chorus ?? 0));
+      }
     } catch (_) {
       timer.cancel();
     }
@@ -200,7 +232,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (!_composed || !_music) return;
+    if (!_loaded || !_music) return;
     if (state == AppLifecycleState.hidden) {
       _native.invokeMethod<void>('stopMusic').ignore();
     } else if (state == AppLifecycleState.resumed) {
@@ -245,7 +277,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _inTime?.cancel();
-    if (_composed) _native.invokeMethod<void>('releaseMusic').ignore();
+    if (_loaded) _native.invokeMethod<void>('releaseMusic').ignore();
     _ticker.dispose();
     for (final enter in _entrances) {
       enter.dispose();
@@ -364,9 +396,9 @@ class _YearRecapScreenState extends State<YearRecapScreen>
   }
 
   /// Seconds until a note, less than 0 once it was heard.
-  static double _until(double at, double now) {
-    const half = YearSong.length / 2;
-    return (at - now + half) % YearSong.length - half;
+  double _until(YearNote note, double now) {
+    final length = _song.notes.length * _beat;
+    return (note.beat * _beat - now + length / 2) % length - length / 2;
   }
 
   Offset _noteSpot(YearNote note, double until) => Offset(until * _w * .5,
@@ -378,9 +410,9 @@ class _YearRecapScreenState extends State<YearRecapScreen>
     if (parts == null) return _snowfall(i, time);
     final now = time - _songFrom;
     var note = parts.first;
-    var until = _until(note.at, now);
+    var until = _until(note, now);
     for (final other in parts.skip(1)) {
-      final wait = _until(other.at, now);
+      final wait = _until(other, now);
       if (wait.abs() < until.abs()) (note, until) = (other, wait);
     }
     final hit = until > 0 ? exp(-until * 22) : exp(until * 4.5);
@@ -805,41 +837,99 @@ class _YearRecapScreenState extends State<YearRecapScreen>
             ),
           ),
         ),
-        _words(low: true, [
+        _words(low: true, height: _h * .33, [
           _rise(_title('your year in anime.', p, size: 32), .35),
-          const SizedBox(height: 8),
-          _hint(_rise(_text('tap to go on', p), .6)),
-          const SizedBox(height: 12),
-          _hint(_rise(
-              Semantics(
-                toggled: _music,
-                child: HiemalPressable(
-                  onTap: _switchMusic,
-                  borderRadius: HiemalShape.pill,
-                  child: Container(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(
-                        borderRadius: HiemalShape.pill,
-                        border: Border.all(color: p.rimeStrong)),
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Icon(
-                          _music
-                              ? Icons.music_note_rounded
-                              : Icons.music_off_rounded,
-                          size: 18,
-                          color: p.glacier),
-                      const SizedBox(width: 8),
-                      Flexible(
-                          child: _text(_music ? 'sound: on' : 'sound: off', p,
-                              size: 14)),
-                    ]),
-                  ),
+          const SizedBox(height: 14),
+          if (_tunes.isNotEmpty)
+            _hint(_rise(
+                SizedBox(
+                  width: _w - 48,
+                  child: Row(children: [
+                    for (final mood in YearMood.values) ...[
+                      if (mood != YearMood.values.first)
+                        const SizedBox(width: 10),
+                      Expanded(child: _songTile(p, mood)),
+                    ],
+                  ]),
                 ),
+                .5)),
+          const SizedBox(height: 10),
+          _hint(_rise(
+              SizedBox(
+                width: _w - 48,
+                child: Row(children: [
+                  Expanded(
+                      child: _text('pick a song. tap to go on', p,
+                          size: 15, lines: 2)),
+                  Semantics(
+                    toggled: _music,
+                    child: HiemalPressable(
+                      semanticLabel: _music ? 'sound: on' : 'sound: off',
+                      onTap: _switchMusic,
+                      borderRadius: HiemalShape.pill,
+                      child: SizedBox.square(
+                        dimension: 48,
+                        child: Icon(
+                            _music
+                                ? Icons.volume_up_rounded
+                                : Icons.volume_off_rounded,
+                            size: 22,
+                            color: p.glacier),
+                      ),
+                    ),
+                  ),
+                ]),
               ),
-              .7)),
+              .65)),
         ]),
       ]);
+
+  /// The one that suits the year is picked already. After this page it stays.
+  Widget _songTile(HiemalPalette p, YearMood mood) {
+    final picked = mood == _mood && _music;
+    final ink = picked ? p.frost : p.glacier;
+    return Semantics(
+      selected: picked,
+      child: HiemalPressable(
+        semanticLabel: 'song: ${mood.name}',
+        borderRadius: HiemalShape.card,
+        onTap: () => _pickMood(mood),
+        child: AnimatedContainer(
+          duration: HiemalMotion.standard,
+          height: 96,
+          decoration: BoxDecoration(
+            color: picked ? p.glacier : p.drift.withValues(alpha: .8),
+            borderRadius: HiemalShape.card,
+            border: Border.all(color: picked ? p.glacier : p.rimeStrong),
+          ),
+          child: ExcludeSemantics(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Image.asset(
+                  _tunes[mood]!.icon,
+                  height: 42,
+                  color: ink,
+                  errorBuilder: (_, __, ___) =>
+                      Icon(Icons.music_note_rounded, size: 34, color: ink),
+                ),
+                const SizedBox(height: 6),
+                Text(mood.name,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.fade,
+                    style: TextStyle(
+                        fontFamily: 'Geist',
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: ink)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _finished(HiemalPalette p) => Stack(children: [
         _words(low: true, height: _h * .22, [
@@ -1041,7 +1131,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
     }
     final now = _flock.time - _songFrom;
     for (final note in _song.notes) {
-      final since = -_until(note.at, now);
+      final since = -_until(note, now);
       if (since < 0 || since > .9) continue;
       paintHanabi(
         canvas,
@@ -1052,7 +1142,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
         reach: _w * (.1 + .012 * note.step),
         color: p.glacier,
         pixel: 3,
-        turn: note.at,
+        turn: note.beat * 1.0,
       );
     }
   }
@@ -1063,34 +1153,45 @@ class _YearRecapScreenState extends State<YearRecapScreen>
     var last = _song.notes.first;
     var best = double.infinity;
     for (final note in _song.notes) {
-      final since = -_until(note.at, now);
+      final since = -_until(note, now);
       if (since >= 0 && since < best) (last, best) = (note, since);
     }
     return _titleOf(last.poster);
   }
 
-  Widget _sound(HiemalPalette p) => Stack(children: [
-        _words([
-          _rise(_title('it sounded\nlike this.', p, size: 44), .05),
-        ]),
-        _words(low: true, height: _h * .15, [
-          _rise(
-              AnimatedBuilder(
-                animation: _flock,
-                builder: (context, _) => SizedBox(
-                  width: _w - 48,
-                  child: _text(_singing.title, p, strong: true, lines: 1),
-                ),
+  Widget _sound(HiemalPalette p) {
+    final tune = _tune;
+    return Stack(children: [
+      _words([
+        _rise(_title('it sounded\nlike ${_mood.name}.', p, size: 44), .05),
+      ]),
+      _words(low: true, height: _h * .12, [
+        _rise(
+            AnimatedBuilder(
+              animation: _flock,
+              builder: (context, _) => SizedBox(
+                width: _w - 48,
+                child: _text(_singing.title, p, strong: true, lines: 1),
               ),
-              .3),
+            ),
+            .3),
+        if (tune != null && tune.title.isNotEmpty) ...[
           const SizedBox(height: 6),
           _rise(
-              _text(
-                  'a song made of your year. the ones you loved go higher.', p,
-                  size: 15, lines: 2),
-              .45),
-        ]),
-      ]);
+              GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: tune.link.isEmpty
+                    ? null
+                    : () =>
+                        launchURLWithConfirmation(tune.link, context: context),
+                child: _text('${tune.title}, ${tune.artist}', p,
+                    size: 15, lines: 1),
+              ),
+              .4),
+        ],
+      ]),
+    ]);
+  }
 
   Widget _against(HiemalPalette p) {
     final it = _year.disagreement!;
@@ -1670,35 +1771,11 @@ class _Poster extends StatelessWidget {
 }
 
 /// The way in, on the profile, around new year.
-class YearRecapDoor extends StatefulWidget {
+class YearRecapDoor extends StatelessWidget {
   const YearRecapDoor({super.key, required this.recap, required this.name});
 
   final YearRecap recap;
   final String name;
-
-  @override
-  State<YearRecapDoor> createState() => _YearRecapDoorState();
-}
-
-class _YearRecapDoorState extends State<YearRecapDoor> {
-  YearRecap get recap => widget.recap;
-
-  @override
-  void initState() {
-    super.initState();
-    _tune();
-  }
-
-  /// The song is ready by the time the door is opened.
-  Future<void> _tune() async {
-    try {
-      if (await YearMusic.wanted) {
-        await YearMusic.fileOf(YearMusic.songOf(recap));
-      }
-    } catch (e) {
-      logHiemal(e);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -1708,7 +1785,7 @@ class _YearRecapDoorState extends State<YearRecapDoor> {
       borderRadius: HiemalShape.card,
       semanticLabel: 'your ${recap.year}',
       onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => YearRecapScreen(recap: recap, name: widget.name))),
+          builder: (_) => YearRecapScreen(recap: recap, name: name))),
       child: Container(
         height: 128,
         clipBehavior: Clip.antiAlias,

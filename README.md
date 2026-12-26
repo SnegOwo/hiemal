@@ -55,7 +55,7 @@ progress, notes, volumes and dates. With **Keep both lists in sync** on, edits
 and deletes go to both accounts. Merges need confirmation, use the newest
 update for shared entries, and resume after a rate limit or interruption.
 
-Known limits (open issue/pr or contact me contact@sneg.dev, if you know how to fix it please): entries without a MAL id cannot be edited through the MAL path (sadly :(, idk how to fix  it), adult or unmatched entries are skipped and reported; deletions made outside the app are re-added by the next merge; MAL tags, priority and rewatch values are not mapped; `POINT_100` scores round when shown as MAL 0-10 scores; manga days read are unknown on AniList; a large first merge takes time because AniList media ids are batch-resolved and writes are paced.
+Known limits (open issue/pr or contact me contact@sneg.dev, if you know how to fix it please): entries without a MAL id only exist on AniList, so they are edited there and never copied to MAL, adult or unmatched entries are skipped and reported; deletions made outside the app are re-added by the next merge; MAL tags, priority and rewatch values are not mapped; `POINT_100` scores round when shown as MAL 0-10 scores; manga days read are unknown on AniList; a large first merge takes time because AniList media ids are batch-resolved and writes are paced.
 
 <img src="store-assets/feature-graphic-anilist.png" alt="Hiemal AniList support — static promo" width="640"/>
 
@@ -100,7 +100,7 @@ Known limits (open issue/pr or contact me contact@sneg.dev, if you know how to f
 **HANABI**. it means fireworks. this one is for showing people:
 
 - your year in anime, made of your own posters. touch them
-- your year is a song. every anime is a note, the ones you loved go higher
+- your year has a song, and your posters play it on the beat
 - tilt your card and share it like that, in 3D
 - your 3x3, and a dice for when you can't choose
 - a star on your list: only see your 10s, or what you never scored
@@ -191,8 +191,7 @@ Release builds use a local, gitignored keystore.
   Never commit keystores, `key.properties*`, `local.properties` or env files.
 - Merges require explicit confirmation. Removing one account leaves the other
   connected; the active profile follows the remaining account.
-- The music in your year is made on your phone from your list. It is not a
-  recording, and nothing is sent anywhere for it.
+- The music in your year comes with the app. Nothing is sent anywhere for it.
 - No ads and no analytics in the app.
 - Security reports: [SECURITY.md](SECURITY.md).
 

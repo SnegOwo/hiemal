@@ -101,3 +101,9 @@ trailer/render.ps1
 trailer/assets/
 
 ios/Flutter/ephemeral/
+
+# the songs of the recap: never in git, only what they are
+assets/music/*
+!assets/music/songs.json
+!assets/music/README.md
+!assets/music/*.png

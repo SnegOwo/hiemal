@@ -14,6 +14,7 @@ class RecapTitle {
     this.minutes = 0,
     this.started,
     this.aired,
+    this.genres = const [],
   });
 
   final int id;
@@ -28,6 +29,9 @@ class RecapTitle {
 
   /// The year it came out.
   final int? aired;
+
+  /// In small letters: 'romance'.
+  final List<String> genres;
 
   int? get days {
     final from = started;
@@ -80,6 +84,10 @@ class YearRecap {
         minutes: episodes * (anime.averageEpisodeDuration ?? 24 * 60) / 60,
         started: status.started,
         aired: DateTime.tryParse('${anime.startDate ?? ''}')?.year,
+        genres: [
+          for (final genre in anime.genres ?? const [])
+            '${genre.name ?? ''}'.toLowerCase(),
+        ],
       ));
     }
     // Nobody finishes five anime in a day. A pile like that is a list being
@@ -91,8 +99,7 @@ class YearRecap {
       perDay.update(day(title), (n) => n + 1, ifAbsent: () => 1);
     }
     bool thisYear(RecapTitle t) =>
-        t.aired == year ||
-        (t.started?.year == year && (t.days ?? 1) > 1);
+        t.aired == year || (t.started?.year == year && (t.days ?? 1) > 1);
     titles
       ..removeWhere((title) => perDay[day(title)]! > 4 && !thisYear(title))
       ..sort((a, b) => a.finished.compareTo(b.finished));
@@ -104,9 +111,8 @@ class YearRecap {
 
   /// Best first: your score, then what everyone thought.
   late final List<RecapTitle> scored = titles.where((t) => t.mine > 0).toList()
-    ..sort((a, b) => a.mine != b.mine
-        ? b.mine.compareTo(a.mine)
-        : b.mean.compareTo(a.mean));
+    ..sort((a, b) =>
+        a.mine != b.mine ? b.mine.compareTo(a.mine) : b.mean.compareTo(a.mean));
 
   /// Everybody, the ones you loved in front.
   late final List<RecapTitle> cast = [

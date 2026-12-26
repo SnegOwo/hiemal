@@ -79,3 +79,19 @@ dependencies {
     // For AGP 4.0 to 7.2
     // coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:1.1.9")
 }
+
+// Songs we may not give away are fine on our own phones, never in a release.
+gradle.taskGraph.whenReady {
+    val music = rootProject.file("../assets/music")
+    val songs = groovy.json.JsonSlurper().parse(music.resolve("songs.json")) as Map<*, *>
+    val borrowed = songs.values.map { it as Map<*, *> }
+        .filter { it["placeholder"] == true && music.resolve("${it["file"]}").exists() }
+    val private = System.getenv("HIEMAL_PRIVATE") == "1"
+    if (borrowed.isNotEmpty() && !private && allTasks.any { it.name == "packageRelease" || it.name == "bundleRelease" }) {
+        throw GradleException(
+            "${borrowed.map { it["file"] }} are only stand-ins and may not be released. " +
+                "Put the real songs in assets/music (see the README there). " +
+                "For a build that stays with you: set HIEMAL_PRIVATE to 1 first."
+        )
+    }
+}

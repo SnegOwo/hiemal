@@ -5,7 +5,6 @@ import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/main.dart';
 import 'package:hiemal/screens/year_recap_screen.dart';
 import 'package:hiemal/user/user.dart';
-import 'package:hiemal/util/year_music.dart';
 import 'package:hiemal/util/year_recap.dart';
 import 'package:hiemal_commons/hiemal_commons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -144,7 +143,7 @@ void main() {
         'anime.',
         'mostly 10s.',
         'the podium.',
-        'it sounded\nlike this.',
+        'it sounded\nlike dawn.',
         "you saw something\nthey didn't.",
         'all of it, frozen.',
         'share',
@@ -208,10 +207,7 @@ void main() {
     tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    // A year no other test has started composing.
-    final year = YearRecap.from(
-        [..._aYear(), _done(77, finished: DateTime(2026, 8, 8), score: 6)],
-        2026)!;
+    final year = YearRecap.from(_aYear(), 2026)!;
     const channel = MethodChannel('com.sneg.hiemal/native');
     final calls = <String>[];
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel,
@@ -237,7 +233,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(
           key: UniqueKey(),
           home: YearRecapScreen(recap: year, name: 'SnegOwo')));
-      // The song was made outside of the test's own time.
+      // The songs are read outside of the test's own time.
       for (var i = 0; i < 5; i++) {
         await tester.pump();
         await tester.runAsync(
@@ -246,16 +242,20 @@ void main() {
       await wait();
     }
 
-    // The door on the profile has done this by now.
-    await tester.runAsync(() => YearMusic.fileOf(YearMusic.songOf(year)));
     await open();
+    expect(calls, ['loadMusic', 'whole false', 'playMusic']);
+    calls.clear();
+    await tester.tap(find.bySemanticsLabel('song: fire'));
+    await wait();
     expect(calls, ['loadMusic', 'whole false', 'playMusic']);
     for (var i = 0; i < 4; i++) {
       await tester.tapAt(const Offset(256, 113));
       await wait();
     }
-    expect(find.text('it sounded\nlike this.'), findsOneWidget);
+    expect(find.text('it sounded\nlike fire.'), findsOneWidget);
     expect(calls, containsAllInOrder(['playMusic', 'whole true', 'songAt']));
+    // It was picked on the first page, and there is no second thought here.
+    expect(find.bySemanticsLabel('song: fire'), findsNothing);
     expect(tester.takeException(), isNull);
 
     await tester.pumpWidget(const SizedBox());
@@ -263,13 +263,13 @@ void main() {
 
     calls.clear();
     await open();
-    await tester.tap(find.text('sound: on'));
+    await tester.tap(find.bySemanticsLabel('sound: on'));
     await wait();
     expect(calls.last, 'stopMusic');
     await tester.pumpWidget(const SizedBox());
     calls.clear();
     await open();
-    expect(find.text('sound: off'), findsOneWidget);
+    expect(find.bySemanticsLabel('sound: off'), findsOneWidget);
     expect(calls, isEmpty);
   });
 

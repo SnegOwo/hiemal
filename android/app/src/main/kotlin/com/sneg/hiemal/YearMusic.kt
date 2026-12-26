@@ -3,40 +3,60 @@ package com.sneg.hiemal
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
-import android.media.AudioFormat
 import android.media.AudioManager
-import android.media.AudioTimestamp
-import android.media.AudioTrack
+import android.media.MediaPlayer
 import android.os.Build
-import kotlin.concurrent.thread
-import kotlin.math.max
+import android.os.Handler
+import android.os.Looper
+import java.io.File
+import java.io.FileNotFoundException
 
 /**
- * Loops the calm part of the year's song without a gap, and goes over to the
- * whole song when told. [sound] is one after the other, equally long, in 16 bit
- * stereo: see lib/util/year_song.dart.
+ * The song of a year: its beginning, and its chorus the moment it is asked for.
+ * Two players of the same file, so that the chorus is never waited for.
+ * Making one takes a while and can be done anywhere; the rest is for the main
+ * thread.
  */
-class YearMusic(context: Context, private val sound: ByteArray, private val rate: Int) {
-    private val frames = sound.size / 8
+class YearMusic(private val context: Context, asset: String, chorusSeconds: Double) {
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    private val main = Handler(Looper.getMainLooper())
+    private val chorusAt = (chorusSeconds * 1000).toLong()
     private var focus: AudioFocusRequest? = null
-    private var player: Thread? = null
+    private val opening = open(asset)
+    private val chorus = open(asset).also(::rewind)
+    private var playing = false
+    private var whole = false
+    private var released = false
+    private val loud = mutableMapOf(opening to 0f, chorus to 0f)
 
-    @Volatile private var playing = false
-    @Volatile private var whole = false
-    /** Where in the output the song started; -1 while it is the calm part. */
-    @Volatile private var songFrom = -1L
-    @Volatile private var heard: () -> Long = { 0L }
+    private fun open(asset: String): MediaPlayer = MediaPlayer().apply {
+        setAudioAttributes(ATTRIBUTES)
+        val key = "flutter_assets/$asset"
+        try {
+            context.assets.openFd(key).use { setDataSource(it.fileDescriptor, it.startOffset, it.length) }
+        } catch (e: FileNotFoundException) {
+            // Packed: some kinds of file can't be played from inside of the app.
+            val copy = File(context.cacheDir, "year_song_${asset.substringAfterLast('/')}")
+            context.assets.open(key).use { from -> copy.outputStream().use(from::copyTo) }
+            setDataSource(copy.path)
+        }
+        isLooping = true
+        setVolume(0f, 0f)
+        prepare()
+    }
+
+    private fun rewind(player: MediaPlayer) {
+        if (Build.VERSION.SDK_INT >= 26) player.seekTo(chorusAt, MediaPlayer.SEEK_CLOSEST)
+        else player.seekTo(chorusAt.toInt())
+    }
 
     /** False when somebody else's music is on: theirs goes first. */
     fun play(force: Boolean): Boolean {
         if (playing) return true
-        if (!force && audio.isMusicActive) return false
+        if (released || (!force && audio.isMusicActive)) return false
         if (!takeFocus()) return false
-        // The last one may still be fading out.
-        player?.join(400)
         playing = true
-        player = thread(name = "year-music") { run() }
+        fade()
         return true
     }
 
@@ -44,18 +64,67 @@ class YearMusic(context: Context, private val sound: ByteArray, private val rate
         if (!playing) return
         playing = false
         if (Build.VERSION.SDK_INT >= 26) focus?.let(audio::abandonAudioFocusRequest)
+        fade()
     }
 
     fun whole(on: Boolean) {
+        if (on == whole) return
         whole = on
+        if (playing) fade()
     }
 
-    /** Seconds of the song that came out of the speaker, or -1. */
+    /** Seconds into the file that are heard right now, or -1. */
     fun at(): Double {
-        val from = songFrom
-        if (!playing || from < 0) return -1.0
-        val passed = heard() - from
-        return if (passed < 0) -1.0 else passed.toDouble() / rate % (frames.toDouble() / rate)
+        if (!playing || !whole || !chorus.isPlaying) return -1.0
+        val stamp = chorus.timestamp ?: return chorus.currentPosition / 1000.0
+        val since = (System.nanoTime() - stamp.anchorSystemNanoTime) / 1e9
+        return stamp.anchorMediaTimeUs / 1e6 + since * stamp.mediaClockRate
+    }
+
+    fun release() {
+        released = true
+        stop()
+        main.postDelayed({
+            main.removeCallbacks(step)
+            opening.release()
+            chorus.release()
+        }, 400)
+    }
+
+    private val step = object : Runnable {
+        override fun run() {
+            var busy = false
+            for (player in listOf(opening, chorus)) {
+                val wanted = if (playing && (player === chorus) == whole) 1f else 0f
+                val now = loud.getValue(player)
+                if (now == wanted) continue
+                // The chorus is there at once. Everything else takes its time.
+                val change = when {
+                    wanted == 0f -> if (playing) -.04f else -.1f
+                    player === chorus -> .34f
+                    else -> .02f
+                }
+                val next = (now + change).coerceIn(0f, 1f)
+                loud[player] = next
+                player.setVolume(next, next)
+                if (next == 0f) {
+                    player.pause()
+                    // Back for the next time, unless the app was only left.
+                    if (playing && player === chorus) rewind(player)
+                } else if (next != wanted) {
+                    busy = true
+                }
+                if (next == 0f && next != wanted) busy = true
+            }
+            if (busy) main.postDelayed(this, 20)
+        }
+    }
+
+    private fun fade() {
+        val now = if (whole) chorus else opening
+        if (playing && !now.isPlaying) now.start()
+        main.removeCallbacks(step)
+        step.run()
     }
 
     private fun takeFocus(): Boolean {
@@ -66,73 +135,6 @@ class YearMusic(context: Context, private val sound: ByteArray, private val rate
             .build()
         focus = request
         return audio.requestAudioFocus(request) == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
-    }
-
-    private fun run() {
-        val room = max(AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT), rate / 10 * 4)
-        val track = AudioTrack(
-            ATTRIBUTES,
-            AudioFormat.Builder()
-                .setSampleRate(rate)
-                .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO)
-                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-                .build(),
-            room, AudioTrack.MODE_STREAM, AudioManager.AUDIO_SESSION_ID_GENERATE,
-        )
-        if (track.state != AudioTrack.STATE_INITIALIZED) {
-            playing = false
-            track.release()
-            return
-        }
-        songFrom = -1
-        val stamp = AudioTimestamp()
-        heard = {
-            // What left the speaker, not what was handed over: phones differ a lot.
-            if (track.getTimestamp(stamp) && stamp.framePosition > 0) {
-                stamp.framePosition + (System.nanoTime() - stamp.nanoTime) * rate / 1_000_000_000L
-            } else {
-                track.playbackHeadPosition.toLong() and 0xffffffffL
-            }
-        }
-        val chunk = ShortArray(rate / 50 * 2)
-        var written = 0L
-        var calmAt = 0
-        var songAt = 0
-        // 0 is silence or the calm part, 1 is all there or the song.
-        var volume = 0f
-        var blend = 0f
-        try {
-            track.play()
-            while (playing || volume > 0f) {
-                if (whole && songFrom < 0) {
-                    songFrom = written
-                    songAt = 0
-                }
-                for (i in chunk.indices step 2) {
-                    volume = (volume + if (playing) 1f / (rate * 1.2f) else -1f / (rate * .2f)).coerceIn(0f, 1f)
-                    // In at once, so the first note is not lost; out slowly.
-                    blend = (blend + if (whole) 1f / (rate * .03f) else -1f / (rate * .6f)).coerceIn(0f, 1f)
-                    for (side in 0..1) {
-                        val mixed = sample(calmAt, side) * (1 - blend) + sample(frames + songAt, side) * blend
-                        chunk[i + side] = (mixed * volume).toInt().toShort()
-                    }
-                    calmAt = (calmAt + 1) % frames
-                    songAt = (songAt + 1) % frames
-                }
-                if (!whole && blend == 0f) songFrom = -1
-                if (track.write(chunk, 0, chunk.size) < 0) break
-                written += chunk.size / 2
-            }
-        } finally {
-            playing = false
-            heard = { 0L }
-            track.release()
-        }
-    }
-
-    private fun sample(frame: Int, side: Int): Int {
-        val at = frame * 4 + side * 2
-        return (sound[at].toInt() and 0xff) or (sound[at + 1].toInt() shl 8)
     }
 
     private companion object {

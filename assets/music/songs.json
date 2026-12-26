@@ -1,0 +1,32 @@
+{
+  "snow": {
+    "file": "snow.ogg",
+    "icon": "snow.png",
+    "title": "",
+    "artist": "",
+    "link": "",
+    "bpm": 96,
+    "chorus": 30,
+    "placeholder": true
+  },
+  "fire": {
+    "file": "fire.ogg",
+    "icon": "fire.png",
+    "title": "",
+    "artist": "",
+    "link": "",
+    "bpm": 101.98,
+    "chorus": 30,
+    "placeholder": true
+  },
+  "dawn": {
+    "file": "dawn.ogg",
+    "icon": "dawn.png",
+    "title": "",
+    "artist": "",
+    "link": "",
+    "bpm": 89.5,
+    "chorus": 30,
+    "placeholder": true
+  }
+}

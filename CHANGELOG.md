@@ -15,10 +15,11 @@ The New Year one. Things to make, and things to show people.
   profile. Your posters circle the year, form the number you finished, stack up
   by score, and freeze into a snow crystal on a card you can share. The podium
   is yours to change. Touch the posters.
-- **It sounded like this.** Your year is a song, made on your phone from your
-  list. Every anime is a note, and the ones you loved go higher. It starts by
-  itself, unless you are already listening to something. The first page has a
-  button to turn it off.
+- **Your year has a song.** Pick one of three on the first page: snow, fire or
+  dawn. The one that suits what you watched is picked already. The chorus comes
+  in with your posters on the beat, in the order you watched them, and the ones
+  you loved go higher. It stays quiet if you are already listening to something,
+  and the speaker next to it turns it off.
 - **Your card in 3D.** Tilt it, or tap one of four ways to hold it. It is saved
   and shared the way you leave it.
 - **Your 3x3.** Nine favourites in a grid, filled from your scores. Drag to
@@ -39,8 +40,20 @@ The New Year one. Things to make, and things to show people.
   and takes them out, on both sites. Try it on one first.
 - A few things nobody will tell you about.
 
+### Changed
+
+- Going from one account to the other keeps your tab, and shows the page once it
+  is loaded.
+- Monthly stats go back years, month by month, from the dates on your list. A `~`
+  means it was worked out that way. AniList has them now too.
+- Home starts closer to the bar on top.
+- With only AniList, tags, priority and rewatch value are not asked for anymore:
+  AniList can't keep them.
+
 ### Fixed
 
+- **A title that is only on AniList** could change a different one, because the two
+  sites count on their own. It now changes the right one, and has a page.
 - **Sync no longer invents finish dates.** AniList writes down today when it is
   told something is completed and not when. Hiemal copied that to MyAnimeList as
   if it were true. Dates nobody knows now stay unknown, on both sides.

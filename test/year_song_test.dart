@@ -1,26 +1,44 @@
+import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hiemal/util/year_music.dart';
+import 'package:hiemal/util/year_recap.dart';
 import 'package:hiemal/util/year_song.dart';
+import 'package:hiemal_commons/hiemal_commons.dart';
 
-YearSong _of(List<double> loved, {int seed = 7}) =>
-    YearSong.of(loved, seed: seed, poster: (show, time) => show);
+YearSong _of(List<double> loved) =>
+    YearSong.of(loved, seed: 7, poster: (show, time) => show);
+
+YearRecap _year(List<(String, int)> shows) => YearRecap.from([
+      for (final (i, (genre, score)) in shows.indexed)
+        BaseNode(
+          content: AnimeDetailed(
+            id: i + 1,
+            title: '$i',
+            genres: [
+              MalGenre(id: i, name: genre),
+              MalGenre(id: 4, name: 'Comedy')
+            ],
+            myListStatus: MyAnimeListStatus(
+              status: 'completed',
+              score: score,
+              numEpisodesWatched: 12,
+              finishDate: DateTime(2026, 1 + i),
+            ),
+          ),
+        ),
+    ], 2026)!;
 
 void main() {
-  test('the same year is the same song, and every show gets its turn', () {
-    final loved = [for (var i = 0; i < 12; i++) 60.0 + i * 3 % 40];
-    final song = _of(loved), again = _of(loved);
-    List<Object> said(YearSong song) =>
-        [for (final n in song.notes) (n.poster, n.at, n.step)];
-    expect(said(song), said(again));
-    expect(song.name, again.name);
-    expect(_of(loved, seed: 8).name, isNot(song.name));
-    expect(said(_of(loved, seed: 8)), isNot(said(song)));
-    expect({for (final n in song.notes) n.poster}, hasLength(12));
-    for (final n in song.notes) {
+  test('every show gets its beat, in the order it was watched', () {
+    final song = _of([for (var i = 0; i < 41; i++) 60.0 + i * 3 % 40]);
+    expect(
+        song.notes.take(41).map((n) => n.poster), List.generate(41, (i) => i));
+    expect(song.notes.length % 4, 0);
+    expect(song.notes.map((n) => n.beat), List.generate(44, (i) => i));
+    for (final n in _of([80]).notes) {
       expect(n.step, inInclusiveRange(0, YearSong.steps - 1));
-      expect(n.at, inInclusiveRange(0, YearSong.length));
     }
   });
 
@@ -37,27 +55,30 @@ void main() {
     expect(mean(true), greaterThan(mean(false) + 2));
   });
 
-  test('any year can be played, without cracks', () {
-    for (final many in const [1, 5, 140]) {
-      final parts = _of(List.filled(many, 80)).render();
-      expect(parts.calm.length, parts.song.length);
-      for (final part in [parts.calm, parts.song]) {
-        final sound = Int16List.view(part.buffer);
-        var jump = 0, top = 0;
-        // The end runs into the start: it is a loop.
-        for (var i = 0; i < sound.length; i++) {
-          final step = (sound[i] - sound[(i + 2) % sound.length]).abs();
-          if (step > jump) jump = step;
-          if (sound[i].abs() > top) top = sound[i].abs();
-        }
-        expect(top, inInclusiveRange(9000, 32000));
-        expect(jump, lessThan(24000));
-      }
-      final out = Platform.environment['SONG_OUT'];
-      if (out != null) {
-        File('$out/calm-$many.raw').writeAsBytesSync(parts.calm);
-        File('$out/song-$many.raw').writeAsBytesSync(parts.song);
-      }
+  test('the song suits what was watched, and favourites count more', () {
+    YearMood of(List<(String, int)> shows) => YearMusic.guess(_year(shows));
+    expect(of(List.filled(6, ('Romance', 8))), YearMood.snow);
+    expect(of(List.filled(6, ('Action', 8))), YearMood.fire);
+    expect(of(List.filled(6, ('Adventure', 8))), YearMood.dawn);
+    expect(
+        of([
+          for (var i = 0; i < 3; i++) ('Romance', 10),
+          for (var i = 0; i < 4; i++) ('Action', 4),
+        ]),
+        YearMood.snow);
+  });
+
+  // Whoever changes a song finds out here, not on the stage.
+  test('the songs are written down the way the app reads them', () {
+    final songs = jsonDecode(File('assets/music/songs.json').readAsStringSync())
+        as Map<String, dynamic>;
+    expect(songs.keys, YearMood.values.map((mood) => mood.name));
+    for (final song in songs.values) {
+      expect(song['file'], matches(r'^[\w-]+\.(mp3|wav|ogg|opus|m4a)$'));
+      expect(File('assets/music/${song['icon']}').existsSync(), isTrue);
+      expect(song['bpm'], inInclusiveRange(50, 220));
+      expect(song['chorus'], isA<num>());
+      expect(song['placeholder'], isA<bool>());
     }
   });
 }

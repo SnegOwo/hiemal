@@ -173,15 +173,16 @@ class HiemalNativeBridge(
                     }
                 }
                 "loadMusic" -> {
-                    music?.stop()
+                    music?.release()
                     music = null
-                    val file = File(call.argument<String>("file")!!)
-                    val rate = call.argument<Int>("rate")!!
+                    val asset = call.argument<String>("asset")!!
+                    val chorus = call.argument<Double>("chorus")!!
                     io.execute {
                         try {
-                            val sound = file.readBytes()
+                            val next = YearMusic(appContext, asset, chorus)
                             main.post {
-                                music = YearMusic(appContext, sound, rate)
+                                music?.release()
+                                music = next
                                 result.success(null)
                             }
                         } catch (e: Exception) {
@@ -200,7 +201,7 @@ class HiemalNativeBridge(
                 }
                 "songAt" -> result.success(music?.at() ?: -1.0)
                 "releaseMusic" -> {
-                    music?.stop()
+                    music?.release()
                     music = null
                     result.success(null)
                 }
