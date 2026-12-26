@@ -17,6 +17,7 @@ import 'package:hiemal/screens/moreinfo.dart';
 import 'package:hiemal/screens/plainscreen.dart';
 import 'package:hiemal/screens/profile_stats_share_screen.dart';
 import 'package:hiemal/screens/three_by_three_screen.dart';
+import 'package:hiemal/screens/tier_list_screen.dart';
 import 'package:hiemal/screens/year_recap_screen.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/user/user.dart';
@@ -468,6 +469,12 @@ class _UserStatsScreenState extends State<UserStatsScreen>
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             sliver: SliverWrapper(ThreeByThreeDoor(
+                name: userProf.name ?? 'my', category: _category)),
+          ),
+          SB.lh10,
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            sliver: SliverWrapper(TierListDoor(
                 name: userProf.name ?? 'my', category: _category)),
           ),
           SB.lh10,

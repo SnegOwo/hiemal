@@ -68,6 +68,8 @@ Known limits (open issue/pr or contact me contact@sneg.dev, if you know how to f
 - **your year in anime** - from december 10 to the end of january. your posters
   fly around, make a podium, and freeze into a snow crystal you can share.
 - **your 3x3** - nine favourites, filled from your scores, ready to post.
+- **tier lists** - made from your scores, changed by you, argued about by your
+  friends.
 - **pick for me** - the dice on your plan-to-watch list. it spins, you watch.
 - **your own widget** - your favourite show on your home screen, on its poster,
   your picture or snow.

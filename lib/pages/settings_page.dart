@@ -19,6 +19,7 @@ import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/pages/settings/themesettings.dart';
 import 'package:hiemal/pages/settings/userprefsetting.dart';
 import 'package:hiemal/screens/intro/introscreen.dart';
+import 'package:hiemal/screens/tier_list_screen.dart';
 import 'package:hiemal/widgets/common/adaptive_layout.dart';
 import 'package:hiemal/widgets/hiemal/fade_strip.dart';
 import 'package:hiemal/widgets/custombutton.dart';
@@ -505,6 +506,14 @@ class _SettingsPageState extends State<SettingsPage> {
           onTap: () => open(DubSettingsPage()),
         ),
       ]),
+      if (user.status == AuthStatus.AUTHENTICATED)
+        SettingTile(
+          wide: true,
+          art: SettingArt.rows,
+          label: 'Tier lists',
+          desc: 'Rank what you have seen, and send it to your friends.',
+          onTap: () => open(const TierListScreen()),
+        ),
       const SettingHeader('App & data', inset: 4),
       SettingTile(
         wide: true,
