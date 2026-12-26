@@ -24,14 +24,27 @@ The New Year one. Things to make, and things to show people.
 - **Share a link to Hiemal** from any app and it opens: AniList and MyAnimeList,
   or just a title to search for. To open tapped links too, see User Preferences.
 - **Trailers on hold.** Turn it on in User Preferences, then hold a poster.
+- **Your own widget.** Settings, Your widget: one show, on its poster, on your own
+  picture or on snow. It joins Next Up and Watching on the home screen.
+- Any page of your year can be saved or shared, not only the last one.
 - `HANABI` replaces `BLIZZARD` next to the version, in letters of its own.
 - Fireworks, once, in the first days of January.
 - A few things nobody will tell you about.
 
 ### Fixed
 
+- **Sync no longer invents finish dates.** AniList writes down today when it is
+  told something is completed and not when. Hiemal copied that to MyAnimeList as
+  if it were true. Dates nobody knows now stay unknown, on both sides.
+- Search suggests while you type in every section, also after you delete the
+  last search with the keyboard.
+- Pictures go to the share sheet from your gallery, so apps that open them later
+  can still read them.
+- A background picture is kept when you pick it, is bright enough to see, and is
+  behind every tab.
 - Friend profiles: a real page with a way back, a list whose tabs agree with
   what they show, real counts, and their picture.
+- The share cards have a bigger poster and text you can read.
 - Changing tab on a profile folded the header and left a big hole.
 - Videos play in the app again. YouTube had started to refuse them.
 - Alerts could stay behind after a local list had nothing left to watch.

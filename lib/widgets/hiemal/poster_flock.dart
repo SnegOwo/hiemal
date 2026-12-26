@@ -45,11 +45,12 @@ typedef Formation = Pose Function(int poster, double time);
 /// Many posters flying as one. Give it a [Formation] and they go there, each
 /// in its own time.
 class PosterFlock extends ChangeNotifier {
-  PosterFlock(this.count);
+  PosterFlock(this.count, {this.flight = 1.9});
 
   final int count;
 
-  static const _flight = 1.9;
+  /// Seconds until the last one is there.
+  final double flight;
 
   Formation? _to;
   double Function(int poster)? _wait;
@@ -95,7 +96,7 @@ class PosterFlock extends ChangeNotifier {
     if (_settled) return;
     _time += seconds;
     since += seconds;
-    _flown = min(1, _flown + seconds / _flight);
+    _flown = min(1, _flown + seconds / flight);
     if (!held) tilt *= exp(-seconds * 3.2);
     // Quick to run, slower to come back.
     _fear += ((held ? 1 : 0) - _fear) * (1 - exp(-seconds * (held ? 12 : 4)));

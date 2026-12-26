@@ -69,6 +69,8 @@ Known limits (open issue/pr or contact me contact@sneg.dev, if you know how to f
   fly around, make a podium, and freeze into a snow crystal you can share.
 - **your 3x3** - nine favourites, filled from your scores, ready to post.
 - **pick for me** - the dice on your plan-to-watch list. it spins, you watch.
+- **your own widget** - your favourite show on your home screen, on its poster,
+  your picture or snow.
 - **share a link to hiemal** - AniList or MyAnimeList, from any app. a title
   works too.
 - **profile stats** — list-derived totals, score/genre/source/studio/author
@@ -102,7 +104,9 @@ Known limits (open issue/pr or contact me contact@sneg.dev, if you know how to f
 - a star on your list: only see your 10s, or what you never scored
 - share an anilist or mal link to hiemal and it opens
 - hold a poster to see the trailer (turn it on in user preferences)
-- friend profiles finally work
+- a widget for your favourite, designed by you
+- friend profiles finally work, search suggests everywhere, and sync stopped
+  making up finish dates
 - some characters answer when you tap their name. i won't say who
 
 ## what was new in 0.1.6-alpha

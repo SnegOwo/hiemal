@@ -16,8 +16,12 @@ import 'package:hiemal/widgets/hiemal/hanabi.dart';
 import 'package:hiemal/widgets/hiemal/poster_flock.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// The trailer: one shot, and the posters never leave it. Everything on screen
-/// is the app's own code, drawn one exact frame at a time. See render.ps1.
+/// The trailers: one shot each, and the posters never leave it. Everything on
+/// screen is the app's own code, drawn one exact frame at a time. See
+/// render-hanabi.ps1.
+///
+/// FILM_CUT: "long" for people who never heard of hiemal, "short" for one
+/// breath, "new" for what 0.2.0 brings.
 String _env(String name, [String or = '']) => Platform.environment[name] ?? or;
 
 final posters = _env('FILM_POSTERS');
@@ -26,7 +30,7 @@ final fps = int.parse(_env('FILM_FPS', '60'));
 final tall = _env('FILM_TALL') == '1';
 final scale = double.parse(_env('FILM_RATIO', '2'));
 
-/// Only this frame of every so many, for a quick look.
+/// Only one frame of every so many, for a quick look.
 final every = int.parse(_env('FILM_EVERY', '1'));
 
 final size = tall ? const Size(540, 960) : const Size(960, 540);
@@ -38,16 +42,102 @@ const _white = Color(0xFFF5F5F5);
 double _part(double t, double from, double to, [Curve curve = Curves.linear]) =>
     curve.transform(((t - from) / (to - from)).clamp(0.0, 1.0));
 
-/// Where the scenes start.
-const rush = 0.0, number = 2.6, crystal = 5.6, grid = 9.4, reel = 12.8;
-const phones = 16.6, secret = 20.0, night = 22.4, end = 28.0;
+// --- the script -------------------------------------------------------------
+
+enum Kind {
+  rush,
+  lost,
+  name,
+  phone,
+  accounts,
+  number,
+  crystal,
+  grid,
+  reel,
+  secret,
+  night
+}
+
+class Scene {
+  Scene(this.kind, this.length, [this.words = '', this.screens = const []]);
+
+  final Kind kind;
+  final double length;
+  final String words;
+
+  /// Which screenshots, by their place in FILM_SCREENS.
+  final List<int> screens;
+  late final double start;
+  double get end => start + length;
+
+  /// Phones take turns, right and left.
+  late final bool left;
+}
+
+const _home = 0, _detail = 1, _list = 2, _calendar = 3, _widgets = 4;
+
+final script = () {
+  final scenes = switch (_env('FILM_CUT', 'new')) {
+    'long' => [
+        Scene(Kind.rush, 3.2, 'you watch a lot of anime.'),
+        Scene(Kind.lost, 3.8, 'which episode\nwas it again?'),
+        Scene(Kind.name, 3.2, 'it remembers.'),
+        Scene(Kind.phone, 3.4, 'one tap,\nnext episode.', const [_list]),
+        Scene(Kind.phone, 3.4, 'know when\nit\'s on.', const [_calendar]),
+        Scene(Kind.phone, 3.2, 'know if it\'s\nworth it.', const [_detail]),
+        Scene(Kind.phone, 3.2, 'find the\nnext one.', const [_home]),
+        Scene(Kind.accounts, 3.8),
+        Scene(Kind.phone, 3.4, 'even on your\nhome screen.', const [_widgets]),
+        Scene(Kind.number, 3.2, 'then the year ends.'),
+        Scene(Kind.crystal, 3.8, 'and it\nfreezes.'),
+        Scene(Kind.grid, 3.4, 'your nine.\nshow them.'),
+        Scene(Kind.reel, 3.8, "can't choose? spin."),
+        Scene(Kind.secret, 2.6, 'some of them answer.'),
+        Scene(Kind.night, 6.2, 'free, no ads. for android.'),
+      ],
+    'short' => [
+        Scene(Kind.rush, 1.7, 'everything you watch.'),
+        Scene(Kind.phone, 2.1, 'kept.', const [_list]),
+        Scene(Kind.crystal, 2.6, 'then\nfrozen.'),
+        Scene(Kind.night, 3.2, 'free, no ads. for android.'),
+      ],
+    _ => [
+        Scene(Kind.rush, 2.6, 'you watched all this.'),
+        Scene(Kind.number, 3, 'in one year.'),
+        Scene(Kind.crystal, 3.8, 'so we\nfroze it.'),
+        Scene(Kind.grid, 3.4, 'your nine.\nshow them.'),
+        Scene(Kind.reel, 3.8, "can't choose? spin."),
+        Scene(Kind.phone, 3.4, 'and it still\nkeeps your list.',
+            const [_home, _detail]),
+        Scene(Kind.secret, 2.4, 'some of them answer.'),
+        Scene(Kind.night, 5.6, '0.2.0 for android. free, no ads.'),
+      ],
+  };
+  var at = 0.0, left = false;
+  for (final scene in scenes) {
+    scene.start = at;
+    at += scene.length;
+    scene.left = left;
+    if (scene.kind == Kind.phone) left = !left;
+  }
+  return scenes;
+}();
+
+final end = script.last.end;
+final quick = _env('FILM_CUT') == 'short';
+
+Scene _now(double t) => script.lastWhere((scene) => t >= scene.start);
+
+/// Seconds into the scene that is on, for the formations.
+double _since(double t) => t - _now(t).start;
 
 // --- formations -------------------------------------------------------------
 
 double _chance(int seed) => PosterFlock.chance(seed);
 
 Pose _rush(int i, double time) {
-  final way = (_chance(i * 3) + time * (.2 + .05 * _chance(i))) % 1;
+  final way =
+      (_chance(i * 3) + time * (quick ? .34 : .2 + .05 * _chance(i))) % 1;
   final angle = i * 2.39996 + time * .12;
   final far = (tall ? 150 : 210) + 420 * _chance(i * 9);
   return Pose(cos(angle) * far * (tall ? .8 : 1.25), sin(angle) * far,
@@ -70,6 +160,42 @@ Pose _snow(int i, double time) {
       flip: time * .4 * (_chance(i * 29) - .5) + i,
       light: .3 * (1 - deep * .6));
 }
+
+/// One of them, and nobody knows how far it got.
+Pose _lost(int i, double time) {
+  if (i != 0) return _snow(i, time);
+  return Pose(tall ? 0 : -150, tall ? -150 : 0,
+      z: 40,
+      width: tall ? 230 : 210,
+      flip: .22 * sin(time * 1.1),
+      turn: .03 * sin(time * .8));
+}
+
+/// All around the phone, behind it and in front of it.
+Pose _around(int i, double time) {
+  const ring = 30;
+  if (i >= ring) return _snow(i, time);
+  final x = _phoneAt(_now(time)).dx;
+  final angle = i * 2.39996 + time * .75;
+  final wide = tall ? 235.0 : 250.0;
+  final lift = ((i / ring + time * .02) % 1 - .5) * h * 1.15;
+  final near = (cos(angle) + 1) / 2;
+  return Pose(x + sin(angle) * wide, lift,
+      z: cos(angle) * wide * .9,
+      width: 56,
+      flip: sin(angle) * 1.1,
+      turn: .12 * sin(angle * 2),
+      light: .35 + .65 * near,
+      // In front, only past its edges: the screen has to be readable.
+      alpha: (1 - _part(lift.abs(), h * .45, h * .57)) *
+          (1 -
+              _part(cos(angle), 0, .3) *
+                  (1 - _part(sin(angle).abs(), .52, .72))));
+}
+
+Offset _phoneAt(Scene scene) => tall
+    ? const Offset(0, -95)
+    : Offset(scene.screens.length > 1 ? 215 : (scene.left ? -215 : 215), 0);
 
 final _cells = () {
   const digits = [1, 2, 8];
@@ -103,7 +229,7 @@ final _spots = posterCrystal(reach: tall ? 245 : 232, seed: 3);
 Pose _crystal(int i, double time) {
   if (i >= _spots.length) return _snow(i, time);
   final spot = _spots[i];
-  final turn = (time - crystal) * .16;
+  final turn = _since(time) * .16;
   final x = spot.x * cos(turn) - spot.y * sin(turn);
   final y = spot.x * sin(turn) + spot.y * cos(turn);
   final wave = sin(time * 1.6 - sqrt(x * x + y * y) * .02);
@@ -116,9 +242,9 @@ Pose _crystal(int i, double time) {
 final _cell = tall ? 128.0 : 100.0;
 final _gridAt = tall ? const Offset(0, -90) : const Offset(215, 0);
 
-/// When cell [i] of the 3x3 turns over, and how far it is, 0..1.
+/// How far cell [i] of the 3x3 has turned over, 0..1.
 double _turned(int i, double time) => _part(
-    time, grid + 1.75 + i * .07, grid + 2.4 + i * .07, HiemalMotion.inOut);
+    _since(time), 1.75 + i * .07, 2.4 + i * .07, HiemalMotion.inOut);
 
 Pose _grid(int i, double time) {
   if (i >= 9) return _snow(i, time);
@@ -131,15 +257,15 @@ Pose _grid(int i, double time) {
 
 const _strip = 21;
 const _spin = Cubic(.16, .7, .1, 1);
-double _reelAt(double time) => 37 * _part(time, reel + .5, reel + 3, _spin);
 
 Pose _reel(int i, double time) {
   if (i >= _strip) return _snow(i, time);
-  var off = (i - _reelAt(time)) % _strip;
+  final since = _since(time);
+  var off = (i - 37 * _part(since, .5, 3, _spin)) % _strip;
   if (off > _strip / 2) off -= _strip;
   final wide = tall ? 190.0 : 158.0;
   final near = (1 - off.abs()).clamp(0.0, 1.0);
-  final won = _part(time, reel + 2.9, reel + 3.2, Curves.easeOutBack);
+  final won = _part(since, 2.9, 3.2, Curves.easeOutBack);
   return Pose(off * wide * 1.02, tall ? -90 : -34,
       z: near * (30 + 70 * won) - off.abs() * 34,
       width: wide,
@@ -148,22 +274,23 @@ Pose _reel(int i, double time) {
       alpha: 1 - _part(off.abs(), 7, 9));
 }
 
-Pose _gone(int i, double time) => _snow(i, time);
+(Formation, double Function(int)?) _places(Scene scene) =>
+    switch (scene.kind) {
+      Kind.rush => (_rush, null),
+      Kind.lost => (_lost, null),
+      Kind.phone => (_around, null),
+      Kind.number => (_number, (i) => (i / 70).clamp(0.0, 1.0)),
+      Kind.crystal => (_crystal, null),
+      Kind.grid => (_grid, (i) => i < 9 ? i / 14 : 0),
+      Kind.reel => (_reel, null),
+      _ => (_snow, null),
+    };
 
-final _scenes = <(double, Formation, double Function(int)?)>[
-  (rush, _rush, null),
-  (number, _number, (i) => (i / 70).clamp(0.0, 1.0)),
-  (crystal, _crystal, null),
-  (grid, _grid, (i) => i < 9 ? i / 14 : 0),
-  (reel, _reel, null),
-  (phones, _gone, null),
-];
-
-DitherRoom _room(double t) => t >= crystal && t < grid
-    ? DitherRoom.halo
-    : t >= reel && t < phones
-        ? DitherRoom.spotlight
-        : DitherRoom.night;
+DitherRoom _room(Kind kind) => switch (kind) {
+      Kind.crystal => DitherRoom.halo,
+      Kind.reel || Kind.lost => DitherRoom.spotlight,
+      _ => DitherRoom.night,
+    };
 
 // --- the picture ------------------------------------------------------------
 
@@ -178,91 +305,103 @@ class _Film extends CustomPainter {
 
   String _file(int i, double t) {
     // The 3x3 deals nine others while the cards are turned away.
-    final dealt = i < 9 && t >= grid && _turned(i, t) > .5;
+    final dealt = i < 9 && _now(t).kind == Kind.grid && _turned(i, t) > .5;
     return files[(dealt ? i + 60 : i) % files.length];
   }
 
   @override
   void paint(Canvas canvas, Size size) {
-    final t = flock.time;
+    final t = flock.time, scene = _now(t), since = _since(t);
     canvas.drawRect(Offset.zero & size, Paint()..color = Colors.black);
     _dots(canvas, size, t);
-    if (t >= crystal && t < grid) {
-      final at = size.center(_middle);
-      for (final (late, reach, turn) in const [
-        (1.75, 300.0, .52),
-        (2.0, 400.0, 0.0),
-      ]) {
+    void burst(Offset at, double late, double reach, double pixel, double turn,
+            [double life = 1.5]) =>
         paintHanabi(canvas,
             from: at,
             at: at,
-            t: .3 + (t - crystal - late) / 1.5 * .7,
+            t: .3 + (since - late) / life * .7,
             reach: reach,
             color: _white,
-            pixel: 5,
+            pixel: pixel,
             turn: turn);
-      }
+    final frozen = quick ? 1.15 : 1.75;
+    switch (scene.kind) {
+      case Kind.crystal:
+        burst(size.center(_middle), frozen, 300, 5, .52);
+        burst(size.center(_middle), frozen + .25, 400, 5, 0);
+      case Kind.reel:
+        burst(size.center(Offset(-.28 * w, -.24 * h)), 2.95, 130, 4, .2, 1.3);
+        burst(size.center(Offset(.3 * w, -.2 * h)), 3.1, 130, 4, .4, 1.3);
+      case Kind.name:
+        burst(size.center(Offset.zero), .15, 330, 5, .2, 2);
+      case Kind.night:
+        _fireworks(canvas, size, since);
+      default:
     }
-    if (t >= reel + 2.9 && t < night) {
-      for (final (x, y, late) in const [(-.28, -.24, 0.0), (.3, -.2, .15)]) {
-        final at = size.center(Offset(x * w, y * h));
-        paintHanabi(canvas,
-            from: at,
-            at: at,
-            t: .3 + (t - reel - 2.95 - late) / 1.3 * .7,
-            reach: 130,
-            color: _white,
-            pixel: 4,
-            turn: x);
-      }
-    }
-    if (t >= night) _fireworks(canvas, size, t);
     paintPosters(canvas, size,
         poses: flock.poses(),
         image: (i) => images[_file(i, t)],
-        tilt: Offset(sin(t * .55) * .14, cos(t * .43) * .1));
-    if (t >= phones && t < secret + .4) _phones(canvas, size, t);
+        tilt: Offset(sin(t * .55) * .14, cos(t * .43) * .1),
+        between: scene.kind == Kind.phone
+            ? (canvas) => _phones(canvas, size, scene, t)
+            : null);
+    // The last phone finishes leaving over the next scene.
+    final before = script.indexOf(scene) - 1;
+    if (before >= 0 && script[before].kind == Kind.phone && since < .4) {
+      _phones(canvas, size, script[before], t);
+    }
   }
 
   void _dots(Canvas canvas, Size size, double t) {
     final time = (t * 12).floor() / 12;
-    final room = _room(t);
-    final dawn = _part(t, .1, 1.4) * (1 - _part(t, end - .7, end - .1));
+    final scene = _now(t);
+    final index = script.indexOf(scene);
+    final room = _room(scene.kind);
+    final last = index == 0 ? room : _room(script[index - 1].kind);
+    final dawn = _part(t, .1, quick ? .6 : 1.4) *
+        (1 - _part(t, end - .7, end - .1));
     // The room changes dot by dot, too.
-    final since = _scenes.map((s) => s.$1).where((at) => at <= t).last;
-    final before = since == 0 ? room : _room(since - .01);
-    final mix = _part(t, since, since + .7);
+    final mix = _part(t, scene.start, scene.start + .7);
+    // The light stands behind whatever it is for.
+    double x(double x) => scene.kind == Kind.crystal
+        ? x - _middle.dx / w
+        : scene.kind == Kind.lost && !tall
+            ? x + 150 / w
+            : x;
     paintDither(canvas, size,
         color: const Color(0xFF4A4A4A),
-        light: (x, y) =>
+        light: (at, y) =>
             dawn *
-            (before == room
-                ? room.at(_x(x), y, time)
-                : before.at(_x(x), y, time) * (1 - mix) +
-                    room.at(_x(x), y, time) * mix));
+            (last == room
+                ? room.at(x(at), y, time)
+                : last.at(x(at), y, time) * (1 - mix) +
+                    room.at(x(at), y, time) * mix));
   }
 
-  /// The halo sits behind the crystal, wherever that is.
-  double _x(double x) =>
-      flock.time >= crystal && flock.time < grid ? x - _middle.dx / w : x;
-
-  void _phones(Canvas canvas, Size size, double t) {
-    final leave = _part(t, secret - .45, secret + .3, Curves.easeInCubic);
-    for (final (i, screen) in screens.indexed.toList().reversed) {
-      final come = _part(t, phones + .15 + i * .22, phones + 1.5 + i * .22,
+  void _phones(Canvas canvas, Size size, Scene scene, double t) {
+    final since = t - scene.start;
+    final leave =
+        _part(since, scene.length - .4, scene.length + .3, Curves.easeInCubic);
+    final pair = scene.screens.length > 1;
+    for (final (i, index) in scene.screens.indexed.toList().reversed) {
+      final screen = screens[index % screens.length];
+      final come = _part(since, .1 + i * .22, (quick ? 1 : 1.35) + i * .22,
           HiemalMotion.enter);
-      final wide = tall ? 236.0 : 214.0;
+      final wide = tall ? (pair ? 236.0 : 262.0) : (pair ? 214.0 : 226.0);
       final high = wide * screen.height / screen.width;
-      final x = tall ? (i == 0 ? -84.0 : 104.0) : (i == 0 ? 130.0 : 330.0);
-      final y = tall ? (i == 0 ? -40.0 : -110.0) : (i == 0 ? 46.0 : 90.0);
+      final base = _phoneAt(scene);
+      final x = pair ? base.dx + (i == 0 ? -86 : 104) : base.dx;
+      final y = base.dy + (pair ? (i == 0 ? 40 : -20) : 0);
+      final side = scene.left ? -1 : 1;
       final matrix = Matrix4.identity()
         ..translateByDouble(size.width / 2, size.height / 2, 0, 1)
         ..multiply(Matrix4.identity()..setEntry(3, 2, -1 / 900))
-        ..translateByDouble(
-            x, y + (1 - come) * h * .95 - leave * h * 1.1, i == 0 ? 60 : -60, 1)
-        ..rotateY((i == 0 ? -.42 : -.5) + .16 * sin(t * .8) + (1 - come) * 1.6)
-        ..rotateX(.1)
-        ..rotateZ(.05);
+        ..translateByDouble(x, y + (1 - come) * h * .95 - leave * h * 1.15,
+            i == 0 ? 30 : -90, 1)
+        ..rotateY(side * (-.4 + .2 * _part(since, 0, scene.length)) +
+            (1 - come) * 1.7 * side)
+        ..rotateX(.08)
+        ..rotateZ(.035 * side);
       final box =
           Rect.fromCenter(center: Offset.zero, width: wide, height: high);
       final shape = RRect.fromRectAndRadius(box, const Radius.circular(26));
@@ -275,7 +414,7 @@ class _Film extends CustomPainter {
             Paint()
               ..style = PaintingStyle.stroke
               ..strokeWidth = 1.6
-              ..color = const Color(0xFF6A6A6A))
+              ..color = const Color(0xFF7A7A7A))
         ..clipRRect(shape)
         ..drawImageRect(
             screen,
@@ -287,17 +426,16 @@ class _Film extends CustomPainter {
     }
   }
 
-  void _fireworks(Canvas canvas, Size size, double t) {
+  void _fireworks(Canvas canvas, Size size, double since) {
     final random = Random(27);
     for (var i = 0; i < 26; i++) {
-      final start = night - .5 + i * .18 + random.nextDouble() * .15;
-      final side = random.nextDouble();
-      final x = w * (tall ? .08 + .84 * side : .05 + .9 * side);
+      final start = -.5 + i * .18 + random.nextDouble() * .15;
+      final x = w * (.05 + .9 * random.nextDouble());
       final y = h * (.08 + (tall ? .3 : .42) * random.nextDouble());
       paintHanabi(canvas,
           from: Offset(x + (random.nextDouble() - .5) * 80, h),
           at: Offset(x, y),
-          t: (t - start) / 2,
+          t: (since - start) / 2,
           reach: 80 + 130 * random.nextDouble(),
           color: _white.withValues(alpha: i.isEven ? 1 : .6),
           pixel: 4,
@@ -313,8 +451,8 @@ class _Film extends CustomPainter {
 Widget _words(double t, double from, double to, Widget child,
     {required Alignment at, double wide = 420}) {
   if (t < from || t > to) return const SizedBox();
-  final come = _part(t, from, from + .7, HiemalMotion.enter);
-  final go = _part(t, to - .35, to, Curves.easeIn);
+  final come = _part(t, from, from + .6, HiemalMotion.enter);
+  final go = _part(t, to - .3, to, Curves.easeIn);
   final blur = 9 * (1 - come) + 7 * go;
   return Align(
     alignment: at,
@@ -332,15 +470,16 @@ Widget _words(double t, double from, double to, Widget child,
   );
 }
 
-Widget _title(String text, {double big = 58, TextAlign? align}) => Text(text,
-    textAlign: align ?? (tall ? TextAlign.center : TextAlign.left),
-    style: TextStyle(
-        fontFamily: 'Poppins',
-        fontSize: big,
-        height: 1.04,
-        letterSpacing: -big * .04,
-        fontWeight: FontWeight.w700,
-        color: _white));
+Widget _title(String text, {double big = 58, bool centre = false}) =>
+    Text(text,
+        textAlign: tall || centre ? TextAlign.center : TextAlign.left,
+        style: TextStyle(
+            fontFamily: 'Poppins',
+            fontSize: big,
+            height: 1.04,
+            letterSpacing: -big * .04,
+            fontWeight: FontWeight.w700,
+            color: _white));
 
 Widget _small(String text) => Text(text,
     textAlign: TextAlign.center,
@@ -350,67 +489,143 @@ Widget _small(String text) => Text(text,
         fontWeight: FontWeight.w500,
         color: Color(0xFF9A9A9A)));
 
-Widget _frame(double t, _Film film) {
-  final low = tall ? const Alignment(0, .62) : const Alignment(0, .82);
-  final left = tall ? const Alignment(0, .68) : const Alignment(-.72, 0);
-  final right = tall ? const Alignment(0, .56) : const Alignment(.82, 0);
-  return Stack(fit: StackFit.expand, children: [
-    CustomPaint(painter: film),
-    _words(t, .55, number + .1,
-        _title(tall ? 'you watched\nall this.' : 'you watched all this.', align: TextAlign.center),
-        at: Alignment.center, wide: 900),
-    _words(t, number + 1.1, crystal + .15,
-        _title('in one year.', align: TextAlign.center),
-        at: low, wide: 900),
-    _words(t, crystal + 1.5, grid + .1, _title('so we\nfroze it.', big: 72),
-        at: right, wide: 330),
-    _words(t, grid + .7, reel + .1, _title('your nine.\nshow them.'), at: left),
-    _words(t, reel + .4, phones + .1,
-        _title("can't choose? spin.", align: TextAlign.center, big: 46),
-        at: tall ? low : const Alignment(0, .86), wide: 900),
-    _words(t, phones + .7, secret + .05,
-        _title('and it still\nkeeps your list.', big: 54),
-        at: tall ? const Alignment(0, .86) : left),
-    if (t >= secret && t < night)
-      Align(
-        alignment: const Alignment(0, -.08),
-        child: Opacity(
-          opacity: _part(t, secret + .1, secret + .35) *
-              (1 - _part(t, night - .3, night)),
-          child: Transform.scale(
-            scale: 3.6,
-            child: const CharacterName('Denji',
-                style: TextStyle(
-                    fontFamily: 'Poppins',
-                    fontSize: 36,
-                    letterSpacing: -1.4,
-                    fontWeight: FontWeight.w700,
+/// The number nobody is sure about.
+String _guess(double since) {
+  const guesses = [7, 8, 6, 9, 7, 11, 5, 8, 12, 7];
+  final at = (_part(since, .9, 2.5, Curves.easeOut) * guesses.length).floor();
+  return at >= guesses.length ? 'ep ?' : 'ep ${guesses[at]}';
+}
+
+List<Widget> _said(Scene scene, double t) {
+  final from = scene.start, to = scene.end + .05;
+  final late = quick ? .3 : .6;
+  final low = Alignment(0, tall ? .66 : .84);
+  final aside = tall
+      ? const Alignment(0, .84)
+      : scene.left
+          ? const Alignment(.72, 0)
+          : const Alignment(-.72, 0);
+  return switch (scene.kind) {
+    Kind.rush => [
+        _words(
+            t,
+            from + (quick ? .15 : .5),
+            to,
+            _title(
+                tall
+                    ? scene.words.replaceFirst(
+                        RegExp(r' (?=all this|a lot|you watch)'), '\n')
+                    : scene.words,
+                centre: true),
+            at: Alignment.center,
+            wide: 900),
+      ],
+    Kind.lost => [
+        _words(
+            t,
+            from + .7,
+            to,
+            Text(_guess(t - from),
+                textAlign: tall ? TextAlign.center : TextAlign.left,
+                style: const TextStyle(
+                    fontFamily: 'PressStart2P',
+                    fontSize: 54,
+                    height: 1.1,
                     color: _white)),
+            at: tall ? const Alignment(0, .38) : const Alignment(.62, -.3),
+            wide: 360),
+        _words(t, from + 1.3, to, _title(scene.words, big: 44),
+            at: tall ? const Alignment(0, .68) : const Alignment(.62, .28),
+            wide: 360),
+      ],
+    Kind.name => [
+        _words(t, from + .3, to, _title('hiemal', big: tall ? 128 : 150, centre: true),
+            at: const Alignment(0, -.12), wide: 900),
+        _words(t, from + 1.1, to, _title(scene.words, big: 38, centre: true),
+            at: Alignment(0, tall ? .14 : .42), wide: 900),
+      ],
+    Kind.phone => [
+        _words(t, from + late, to, _title(scene.words, big: 56),
+            at: aside, wide: 400),
+      ],
+    Kind.accounts => [
+        for (final (i, line)
+            in const ['MyAnimeList.', 'AniList.', 'or no account at all.'].indexed)
+          _words(
+              t,
+              from + .35 + i * .75,
+              to,
+              _title(line,
+                  big: i == 2 ? (tall ? 40 : 46) : (tall ? 62 : 70),
+                  centre: true),
+              at: Alignment(0, (tall ? .2 : .42) * (i - 1)),
+              wide: 900),
+      ],
+    Kind.number => [
+        _words(t, from + 1, to, _title(scene.words, big: 50, centre: true),
+            at: low, wide: 900),
+      ],
+    Kind.crystal => [
+        _words(t, from + (quick ? .9 : 1.4), to, _title(scene.words, big: 72),
+            at: tall ? const Alignment(0, .56) : const Alignment(.82, 0),
+            wide: 330),
+      ],
+    Kind.grid => [
+        _words(t, from + .7, to, _title(scene.words),
+            at: tall ? const Alignment(0, .68) : const Alignment(-.72, 0)),
+      ],
+    Kind.reel => [
+        _words(t, from + .4, to, _title(scene.words, big: 46, centre: true),
+            at: low, wide: 900),
+      ],
+    Kind.secret => [
+        Align(
+          alignment: const Alignment(0, -.08),
+          child: Opacity(
+            opacity: _part(t, from + .1, from + .35) *
+                (1 - _part(t, scene.end - .3, scene.end)),
+            child: Transform.scale(
+              scale: 3.6,
+              child: const CharacterName('Denji',
+                  style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 36,
+                      letterSpacing: -1.4,
+                      fontWeight: FontWeight.w700,
+                      color: _white)),
+            ),
           ),
         ),
-      ),
-    _words(t, secret + .9, night,
-        _title('some of them answer.', align: TextAlign.center, big: 34),
-        at: const Alignment(0, .5), wide: 900),
-    if (t >= night + .7)
-      Opacity(
-        opacity: _part(t, night + .7, night + 1.5) *
-            (1 - _part(t, end - .8, end - .15)),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          _title('hiemal', big: tall ? 124 : 128, align: TextAlign.center),
-          const SizedBox(height: 14),
-          HanabiBadge(size: tall ? 70 : 72),
-          const SizedBox(height: 10),
+        _words(t, from + .9, scene.end,
+            _title(scene.words, big: 34, centre: true),
+            at: const Alignment(0, .5), wide: 900),
+      ],
+    Kind.night => () {
+        final up = quick ? .25 : .7, step = quick ? .45 : 1.3;
+        if (t < from + up) return const <Widget>[];
+        return [
           Opacity(
-              opacity: _part(t, night + 2, night + 2.6),
-              child: _small('0.2.0 for android. free, no ads.')),
-          const SizedBox(height: 4),
-          Opacity(
-              opacity: _part(t, night + 2.4, night + 3),
-              child: _small('hiemal.vercel.app')),
-        ]),
-      ),
-  ]);
+            opacity: _part(t, from + up, from + up + .7) *
+                (1 - _part(t, end - .7, end - .1)),
+            child:
+                Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              _title('hiemal', big: tall ? 124 : 128, centre: true),
+              const SizedBox(height: 14),
+              HanabiBadge(size: tall ? 70 : 72),
+              const SizedBox(height: 10),
+              Opacity(
+                  opacity: _part(t, from + up + step, from + up + step + .5),
+                  child: _small(scene.words)),
+              const SizedBox(height: 4),
+              Opacity(
+                  opacity:
+                      _part(t, from + up + step + .3, from + up + step + .8),
+                  child: _small('hiemal.vercel.app')),
+            ]),
+          ),
+        ];
+      }(),
+  };
 }
 
 void main() {
@@ -420,6 +635,7 @@ void main() {
       for (final (family, file) in const [
         ('Geist', 'assets/fonts/Geist-Variable.ttf'),
         ('Poppins', 'assets/fonts/Poppins-Bold.ttf'),
+        ('PressStart2P', 'assets/fonts/PressStart2P-Regular.ttf'),
       ]) {
         await (FontLoader(family)..addFont(rootBundle.load(file))).load();
       }
@@ -453,7 +669,7 @@ void main() {
       }
     });
 
-    final flock = PosterFlock(_cast);
+    final flock = PosterFlock(_cast, flight: quick ? 1.3 : 1.9);
     final film = _Film(flock, images, files, screens);
     final time = ValueNotifier(0.0);
     final screen = GlobalKey();
@@ -465,21 +681,28 @@ void main() {
         home: Material(
           color: Colors.black,
           child: ValueListenableBuilder(
-              valueListenable: time,
-              builder: (context, t, _) => _frame(t, film)),
+            valueListenable: time,
+            builder: (context, t, _) => Stack(fit: StackFit.expand, children: [
+              CustomPaint(painter: film),
+              ..._said(_now(t), t),
+            ]),
+          ),
         ),
       ),
     ));
 
-    var scene = -1;
+    Scene? on;
     var cut = false;
     for (var frame = 0; frame < end * fps; frame++) {
       final t = frame / fps;
-      if (scene + 1 < _scenes.length && t >= _scenes[scene + 1].$1) {
-        final (_, to, wait) = _scenes[++scene];
-        flock.fly(to, wait: wait, now: scene == 0);
+      // The flock keeps its own clock; the scene follows it exactly.
+      final scene = _now(t);
+      if (scene != on) {
+        final (to, wait) = _places(scene);
+        flock.fly(to, wait: wait, now: on == null);
+        on = scene;
       }
-      if (!cut && t >= secret + .75) {
+      if (!cut && scene.kind == Kind.secret && t >= scene.start + .75) {
         cut = true;
         tester
             .widgetList<GestureDetector>(find.byType(GestureDetector))
@@ -502,5 +725,5 @@ void main() {
     }
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
-  }, timeout: const Timeout(Duration(hours: 1)), skip: out.isEmpty);
+  }, timeout: const Timeout(Duration(hours: 2)), skip: out.isEmpty);
 }

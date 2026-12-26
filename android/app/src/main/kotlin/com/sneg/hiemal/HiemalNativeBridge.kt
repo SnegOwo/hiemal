@@ -137,9 +137,10 @@ class HiemalNativeBridge(
                     }
                     io.execute {
                         try {
-                            val uri = insertImage(bytes, fileName, "image/jpeg")
+                            val mime = if (fileName.endsWith(".png")) "image/png" else "image/jpeg"
+                            val uri = insertImage(bytes, fileName, mime)
                             main.post {
-                                if (uri != null) shareImage(uri)
+                                if (uri != null) shareImage(uri, mime)
                                 result.success(uri != null)
                             }
                         } catch (e: Exception) {
@@ -228,9 +229,9 @@ class HiemalNativeBridge(
         }
     }
 
-    private fun shareImage(uri: Uri) {
+    private fun shareImage(uri: Uri, mime: String) {
         val send = Intent(Intent.ACTION_SEND)
-            .setType("image/jpeg")
+            .setType(mime)
             .putExtra(Intent.EXTRA_STREAM, uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         send.clipData = ClipData.newRawUri(null, uri)
