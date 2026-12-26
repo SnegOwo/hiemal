@@ -52,7 +52,8 @@ class Background extends StatelessWidget {
     final baseColor = bgColor ?? Theme.of(context).scaffoldBackgroundColor;
     // Potato mode: a flat canvas instead of a decoded background image and
     // grain layer. Saves both decode work and per-frame painting.
-    if (PerfMode.potato) {
+    // Somebody's own picture is a choice, and only one image to decode.
+    if (PerfMode.potato && !showLocalFile) {
       return ColoredBox(color: baseColor);
     }
     final decodeWidth = _decodeWidth;
@@ -81,7 +82,7 @@ class Background extends StatelessWidget {
                           Container(
                             width: width,
                             height: showLocalFile
-                                ? null
+                                ? double.infinity
                                 : (height ??
                                     MediaQuery.of(context).size.height / 1.9),
                             child: CustomPaint(
@@ -118,8 +119,17 @@ class Background extends StatelessWidget {
                           // text over it stays readable in both brightnesses.
                           if (showLocalFile)
                             Positioned.fill(
-                              child: Container(
-                                color: frost.withValues(alpha: .72),
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                    colors: [
+                                      frost.withValues(alpha: .5),
+                                      frost.withValues(alpha: .74),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                         ],

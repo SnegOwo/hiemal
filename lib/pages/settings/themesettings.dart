@@ -178,8 +178,8 @@ class _ThemeSettingsState extends State<ThemeSettings> {
                   ? Icons.image_not_supported
                   : Icons.image,
               desc: user.pref.bgPath != null
-                  ? 'custom image set — tap to reset to none'
-                  : 'pick an image, dimmed behind the home canvas',
+                  ? 'yours is on. tap to remove it'
+                  : 'one of your pictures, behind every tab',
               onPressed: () => _onBgImageTap(),
             ),
             Row(
@@ -230,15 +230,32 @@ class _ThemeSettingsState extends State<ThemeSettings> {
   }
 
   void _onBgImageTap() {
-    if (user.pref.bgPath != null) {
-      user.pref.bgPath = null;
-      setState(() {});
-      return;
-    }
-    setNewBg((path) {
-      user.pref.bgPath = path;
-      if (mounted) setState(() {});
-    });
+    if (user.pref.bgPath != null) return _keepBgImage(null);
+    setNewBg(_keepBgImage);
+  }
+
+  /// A picture is kept the moment it is chosen. The colours wait for the check
+  /// mark, because they need a restart.
+  void _keepBgImage(String? path) {
+    final chosen = user.theme.color;
+    final mode = user.theme.themeMode;
+    final background = user.theme.background;
+    final (bg, grain, glass) =
+        (user.pref.showBg, user.pref.grainEnabled, user.pref.glassEnabled);
+    origBgPath = path;
+    reset();
+    user.setIntance();
+    // What was being tried out goes on being tried out.
+    user.theme
+      ..color = chosen
+      ..themeMode = mode
+      ..background = background;
+    user.pref
+      ..showBg = bg
+      ..grainEnabled = grain
+      ..glassEnabled = glass;
+    if (path != null) showToast('look at home');
+    if (mounted) setState(() {});
   }
 
   void changeBG(bool value) {

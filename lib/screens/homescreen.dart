@@ -324,7 +324,10 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Stack(
         children: [
           AnimatedOpacity(
-            opacity: backImagePages.contains(pageIndex) ? 1 : 0,
+            opacity: user.pref.bgPath != null ||
+                    backImagePages.contains(pageIndex)
+                ? 1
+                : 0,
             duration: HiemalMotion.standard,
             child: Background(
               context: context,
