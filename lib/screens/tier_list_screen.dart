@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:ui' show ImageFilter;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -36,9 +37,9 @@ class TierList {
     final tiers = [for (final label in _labels) Tier(label)];
     for (final pick in all) {
       if (pick.mine < 1) continue;
-      final ids = tiers[min(10 - pick.mine, tiers.length - 1)].ids;
+      final at = min(10 - pick.mine, tiers.length - 1), ids = tiers[at].ids;
       // Two lines each. The rest waits below, so it stays a picture.
-      if (ids.length < 12) ids.add(pick.id);
+      if (ids.length < (at == 0 ? 8 : 12)) ids.add(pick.id);
     }
     return TierList(name, tiers);
   }
@@ -98,6 +99,7 @@ class _TierListScreenState extends State<TierListScreen> {
   bool _failed = false;
   bool _busy = false;
   String _query = '';
+  late String _name = widget.name;
 
   String get _key => 'tier_lists_$_category';
   TierList get _list => _lists[_open];
@@ -106,6 +108,17 @@ class _TierListScreenState extends State<TierListScreen> {
   void initState() {
     super.initState();
     _load();
+    if (_name.isEmpty && widget.load == null) _whoAmI();
+  }
+
+  /// From the settings nobody says whose lists these are.
+  Future<void> _whoAmI() async {
+    try {
+      final me = await MalUser.getUserInfo(fromCache: true);
+      if (mounted) setState(() => _name = me.name ?? '');
+    } catch (e) {
+      logHiemal(e);
+    }
   }
 
   Future<void> _load() async {
@@ -373,6 +386,9 @@ class _TierListScreenState extends State<TierListScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(
+        // Above what lies below, or it covers save and share.
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 244),
         content: const Text('filled from your scores'),
         action: SnackBarAction(
             label: 'undo',
@@ -418,58 +434,108 @@ class _TierListScreenState extends State<TierListScreen> {
         ),
       );
 
-  // The picture itself. Always dark: from white for the best to almost black.
-  static const _gap = 3.0, _label = 52.0;
+  // The picture itself. Always dark. The only colour comes from the posters:
+  // the best one glows behind the name.
+  static const _gap = 4.0, _label = 50.0, _edge = 14.0;
 
   Widget _picture() {
     const p = HiemalPalette.dark;
+    final best = [
+      for (final tier in _list.tiers)
+        for (final id in tier.ids)
+          if (_byId[id]?.poster case final poster?) poster,
+    ].firstOrNull;
+    final many = _list.ranked.where(_byId.containsKey).length;
+    final shown = [
+      for (final (i, tier) in _list.tiers.indexed)
+        // Nobody has to see the empty ones.
+        if (!_busy || tier.ids.any(_byId.containsKey)) (i, tier),
+    ];
     return MediaQuery.withNoTextScaling(
       child: Container(
-        color: p.frost,
-        padding: const EdgeInsets.all(10),
-        child: Column(children: [
-          Semantics(
-            button: true,
-            child: GestureDetector(
-              onTap: _rename,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(2, 2, 2, 10),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(_list.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: 'Poppins',
-                        fontSize: 19,
-                        height: 1.15,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -.6,
-                        color: p.glacier,
-                      )),
+        clipBehavior: Clip.hardEdge,
+        decoration: BoxDecoration(color: p.frost),
+        child: Stack(children: [
+          if (best != null)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              height: 300,
+              // A blur does not stop where its picture ends.
+              child: ClipRect(
+                  child: ShaderMask(
+                blendMode: BlendMode.dstIn,
+                shaderCallback: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xB3000000), Color(0x00000000)],
+                ).createShader,
+                child: ColorFiltered(
+                  // Louder, or a pale poster makes a grey glow.
+                  colorFilter: const ColorFilter.matrix([
+                    1.63, -.57, -.06, 0, 0, //
+                    -.17, 1.23, -.06, 0, 0, //
+                    -.17, -.57, 1.74, 0, 0, //
+                    0, 0, 0, 1, 0,
+                  ]),
+                  child: ImageFiltered(
+                    imageFilter: ImageFilter.blur(
+                        sigmaX: 38, sigmaY: 38, tileMode: TileMode.mirror),
+                    child: CachedNetworkImage(
+                      imageUrl: best,
+                      memCacheWidth: 240,
+                      fit: BoxFit.cover,
+                      errorWidget: (_, __, ___) => const SizedBox(),
+                    ),
+                  ),
+                ),
+              )),
+            ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(_edge, 20, _edge, 14),
+            child: Column(children: [
+              Semantics(
+                button: true,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _rename,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
+                    child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(_list.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: 'Poppins',
+                                fontSize: 30,
+                                height: 1.08,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: -1.3,
+                                color: p.glacier,
+                              )),
+                          const SizedBox(height: 7),
+                          Text(
+                              [
+                                if (_name.isNotEmpty) 'by $_name',
+                                '$many $_category',
+                              ].join('  ·  '),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: _style(13, FontWeight.w600,
+                                  p.glacier.withValues(alpha: .72))),
+                        ]),
+                  ),
                 ),
               ),
-            ),
-          ),
-          for (final (i, tier) in _list.tiers.indexed) ...[
-            if (i > 0) const SizedBox(height: _gap),
-            _row(i, tier),
-          ],
-          Padding(
-            padding: const EdgeInsets.fromLTRB(2, 9, 2, 0),
-            child: Row(children: [
-              Expanded(
-                child: Text(widget.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: _style(12, FontWeight.w600, p.glacier)),
-              ),
-              Text('hiemal',
-                  style: TextStyle(
-                      fontFamily: 'Poppins',
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: p.flurry)),
+              for (final (at, (i, tier)) in shown.indexed) ...[
+                if (at > 0) const SizedBox(height: 6),
+                _row(i, tier),
+              ],
+              const SizedBox(height: 14),
+              _signature(p),
             ]),
           ),
         ]),
@@ -477,12 +543,50 @@ class _TierListScreenState extends State<TierListScreen> {
     );
   }
 
+  /// Whoever gets the picture should know where it was made.
+  Widget _signature(HiemalPalette p) => Row(children: [
+        Container(
+          width: 32,
+          height: 32,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: p.rimeStrong),
+          ),
+          child: Transform.scale(
+            scale: 1.35,
+            child: Image.asset('assets/images/hiemal_logo.png',
+                cacheWidth: 200, excludeFromSemantics: true),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('made with hiemal',
+                maxLines: 1,
+                style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 13.5,
+                    height: 1.2,
+                    letterSpacing: -.3,
+                    fontWeight: FontWeight.w700,
+                    color: p.glacier)),
+            Text('make yours, it\'s free',
+                maxLines: 1, style: _style(11, FontWeight.w500, p.flurry)),
+          ]),
+        ),
+        Text('hiemal.vercel.app',
+            style: _style(11.5, FontWeight.w600, p.glacier)),
+      ]);
+
   Widget _row(int i, Tier tier) {
     const p = HiemalPalette.dark;
     final part = _list.tiers.length < 2 ? 0.0 : i / (_list.tiers.length - 1);
     final shade = Color.lerp(p.glacier, p.rime, part)!;
     final ink = part < .55 ? p.frost : p.glacier;
     final waiting = _held != null;
+    final width = _posterWidth(i);
     return DragTarget<int>(
       onAcceptWithDetails: (details) => _put(details.data, tier),
       builder: (context, over, _) => GestureDetector(
@@ -490,7 +594,12 @@ class _TierListScreenState extends State<TierListScreen> {
         onTap: waiting ? () => _put(_held!, tier) : null,
         child: AnimatedContainer(
           duration: HiemalMotion.micro,
-          color: over.isNotEmpty || waiting ? p.rime : p.drift,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: (over.isNotEmpty || waiting ? p.rime : p.drift)
+                .withValues(alpha: .82),
+            borderRadius: BorderRadius.circular(13),
+          ),
           child: IntrinsicHeight(
             child:
                 Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -513,7 +622,11 @@ class _TierListScreenState extends State<TierListScreen> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontFamily: 'Poppins',
-                          fontSize: tier.label.length < 3 ? 22 : 11,
+                          fontSize: tier.label.length > 2
+                              ? 11
+                              : i == 0
+                                  ? 34
+                                  : 25,
                           height: 1.15,
                           fontWeight: FontWeight.w700,
                           color: ink,
@@ -527,11 +640,11 @@ class _TierListScreenState extends State<TierListScreen> {
                   // IntrinsicHeight can't ask a LayoutBuilder, so the width of
                   // a poster comes from the screen.
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: _posterWidth * 1.5),
+                    constraints: BoxConstraints(minHeight: width * 1.5),
                     child: Wrap(spacing: _gap, runSpacing: _gap, children: [
                       for (final id in tier.ids)
                         if (_byId[id] case final pick?)
-                          _poster(pick, _posterWidth, tier: tier),
+                          _poster(pick, width, tier: tier),
                     ]),
                   ),
                 ),
@@ -543,9 +656,11 @@ class _TierListScreenState extends State<TierListScreen> {
     );
   }
 
-  double get _posterWidth {
-    final room = MediaQuery.sizeOf(context).width - 32 - 20 - _label - _gap * 2;
-    final many = max(6, (room / 64).floor());
+  /// The best ones are the biggest.
+  double _posterWidth(int tier) {
+    final room =
+        MediaQuery.sizeOf(context).width - 32 - _edge * 2 - _label - _gap * 2;
+    final many = max(tier == 0 ? 4 : 6, (room / (tier == 0 ? 88 : 64)).floor());
     return ((room - _gap * (many - 1)) / many * 10).floorToDouble() / 10;
   }
 
