@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:hiemal/util/insight_service.dart';
 import 'package:hiemal/util/monthly_stats.dart';
 import 'package:hiemal_commons/hiemal_commons.dart';
@@ -258,15 +260,18 @@ int? _listScore(MyListStatus? status) {
 
 StatsShareMonthly? _monthly(MonthlyWatchStats? monthly) {
   if (monthly == null || monthly.months.isEmpty) return null;
-  if (monthly.months.every((month) => month.total == 0)) return null;
+  // The card has room for one year.
+  final year =
+      monthly.months.sublist(max(0, monthly.months.length - 12));
+  if (year.every((month) => month.total == 0)) return null;
   final months = [
-    for (final month in monthly.months)
+    for (final month in year)
       StatsShareMonth(
         _monthAbbr[month.month.month - 1],
         month.total,
       ),
   ];
-  final current = monthly.months.last;
+  final current = year.last;
   return StatsShareMonthly(
     months: months,
     favoriteTitle: current.favoriteTitle,

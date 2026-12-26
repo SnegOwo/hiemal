@@ -1,4 +1,8 @@
+import 'dart:math';
+
+import 'package:hiemal/util/list_status.dart';
 import 'package:hiemal_commons/commons.dart';
+import 'package:hiemal_commons/hiemal_commons.dart' show BaseNode;
 
 /// One month of watch activity, derived from the profile history feed.
 class MonthlyWatchStat {
@@ -10,6 +14,7 @@ class MonthlyWatchStat {
     this.favoriteTitle,
     this.favoritePicture,
     this.favoriteTotal = 0,
+    this.guessed = false,
   });
 
   final DateTime month;
@@ -25,10 +30,13 @@ class MonthlyWatchStat {
   final String? favoritePicture;
   final int favoriteTotal;
 
+  /// Worked out from the dates on the list, not logged at the time.
+  final bool guessed;
+
   bool get isEmpty => total == 0;
 }
 
-/// A fixed-length window of months ending with the current one.
+/// Whole years of months, ending with the current one.
 class MonthlyWatchStats {
   const MonthlyWatchStats({required this.category, required this.months});
 
@@ -92,9 +100,19 @@ class MonthlyWatchStats {
     DateTime? now,
     int count = 12,
     Map<int, String?> pictureById = const {},
+    Iterable<BaseNode> list = const [],
   }) {
     final clock = now ?? DateTime.now();
     final base = DateTime(clock.year, clock.month);
+    final dated = _fromDates(list, clock);
+    if (dated.isNotEmpty) {
+      final first = dated.keys.reduce((a, b) => a.compareTo(b) < 0 ? a : b);
+      final year = int.parse(first.substring(0, 4));
+      final month = int.parse(first.substring(5));
+      final back = (base.year - year) * 12 + base.month - month + 1;
+      // Whole years, and nobody scrolls back further than ten.
+      count = max(count, min(120, (back / 12).ceil() * 12));
+    }
 
     final totals = <String, int>{};
     final perShow = <String, Map<String, _ShowTally>>{};
@@ -118,7 +136,20 @@ class MonthlyWatchStats {
     for (var i = count - 1; i >= 0; i--) {
       final month = DateTime(base.year, base.month - i);
       final key = _monthKey(month);
-      final shows = perShow[key];
+      var shows = perShow[key];
+      var total = totals[key] ?? 0;
+      // The history feed only knows the last weeks, and nothing from before
+      // someone kept a list. Whichever knows more is closer to the truth.
+      final planned = dated[key];
+      final sum = planned?.values.fold(0.0, (sum, show) => sum + show.exact);
+      final guessed = sum != null && sum.round() > total;
+      if (guessed) {
+        total = sum.round();
+        shows = {
+          for (final MapEntry(:key, value: show) in planned!.entries)
+            key: show..count = max(1, show.exact.round()),
+        };
+      }
       _ShowTally? favorite;
       if (shows != null) {
         final sorted = shows.values.toList()
@@ -132,7 +163,8 @@ class MonthlyWatchStats {
       final pictureId = int.tryParse(favorite?.id ?? '');
       months.add(MonthlyWatchStat(
         month: month,
-        total: totals[key] ?? 0,
+        total: total,
+        guessed: guessed,
         items: shows?.length ?? 0,
         favoriteId: favorite?.id,
         favoriteTitle: favorite?.title,
@@ -141,6 +173,53 @@ class MonthlyWatchStats {
       ));
     }
     return MonthlyWatchStats(category: category, months: months);
+  }
+
+  /// What was watched when, going by when things were started and finished:
+  /// spread evenly over the days in between.
+  static Map<String, Map<String, _ShowTally>> _fromDates(
+      Iterable<BaseNode> list, DateTime clock) {
+    final months = <String, Map<String, _ShowTally>>{};
+    final shows = [
+      for (final node in list)
+        if (listStatusOf(node) case final status?)
+          if (status.finished != null && status.watched > 0)
+            (node: node, status: status),
+    ];
+    // Many on one day is a list being filled in or synced, not a day in front
+    // of a screen. Even with a real start, that end says nothing.
+    final sameDay = <DateTime, int>{};
+    DateTime day(DateTime time) =>
+        DateTime.utc(time.year, time.month, time.day);
+    for (final show in shows) {
+      sameDay.update(day(show.status.finished!), (n) => n + 1,
+          ifAbsent: () => 1);
+    }
+    for (final (:node, :status) in shows) {
+      final end = day(status.finished!);
+      if (end.isAfter(clock) || end.year < 1960) continue;
+      final from = status.started == null ? null : day(status.started!);
+      final known = from != null && from.isBefore(end);
+      if (sameDay[end]! > 4) continue;
+      final start = known ? from : end;
+      final days = end.difference(start).inDays + 1;
+      final title = node.content?.title ?? '';
+      if (title.isEmpty) continue;
+      for (var month = DateTime.utc(start.year, start.month);
+          !month.isAfter(end);
+          month = DateTime.utc(month.year, month.month + 1)) {
+        final next = DateTime.utc(month.year, month.month + 1);
+        final first = month.isBefore(start) ? start : month;
+        final last =
+            next.isAfter(end) ? end.add(const Duration(days: 1)) : next;
+        final tally = (months[_monthKey(month)] ??= {})
+            .putIfAbsent(title, () => _ShowTally(title));
+        tally
+          ..id ??= '${node.content?.id ?? ''}'
+          ..exact += status.watched * last.difference(first).inDays / days;
+      }
+    }
+    return months;
   }
 
   static String _monthKey(DateTime month) =>
@@ -215,4 +294,5 @@ class _ShowTally {
   final String title;
   String? id;
   int count = 0;
+  double exact = 0;
 }

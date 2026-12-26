@@ -103,6 +103,7 @@ class _UserStatsScreenState extends State<UserStatsScreen>
     "female": Icons.female
   };
   UserInsights? _insights;
+  List<BaseNode> _nodes = const [];
   YearRecap? _recap;
   MonthlyWatchStats? _monthlyStats;
   bool _monthlyLoading = false;
@@ -169,6 +170,7 @@ class _UserStatsScreenState extends State<UserStatsScreen>
         _monthlyStats = null;
         _monthlyHistory = null;
         _picturesById = {};
+        _nodes = const [];
       });
     }
     // The full list and the history feed are independent MAL requests. Start
@@ -195,6 +197,7 @@ class _UserStatsScreenState extends State<UserStatsScreen>
                 node.content?.mainPicture?.medium,
       };
       setState(() {
+        _nodes = nodes;
         _insights = UserInsights(nodes, category);
         final year = YearRecap.yearFor(DateTime.now());
         _recap = widget.isSelf && year != null && category == 'anime'
@@ -202,12 +205,10 @@ class _UserStatsScreenState extends State<UserStatsScreen>
             : null;
         // History may have landed first (it is usually the faster request).
         // Recompute with the current posters as soon as the list arrives.
-        if (_monthlyStatisticsReady(category)) {
-          _monthlyStats = MonthlyWatchStats.fromHistory(
-            _monthlyHistory,
-            category,
-            pictureById: _picturesById,
-          );
+        // Without any history the dates on the list still say a lot.
+        if (!_monthlyLoading || _monthlyStatisticsReady(category)) {
+          _monthlyStats = _monthlyOf(category);
+          _monthlyLoading = false;
         }
       });
     } catch (e) {
@@ -216,6 +217,13 @@ class _UserStatsScreenState extends State<UserStatsScreen>
       setState(() => _insights = UserInsights(const [], category));
     }
   }
+
+  MonthlyWatchStats _monthlyOf(String category) => MonthlyWatchStats.fromHistory(
+        _monthlyHistory,
+        category,
+        pictureById: _picturesById,
+        list: _nodes,
+      );
 
   bool _monthlyStatisticsReady(String category) =>
       _monthlyHistory != null && _monthlyStats?.category == category;
@@ -247,11 +255,7 @@ class _UserStatsScreenState extends State<UserStatsScreen>
         if (_monthlyStats == null) {
           setState(() {
             _monthlyHistory = cachedHistory;
-            _monthlyStats = MonthlyWatchStats.fromHistory(
-              cachedHistory,
-              category,
-              pictureById: _picturesById,
-            );
+            _monthlyStats = _monthlyOf(category);
             _monthlyLoading = false;
           });
         }
@@ -264,11 +268,7 @@ class _UserStatsScreenState extends State<UserStatsScreen>
     if (!mounted || request != _statsRequest) return;
     if (history != null) {
       _monthlyHistory = history;
-      final stats = MonthlyWatchStats.fromHistory(
-        history,
-        category,
-        pictureById: _picturesById,
-      );
+      final stats = _monthlyOf(category);
       setState(() {
         _monthlyStats = stats;
         _monthlyLoading = false;
@@ -278,7 +278,7 @@ class _UserStatsScreenState extends State<UserStatsScreen>
     } else {
       logHiemal(error ?? 'history unavailable');
       setState(() {
-        _monthlyStats ??= MonthlyWatchStats.empty(category: category);
+        _monthlyStats ??= _monthlyOf(category);
         _monthlyLoading = false;
       });
     }

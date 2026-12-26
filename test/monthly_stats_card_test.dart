@@ -33,4 +33,28 @@ void main() {
     expect(find.text('OCTOBER 2026'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('older years are one tap away', (tester) async {
+    final data = MonthlyWatchStats.empty(now: DateTime(2026, 12), count: 24);
+    await tester.pumpWidget(MaterialApp(
+      theme: ThemeData(brightness: Brightness.dark),
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.topLeft,
+          child: SizedBox(width: 296, child: MonthlyStatsCard(data: data)),
+        ),
+      ),
+    ));
+    await tester.tap(find.byTooltip('a year back'));
+    await tester.pumpAndSettle();
+    expect(find.text('DECEMBER 2025'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    // There is nothing further back.
+    await tester.tap(find.byTooltip('a year back'));
+    await tester.pumpAndSettle();
+    expect(find.text('DECEMBER 2025'), findsOneWidget);
+    await tester.tap(find.byTooltip('a year on'));
+    await tester.pumpAndSettle();
+    expect(find.text('THIS MONTH'), findsOneWidget);
+  });
 }

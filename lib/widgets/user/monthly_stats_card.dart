@@ -1,3 +1,4 @@
+import 'dart:math' show min;
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -63,6 +64,16 @@ class _MonthlyStatsCardState extends State<MonthlyStatsCard> {
     setState(() => _index = next);
   }
 
+  Widget _yearStep(HiemalPalette p, IconData icon, String label, int? by) =>
+      IconButton(
+        tooltip: label,
+        visualDensity: VisualDensity.compact,
+        onPressed: by == null ? null : () => _select(_index + by),
+        icon: Icon(icon, size: 20),
+        color: p.glacier,
+        disabledColor: p.rimeStrong,
+      );
+
   @override
   Widget build(BuildContext context) {
     final months = widget.data.months;
@@ -73,6 +84,10 @@ class _MonthlyStatsCardState extends State<MonthlyStatsCard> {
     final isManga = widget.data.category == 'manga';
     final unit = isManga ? 'chapters' : 'episodes';
     final isCurrent = _index == widget.data.currentIndex;
+    // Twelve at a time; the arrows go to another year.
+    final years = (months.length / 12).ceil();
+    final year = _index ~/ 12;
+    final from = year * 12;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
@@ -88,17 +103,23 @@ class _MonthlyStatsCardState extends State<MonthlyStatsCard> {
             children: [
               Icon(Icons.auto_graph_rounded, size: 16, color: p.flurry),
               const SizedBox(width: 8),
-              Text(
-                'MONTHLY',
-                style: TextStyle(
-                  fontFamily: 'Geist',
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.2,
-                  color: p.flurry,
+              Expanded(
+                child: Text(
+                  'MONTHLY',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: 'Geist',
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 1.2,
+                    color: p.flurry,
+                  ),
                 ),
               ),
-              const Spacer(),
+              if (years > 1)
+                _yearStep(p, Icons.chevron_left_rounded, 'a year back',
+                    year > 0 ? -12 : null),
               Container(
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -110,7 +131,8 @@ class _MonthlyStatsCardState extends State<MonthlyStatsCard> {
                 child: Text(
                   isCurrent
                       ? 'THIS MONTH'
-                      : _monthName(stat.month, short: true).toUpperCase(),
+                      : '${_monthName(stat.month, short: true).toUpperCase()} '
+                          '${stat.month.year}',
                   style: TextStyle(
                     fontFamily: 'Geist',
                     fontSize: 10,
@@ -120,6 +142,9 @@ class _MonthlyStatsCardState extends State<MonthlyStatsCard> {
                   ),
                 ),
               ),
+              if (years > 1)
+                _yearStep(p, Icons.chevron_right_rounded, 'a year on',
+                    year < years - 1 ? 12 : null),
             ],
           ),
           const SizedBox(height: 10),
@@ -137,10 +162,10 @@ class _MonthlyStatsCardState extends State<MonthlyStatsCard> {
           ),
           const SizedBox(height: 4),
           _MonthTimelineScrubber(
-            months: months,
-            selected: _index,
-            currentIndex: widget.data.currentIndex,
-            onChanged: _select,
+            months: months.sublist(from, min(from + 12, months.length)),
+            selected: _index - from,
+            currentIndex: widget.data.currentIndex - from,
+            onChanged: (index) => _select(from + index),
             palette: p,
           ),
         ],
@@ -255,7 +280,7 @@ class _MonthDetail extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        '${stat.total}',
+                        '${stat.guessed ? '~' : ''}${stat.total}',
                         style: TextStyle(
                           fontFamily: 'Geist',
                           fontSize: 48,
