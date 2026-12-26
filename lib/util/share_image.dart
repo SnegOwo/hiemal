@@ -105,13 +105,19 @@ class HiemalShareImage {
     return file.path;
   }
 
-  /// Writes a cache file and opens the Android share sheet.
+  /// Opens the Android share sheet, with the picture in the gallery where
+  /// every app can read it. Before Android 10 it goes out as a cache file.
   static Future<void> share(
     Uint8List bytes, {
     required String fileName,
     String? text,
     String? subject,
   }) async {
+    if (Platform.isAndroid) {
+      final shared = await _channel.invokeMethod<bool>(
+          'shareImage', {'bytes': bytes, 'fileName': fileName});
+      if (shared == true) return;
+    }
     final directory = await getTemporaryDirectory();
     final file = File('${directory.path}/$fileName');
     await file.writeAsBytes(bytes);

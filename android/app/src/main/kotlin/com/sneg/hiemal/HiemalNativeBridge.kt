@@ -3,6 +3,7 @@ package com.sneg.hiemal
 import android.Manifest
 import android.app.ActivityManager
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -17,6 +18,7 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import android.provider.Settings
+import androidx.annotation.RequiresApi
 import com.sneg.hiemal.widget.HiemalWidgetUpdater
 import com.sneg.hiemal.widget.HiemalWidgetStore
 import io.flutter.plugin.common.BinaryMessenger
@@ -121,6 +123,29 @@ class HiemalNativeBridge(
                         }
                     }
                 }
+                // From the gallery, not from the app's own files: Instagram opens
+                // the picture later, when a borrowed private file is gone.
+                "shareImage" -> {
+                    val bytes = call.argument<ByteArray>("bytes")
+                    val fileName = call.argument<String>("fileName")
+                    if (bytes == null || fileName.isNullOrBlank() ||
+                        Build.VERSION.SDK_INT < Build.VERSION_CODES.Q
+                    ) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    io.execute {
+                        try {
+                            val uri = insertImage(bytes, fileName, "image/jpeg")
+                            main.post {
+                                if (uri != null) shareImage(uri)
+                                result.success(uri != null)
+                            }
+                        } catch (e: Exception) {
+                            main.post { result.error("share_failed", e.message, null) }
+                        }
+                    }
+                }
                 "updateWidgetData" -> {
                     val snapshot = call.argument<String>("snapshot")
                     val posters = call.argument<Map<String, Any?>>("posters")
@@ -166,31 +191,48 @@ class HiemalNativeBridge(
         }
     }
 
+    private fun shareImage(uri: Uri) {
+        val send = Intent(Intent.ACTION_SEND)
+            .setType("image/jpeg")
+            .putExtra(Intent.EXTRA_STREAM, uri)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        send.clipData = ClipData.newRawUri(null, uri)
+        appContext.startActivity(
+            Intent.createChooser(send, null)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        )
+    }
+
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun insertImage(bytes: ByteArray, fileName: String, mime: String): Uri? {
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+            put(MediaStore.Images.Media.MIME_TYPE, mime)
+            put(
+                MediaStore.Images.Media.RELATIVE_PATH,
+                Environment.DIRECTORY_PICTURES + "/Hiemal"
+            )
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+        }
+        val resolver = appContext.contentResolver
+        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+            ?: return null
+        try {
+            resolver.openOutputStream(uri)?.use { it.write(bytes) }
+                ?: throw IllegalStateException("could not open output stream")
+            values.clear()
+            values.put(MediaStore.Images.Media.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+            return uri
+        } catch (e: Exception) {
+            resolver.delete(uri, null, null)
+            throw e
+        }
+    }
+
     private fun saveToGallery(bytes: ByteArray, fileName: String, mime: String): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val values = ContentValues().apply {
-                put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
-                put(MediaStore.Images.Media.MIME_TYPE, mime)
-                put(
-                    MediaStore.Images.Media.RELATIVE_PATH,
-                    Environment.DIRECTORY_PICTURES + "/Hiemal"
-                )
-                put(MediaStore.Images.Media.IS_PENDING, 1)
-            }
-            val resolver = appContext.contentResolver
-            val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
-                ?: return false
-            try {
-                resolver.openOutputStream(uri)?.use { it.write(bytes) }
-                    ?: throw IllegalStateException("could not open output stream")
-                values.clear()
-                values.put(MediaStore.Images.Media.IS_PENDING, 0)
-                resolver.update(uri, values, null, null)
-                return true
-            } catch (e: Exception) {
-                resolver.delete(uri, null, null)
-                throw e
-            }
+            return insertImage(bytes, fileName, mime) != null
         }
 
         // Android 9 and below write to the public Pictures folder.

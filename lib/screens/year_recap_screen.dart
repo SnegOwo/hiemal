@@ -4,8 +4,7 @@ import 'dart:ui' as ui;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:hiemal/constant.dart'
-    show hiemalColorScheme, hiemalThemeData;
+import 'package:hiemal/constant.dart' show hiemalColorScheme, hiemalThemeData;
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/util/share_image.dart';
 import 'package:hiemal/util/year_recap.dart';
@@ -53,6 +52,10 @@ class _YearRecapScreenState extends State<YearRecapScreen>
   late AnimationController _enter = _entrance();
 
   final _card = GlobalKey();
+  final _scene = GlobalKey();
+
+  /// While a picture is taken: signed, and without the hints.
+  bool _posing = false;
   Duration _last = Duration.zero;
   int _page = 0;
   bool _busy = false;
@@ -164,8 +167,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
     }
   }
 
-  void _scare(Offset finger) =>
-      _flock.scare(finger - Offset(_w / 2, _h / 2));
+  void _scare(Offset finger) => _flock.scare(finger - Offset(_w / 2, _h / 2));
 
   void _go(int by) {
     final next = _page + by;
@@ -400,8 +402,8 @@ class _YearRecapScreenState extends State<YearRecapScreen>
                 ? null
                 : (details) {
                     _scare(details.globalPosition);
-                    _flock.lean(Offset(details.delta.dx / _w * 2,
-                        details.delta.dy / _h * 2));
+                    _flock.lean(Offset(
+                        details.delta.dx / _w * 2, details.delta.dy / _h * 2));
                   },
             onPanEnd: (details) {
               _held = false;
@@ -411,67 +413,89 @@ class _YearRecapScreenState extends State<YearRecapScreen>
               }
             },
             child: Stack(fit: StackFit.expand, children: [
-              AnimatedSwitcher(
-                duration: still ? Duration.zero : HiemalMotion.burst,
-                child: RepaintBoundary(
-                  key: ValueKey(_roomOf(page)),
-                  child: CustomPaint(
-                    size: Size.infinite,
-                    painter: _RoomPainter(_room, _roomOf(page), p.snowbank),
-                  ),
-                ),
-              ),
               RepaintBoundary(
-                child: CustomPaint(
-                  painter: _ScenePainter(
-                    flock: _flock,
-                    images: _images,
-                    title: _titleOf,
-                    page: page,
-                    year: '${_year.year}',
-                    centre: page == _Page.crystal
-                        ? Offset(_w / 2, _crystalMiddle)
-                        : Offset(_w / 2,
-                            _h - _bottom - _blockHeight(0) - _standing(0) * .8),
-                    still: still,
-                  ),
-                ),
-              ),
-              AnimatedSwitcher(
-                duration: still ? Duration.zero : HiemalMotion.tabSwitch,
-                // Gone before the next words are there.
-                reverseDuration: still ? Duration.zero : HiemalMotion.reveal,
-                transitionBuilder: (child, animation) => AnimatedBuilder(
-                  animation: animation,
-                  child: child,
-                  builder: (context, child) {
-                    final t = HiemalMotion.air.transform(animation.value);
-                    final sigma = HiemalMotion.blurLarge * (1 - t);
-                    return Opacity(
-                      opacity: t,
-                      child: ImageFiltered(
-                        enabled: sigma > .1,
-                        imageFilter:
-                            ui.ImageFilter.blur(sigmaX: sigma, sigmaY: sigma),
-                        child: child,
+                key: _scene,
+                child: ColoredBox(
+                  color: p.frost,
+                  child: Stack(fit: StackFit.expand, children: [
+                    AnimatedSwitcher(
+                      duration: still ? Duration.zero : HiemalMotion.burst,
+                      child: RepaintBoundary(
+                        key: ValueKey(_roomOf(page)),
+                        child: CustomPaint(
+                          size: Size.infinite,
+                          painter:
+                              _RoomPainter(_room, _roomOf(page), p.snowbank),
+                        ),
                       ),
-                    );
-                  },
+                    ),
+                    RepaintBoundary(
+                      child: CustomPaint(
+                        painter: _ScenePainter(
+                          flock: _flock,
+                          images: _images,
+                          title: _titleOf,
+                          page: page,
+                          year: '${_year.year}',
+                          centre: page == _Page.crystal
+                              ? Offset(_w / 2, _crystalMiddle)
+                              : Offset(
+                                  _w / 2,
+                                  _h -
+                                      _bottom -
+                                      _blockHeight(0) -
+                                      _standing(0) * .8),
+                          still: still,
+                        ),
+                      ),
+                    ),
+                    AnimatedSwitcher(
+                      duration: still ? Duration.zero : HiemalMotion.tabSwitch,
+                      // Gone before the next words are there.
+                      reverseDuration:
+                          still ? Duration.zero : HiemalMotion.reveal,
+                      transitionBuilder: (child, animation) => AnimatedBuilder(
+                        animation: animation,
+                        child: child,
+                        builder: (context, child) {
+                          final t = HiemalMotion.air.transform(animation.value);
+                          final sigma = HiemalMotion.blurLarge * (1 - t);
+                          return Opacity(
+                            opacity: t,
+                            child: ImageFiltered(
+                              enabled: sigma > .1,
+                              imageFilter: ui.ImageFilter.blur(
+                                  sigmaX: sigma, sigmaY: sigma),
+                              child: child,
+                            ),
+                          );
+                        },
+                      ),
+                      layoutBuilder: (current, previous) => Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            ...previous,
+                            if (current != null) current
+                          ]),
+                      child: KeyedSubtree(
+                          key: ValueKey(_page),
+                          child: switch (page) {
+                            _Page.cover => _cover(p),
+                            _Page.number => _finished(p),
+                            _Page.scores => _given(p),
+                            _Page.podium => _best(p),
+                            _Page.disagreement => _against(p),
+                            _Page.crystal => _frozen(p),
+                            _Page.card => _share(p),
+                          }),
+                    ),
+                    if (_posing)
+                      Positioned(
+                          top: _top - 6,
+                          right: 24,
+                          child: _title('hiemal', p, size: 18)),
+                  ]),
                 ),
-                layoutBuilder: (current, previous) => Stack(
-                    fit: StackFit.expand,
-                    children: [...previous, if (current != null) current]),
-                child: KeyedSubtree(
-                    key: ValueKey(_page),
-                    child: switch (page) {
-                      _Page.cover => _cover(p),
-                      _Page.number => _finished(p),
-                      _Page.scores => _given(p),
-                      _Page.podium => _best(p),
-                      _Page.disagreement => _against(p),
-                      _Page.crystal => _frozen(p),
-                      _Page.card => _share(p),
-                    }),
               ),
               SafeArea(
                 child: Align(alignment: Alignment.topCenter, child: _bar(p)),
@@ -504,6 +528,17 @@ class _YearRecapScreenState extends State<YearRecapScreen>
                 ),
               ),
             ),
+          if (_pages[_page] != _Page.card)
+            for (final (icon, label, share) in const [
+              (Icons.file_download_outlined, 'save this one', false),
+              (Icons.ios_share_rounded, 'share this one', true),
+            ])
+              IconButton(
+                tooltip: label,
+                visualDensity: VisualDensity.compact,
+                onPressed: _busy ? null : () => _pose(share),
+                icon: Icon(icon, size: 21, color: p.glacier),
+              ),
           IconButton(
             tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
             onPressed: () => Navigator.of(context).pop(),
@@ -528,8 +563,8 @@ class _YearRecapScreenState extends State<YearRecapScreen>
         final t = _at(enter, from, from + .35);
         return Opacity(
           opacity: t,
-          child:
-              Transform.translate(offset: Offset(0, 26 * (1 - t)), child: child),
+          child: Transform.translate(
+              offset: Offset(0, 26 * (1 - t)), child: child),
         );
       },
     );
@@ -586,6 +621,9 @@ class _YearRecapScreenState extends State<YearRecapScreen>
         ),
       );
 
+  Widget _hint(Widget child) =>
+      Visibility.maintain(visible: !_posing, child: child);
+
   // --- pages ----------------------------------------------------------------
 
   Widget _cover(HiemalPalette p) => Stack(children: [
@@ -605,7 +643,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
         _words(low: true, [
           _rise(_title('your year in anime.', p, size: 32), .35),
           const SizedBox(height: 8),
-          _rise(_text('tap to go on', p), .6),
+          _hint(_rise(_text('tap to go on', p), .6)),
         ]),
       ]);
 
@@ -670,14 +708,14 @@ class _YearRecapScreenState extends State<YearRecapScreen>
       _words(height: 92, [
         _rise(_title('the podium.', p), .05),
         const SizedBox(height: 6),
-        _rise(
+        _hint(_rise(
             _text(
                 tens > 3
                     ? '$tens tens. tap one to decide who stands here.'
                     : 'tap one to change it.',
                 p,
                 size: 15),
-            .2),
+            .2)),
       ]),
       for (var place = 0; place < 3; place++)
         Positioned(
@@ -846,7 +884,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
         _words(low: true, height: 104, [
           _rise(_title('all of it, frozen.', p, size: 34), .5),
           const SizedBox(height: 6),
-          _rise(_text('turn it with your finger.', p), .65),
+          _hint(_rise(_text('turn it with your finger.', p), .65)),
         ]),
       ]);
 
@@ -928,6 +966,23 @@ class _YearRecapScreenState extends State<YearRecapScreen>
               )),
         ),
       );
+
+  /// Any page can be kept, not only the last one.
+  Future<void> _pose(bool share) async {
+    HiemalHaptics.change();
+    setState(() {
+      _busy = true;
+      _posing = true;
+    });
+    await WidgetsBinding.instance.endOfFrame;
+    final picture = HiemalShareImage.export(_scene,
+        name: '${_year.year}_${_pages[_page].name}', share: share);
+    // The hints can come back as soon as the picture is taken.
+    await Future<void>.delayed(HiemalMotion.standard);
+    if (mounted) setState(() => _posing = false);
+    await picture;
+    if (mounted) setState(() => _busy = false);
+  }
 
   Future<void> _export(bool share) async {
     setState(() => _busy = true);
@@ -1017,7 +1072,10 @@ class _ScenePainter extends CustomPainter {
 
   /// The moment the last piece is in, it sends out two crystals of light.
   void _freeze(Canvas canvas, Size size) {
-    for (final (late, reach, turn) in const [(1.7, .62, .52), (1.95, .8, 0.0)]) {
+    for (final (late, reach, turn) in const [
+      (1.7, .62, .52),
+      (1.95, .8, 0.0)
+    ]) {
       paintHanabi(canvas,
           from: centre,
           at: centre,
@@ -1167,11 +1225,8 @@ class YearRecapCard extends StatelessWidget {
             top: 48,
             height: 360,
             child: CustomPaint(
-                painter: _CrystalPainter(
-                    images,
-                    recap.cast,
-                    podium.isEmpty ? recap.cast.first : podium.first,
-                    seed)),
+                painter: _CrystalPainter(images, recap.cast,
+                    podium.isEmpty ? recap.cast.first : podium.first, seed)),
           ),
           Positioned(
             left: 24,
@@ -1327,8 +1382,8 @@ class YearRecapDoor extends StatelessWidget {
         child: Stack(children: [
           Positioned.fill(
             child: CustomPaint(
-                painter: _RoomPainter(
-                    ValueNotifier(0), DitherRoom.night, p.drift)),
+                painter:
+                    _RoomPainter(ValueNotifier(0), DitherRoom.night, p.drift)),
           ),
           for (final (i, title) in posters.indexed)
             PositionedDirectional(
@@ -1336,7 +1391,8 @@ class YearRecapDoor extends StatelessWidget {
               top: 18.0 + (posters.length - 1 - i) * 7,
               child: Transform.rotate(
                 angle: .1 - .1 * (posters.length - 1 - i),
-                child: _Poster(title.poster, width: 80, height: 120, radius: 12),
+                child:
+                    _Poster(title.poster, width: 80, height: 120, radius: 12),
               ),
             ),
           Padding(
