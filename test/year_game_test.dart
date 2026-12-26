@@ -66,8 +66,19 @@ void main() {
     for (final note in game.notes) {
       expect(game.tap(note.lane, game.timeOf(note)), note);
     }
-    expect(game.accuracy, 1);
+    expect(game.points, 1000000);
+    expect(game.rank, 'S+');
     expect(game.best, 60);
+  });
+
+  test('catching all of them is never less than an A', () {
+    final game = YearGame.of(_year(48), bpm: 100);
+    for (final (i, note) in game.notes.indexed) {
+      game.tap(note.lane, game.timeOf(note) + (i.isEven ? 0 : .12));
+    }
+    expect(game.fullCombo, isTrue);
+    expect(game.count(GameHit.good), 24);
+    expect(game.rank, 'A');
   });
 
   for (final size in const [Size(320, 568), Size(412, 915)]) {
@@ -99,10 +110,10 @@ void main() {
 
       await play();
       expect(find.text('again'), findsOneWidget);
-      expect(find.textContaining('of 40 caught'), findsOneWidget);
+      expect(find.text('missed'), findsOneWidget);
       expect(tester.takeException(), isNull);
       final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getDouble('recap_record_2026'), greaterThan(0));
+      expect(prefs.getInt('recap_points_2026'), greaterThan(0));
       await tester.tap(find.text('again'));
       await tester.pump(const Duration(milliseconds: 100));
       expect(find.text('again'), findsNothing);

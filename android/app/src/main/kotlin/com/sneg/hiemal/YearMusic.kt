@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import java.io.File
 import java.io.FileNotFoundException
+import kotlin.math.sin
 
 /**
  * The song of a year: its beginning, and its chorus the moment it is asked for.
@@ -17,16 +18,22 @@ import java.io.FileNotFoundException
  * Making one takes a while and can be done anywhere; the rest is for the main
  * thread.
  */
-class YearMusic(private val context: Context, asset: String, chorusSeconds: Double) {
+class YearMusic(
+    private val context: Context,
+    asset: String,
+    chorusSeconds: Double,
+    private val beatSeconds: Double,
+) {
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val main = Handler(Looper.getMainLooper())
-    private val chorusAt = (chorusSeconds * 1000).toLong()
+    private val chorusAt = (chorusSeconds * 1000).toLong().coerceAtLeast(0)
     private var focus: AudioFocusRequest? = null
     private val opening = open(asset)
     private val chorus = open(asset).also(::rewind)
     private var playing = false
     private var whole = false
     private var released = false
+    private var quick = false
     private val loud = mutableMapOf(opening to 0f, chorus to 0f)
 
     private fun open(asset: String): MediaPlayer = MediaPlayer().apply {
@@ -70,15 +77,28 @@ class YearMusic(private val context: Context, asset: String, chorusSeconds: Doub
     fun whole(on: Boolean) {
         if (on == whole) return
         whole = on
-        if (playing) fade()
+        main.removeCallbacks(onBeat)
+        if (!playing) return
+        if (on) main.postDelayed(onBeat, untilBeat()) else fade()
+    }
+
+    private val onBeat = Runnable { if (playing) fade() }
+
+    /** Both parts are the same song: started on a beat, they are never apart. */
+    private fun untilBeat(): Long {
+        val since = (opening.currentPosition - chorusAt) / 1000.0
+        val part = ((since % beatSeconds) + beatSeconds) % beatSeconds
+        return ((beatSeconds - part) * 1000).toLong()
     }
 
     /** The song from [seconds] on, for who wants to play along. */
     fun from(seconds: Double, started: () -> Unit) {
         if (!playing) return started()
+        main.removeCallbacks(onBeat)
         chorus.pause()
         loud[chorus] = 0f
         chorus.setVolume(0f, 0f)
+        quick = true
         chorus.setOnSeekCompleteListener {
             chorus.setOnSeekCompleteListener(null)
             whole = true
@@ -103,9 +123,10 @@ class YearMusic(private val context: Context, asset: String, chorusSeconds: Doub
         stop()
         main.postDelayed({
             main.removeCallbacks(step)
+            main.removeCallbacks(onBeat)
             opening.release()
             chorus.release()
-        }, 400)
+        }, 600)
     }
 
     private val step = object : Runnable {
@@ -117,13 +138,15 @@ class YearMusic(private val context: Context, asset: String, chorusSeconds: Doub
                 if (now == wanted) continue
                 // The chorus is there at once. Everything else takes its time.
                 val change = when {
-                    wanted == 0f -> if (playing) -.04f else -.1f
-                    player === chorus -> .34f
-                    else -> .02f
+                    wanted == 0f -> if (playing) -.016f else -.05f
+                    player === chorus -> if (quick) .1f else .02f
+                    else -> .016f
                 }
                 val next = (now + change).coerceIn(0f, 1f)
                 loud[player] = next
-                player.setVolume(next, next)
+                // Equally loud all the way through, to an ear.
+                val heard = sin(next * Math.PI / 2).toFloat()
+                player.setVolume(heard, heard)
                 if (next == 0f) {
                     player.pause()
                     // Back for the next time, unless the app was only left.
@@ -133,7 +156,7 @@ class YearMusic(private val context: Context, asset: String, chorusSeconds: Doub
                 }
                 if (next == 0f && next != wanted) busy = true
             }
-            if (busy) main.postDelayed(this, 20)
+            if (busy) main.postDelayed(this, 20) else quick = false
         }
     }
 

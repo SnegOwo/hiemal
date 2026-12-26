@@ -178,9 +178,10 @@ class HiemalNativeBridge(
                     music = null
                     val asset = call.argument<String>("asset")!!
                     val chorus = call.argument<Double>("chorus")!!
+                    val beat = call.argument<Double>("beat")!!
                     io.execute {
                         try {
-                            val next = YearMusic(appContext, asset, chorus)
+                            val next = YearMusic(appContext, asset, chorus, beat)
                             main.post {
                                 music?.release()
                                 music = next

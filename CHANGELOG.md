@@ -21,9 +21,11 @@ The New Year one. Things to make, and things to show people.
   you loved go higher. It stays quiet if you are already listening to something,
   and the speaker next to it turns it off.
 - **Play your year.** On the page of the song: your shows fall on the beat, in
-  the order you watched them. Tap them when they land. The ones you loved shine.
-- **Something missing?** Your year now also counts what was started, came out or
-  was put on your MyAnimeList this year. For the rest, tap what you watched.
+  the order you watched them. Tap them when they land. Every hit lights up in the
+  colour of its poster. A rank, a million points, and a picture to share.
+- **Something missing?** Your year counts everything you watched, like
+  MyAnimeList does: also what you dropped or haven't finished, and what was
+  started, came out or was put on your list this year. For the rest, tap what you watched.
 - Fireworks you can hear, for whoever wins the podium.
 - **Your card in 3D.** Tilt it, or tap one of four ways to hold it. It is saved
   and shared the way you leave it.

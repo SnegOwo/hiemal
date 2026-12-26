@@ -167,8 +167,12 @@ class _YearRecapScreenState extends State<YearRecapScreen>
       final tune = _tune;
       if (tune == null) return;
       if (!_loaded) {
-        await _native.invokeMethod<void>(
-            'loadMusic', {'asset': tune.asset, 'chorus': tune.chorus});
+        await _native.invokeMethod<void>('loadMusic', {
+          'asset': tune.asset,
+          // A bar early, to come in without a jump.
+          'chorus': tune.chorus - 4 * _beat,
+          'beat': _beat,
+        });
         if (!mounted) {
           _native.invokeMethod<void>('releaseMusic').ignore();
           return;
@@ -317,7 +321,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
         if (start > since || start <= since - step) continue;
         _native.invokeMethod<void>('playSound', {
           'asset': _bangs[i % _bangs.length],
-          'volume': .35 + reach,
+          'volume': .1 + reach * .45,
         }).ignore();
       }
     }
@@ -960,6 +964,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
           const SizedBox(height: 8),
           _rise(
               _text(
+                  '${_year.finished == _year.titles.length ? '' : '${_year.finished} finished. '}'
                   '${_count(_year.episodes)} episodes. '
                   '${_time(_year.hours)} of your life.',
                   p),
@@ -1034,7 +1039,8 @@ class _YearRecapScreenState extends State<YearRecapScreen>
         if (averages != null)
           _rise(
               _text(
-                  '$manner: ${averages.$1.toStringAsFixed(1)} on average, '
+                  'the scores you gave. $manner: '
+                  '${averages.$1.toStringAsFixed(1)} on average, '
                   'they say ${averages.$2.toStringAsFixed(1)}.',
                   p),
               .2),
@@ -1047,7 +1053,8 @@ class _YearRecapScreenState extends State<YearRecapScreen>
           height: 20,
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: _text('$score', p, size: 14, strong: score == _year.usual),
+            child: _text('$score\u2605', p,
+                size: 14, strong: score == _year.usual),
           ),
         ),
     ]);

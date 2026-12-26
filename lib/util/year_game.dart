@@ -70,8 +70,8 @@ class YearGame {
   ];
 
   /// Seconds off that still count.
-  static const perfect = .065;
-  static const good = .15;
+  static const perfect = .08;
+  static const good = .165;
 
   final List<GameNote> notes;
   final double bpm;
@@ -84,9 +84,24 @@ class YearGame {
   int count(GameHit hit) => notes.where((note) => note.hit == hit).length;
   int get caught => count(GameHit.perfect) + count(GameHit.good);
 
-  /// 0..1: a good one is worth a bit more than half.
-  double get accuracy =>
-      (count(GameHit.perfect) + .6 * count(GameHit.good)) / notes.length;
+  /// Out of a million: most of it for catching them, the rest for not letting
+  /// go in between.
+  int get points =>
+      ((900000 * (count(GameHit.perfect) + .75 * count(GameHit.good)) +
+                  100000 * best) /
+              notes.length)
+          .round();
+
+  bool get fullCombo => caught == notes.length;
+
+  String get rank => switch (points) {
+        >= 1000000 => 'S+',
+        >= 930000 => 'S',
+        >= 820000 => 'A',
+        >= 650000 => 'B',
+        >= 400000 => 'C',
+        _ => 'D',
+      };
 
   /// What a finger on [lane] at [now] catches, if anything.
   GameNote? tap(int lane, double now) {
