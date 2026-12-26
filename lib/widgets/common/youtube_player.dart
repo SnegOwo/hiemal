@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:webviewtube/webviewtube.dart';
 
@@ -29,25 +27,15 @@ class _Embed extends WebviewtubeController {
 }
 
 class YoutubePlayer extends StatefulWidget {
-  const YoutubePlayer(
-      {super.key,
-      required this.videoId,
-      this.muted = false,
-      this.autoplay = true,
-      this.onStarted});
+  const YoutubePlayer({super.key, required this.videoId, this.muted = false});
 
   final String videoId;
   final bool muted;
-  final bool autoplay;
 
-  /// Called once, when the video really moves.
-  final VoidCallback? onStarted;
-
-  static Uri addressOf(String videoId,
-          {bool muted = false, bool autoplay = true}) =>
+  static Uri addressOf(String videoId, {bool muted = false}) =>
       // The address that sets no cookies until something plays.
       Uri.https('www.youtube-nocookie.com', '/embed/$videoId', {
-        'autoplay': autoplay ? '1' : '0',
+        'autoplay': '1',
         'playsinline': '1',
         'rel': '0',
         if (muted) 'mute': '1',
@@ -59,29 +47,13 @@ class YoutubePlayer extends StatefulWidget {
 
 class _YoutubePlayerState extends State<YoutubePlayer>
     with WidgetsBindingObserver {
-  late final _Embed _embed = _Embed(YoutubePlayer.addressOf(widget.videoId,
-      muted: widget.muted, autoplay: widget.autoplay));
-  Timer? _watch;
+  late final _Embed _embed =
+      _Embed(YoutubePlayer.addressOf(widget.videoId, muted: widget.muted));
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (widget.onStarted != null) {
-      _watch = Timer.periodic(const Duration(milliseconds: 250), _look);
-    }
-  }
-
-  Future<void> _look(Timer timer) async {
-    try {
-      final moving = await _embed
-          .ask("(document.querySelector('video')?.currentTime ?? 0) > 0");
-      if (!mounted || !timer.isActive || '$moving' != 'true') return;
-      timer.cancel();
-      widget.onStarted?.call();
-    } catch (_) {
-      // The page is still loading; the next look will tell.
-    }
   }
 
   /// A video nobody can see should not be heard either.
@@ -94,7 +66,6 @@ class _YoutubePlayerState extends State<YoutubePlayer>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _watch?.cancel();
     _embed.dispose();
     super.dispose();
   }
