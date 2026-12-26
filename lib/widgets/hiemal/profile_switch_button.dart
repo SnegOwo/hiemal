@@ -17,7 +17,7 @@ class ProfileSwitchButton extends StatelessWidget {
     final target = user.provider == AccountProvider.mal
         ? AccountProvider.anilist
         : AccountProvider.mal;
-    await switchProfileWithWipe(context, target);
+    await switchProfile(context, target);
   }
 
   @override

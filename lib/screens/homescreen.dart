@@ -100,6 +100,9 @@ class OpacityAnima extends AnimatedWidget {
 }
 
 class HomeScreen extends StatefulWidget {
+  /// The tab somebody is on, to come back to when the app is built anew.
+  static int tab = 0;
+
   final int? pageIndex;
   final Node? notifNode;
   final Uri? uri;
@@ -114,6 +117,12 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    HomeScreen.tab = pageIndex;
+  }
+
   int pageIndex = 0;
   int _tabDirection = 0;
   final backImagePages = [homeIndex];
@@ -139,6 +148,7 @@ class _HomeScreenState extends State<HomeScreen> {
       pageIndex = widget.pageIndex!;
     }
     _warmPages.add(pageIndex);
+    HomeScreen.tab = pageIndex;
 
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       var whatsNew = false;

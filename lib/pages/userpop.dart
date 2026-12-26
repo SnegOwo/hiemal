@@ -948,7 +948,7 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
     final target = user.provider == AccountProvider.mal
         ? AccountProvider.anilist
         : AccountProvider.mal;
-    await switchProfileWithWipe(context, target);
+    await switchProfile(context, target);
   }
 
   void _removeBG() async {

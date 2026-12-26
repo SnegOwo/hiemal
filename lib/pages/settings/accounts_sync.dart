@@ -55,7 +55,7 @@ class _AccountsSyncPageState extends State<AccountsSyncPage> {
 
   Future<void> _activate(AccountProvider p) async {
     if (user.provider == p || !user.isConnected(p)) return;
-    await switchProfileWithWipe(context, p);
+    await switchProfile(context, p);
   }
 
   Future<void> _disconnect(AccountProvider p) async {
