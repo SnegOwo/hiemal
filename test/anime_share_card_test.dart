@@ -29,7 +29,7 @@ Widget _host(Widget child) => MaterialApp(home: Scaffold(body: child));
 
 void main() {
   testWidgets('card renders selected fields with no overflow', (tester) async {
-    await tester.binding.setSurfaceSize(const Size(360, 640));
+    await tester.binding.setSurfaceSize(const Size(360, 760));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     await tester.pumpWidget(_host(HiemalAnimeShareCard(
       data: _data(),

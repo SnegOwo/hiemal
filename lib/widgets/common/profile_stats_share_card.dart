@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:hiemal/widgets/hiemal/dither.dart';
 import 'package:hiemal/util/profile_stats_share_data.dart';
 
 const _statsInk = Color(0xFFF5F5F5);
@@ -90,8 +91,7 @@ class ProfileStatsShareCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final sofar = options.headline && data.headlineValue != null;
     final statItems = <(String, String)>[
-      if (options.entries && data.entries != null)
-        ('ENTRIES', data.entries!),
+      if (options.entries && data.entries != null) ('ENTRIES', data.entries!),
       if (options.meanScore && data.meanScore != null)
         ('MEAN SCORE', data.meanScore!),
       if (options.days && data.days != null) ('DAYS', data.days!),
@@ -101,23 +101,7 @@ class ProfileStatsShareCard extends StatelessWidget {
       child: ClipRect(
         child: Stack(
           children: [
-            const Positioned.fill(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      Color(0xFF030303),
-                      Color(0xFF0D0D0D),
-                      Color(0xFF171717),
-                      Color(0xFF070707),
-                    ],
-                    stops: [0.0, 0.38, 0.74, 1.0],
-                  ),
-                ),
-              ),
-            ),
+            const Positioned.fill(child: ColoredBox(color: Colors.black)),
             const Positioned.fill(
               child: CustomPaint(painter: _StatsShareFrostPainter()),
             ),
@@ -197,12 +181,12 @@ class ProfileStatsShareCard extends StatelessWidget {
         ),
         const SizedBox(width: 7),
         const Text(
-          'HIEMAL',
+          'hiemal',
           style: TextStyle(
-            fontFamily: 'Geist',
-            fontSize: 9,
+            fontFamily: 'Poppins',
+            fontSize: 17,
             fontWeight: FontWeight.w700,
-            letterSpacing: 1.7,
+            letterSpacing: 0.6,
             color: _statsInk,
           ),
         ),
@@ -218,9 +202,9 @@ class ProfileStatsShareCard extends StatelessWidget {
             data.category == 'anime' ? 'ANIME STATS' : 'MANGA STATS',
             style: const TextStyle(
               fontFamily: 'Geist',
-              fontSize: 7,
+              fontSize: 9.5,
               fontWeight: FontWeight.w700,
-              letterSpacing: 1.2,
+              letterSpacing: 0.4,
               color: _statsMuted,
             ),
           ),
@@ -240,7 +224,8 @@ class ProfileStatsShareCard extends StatelessWidget {
             child: _image(data.avatarUrl) ??
                 const ColoredBox(
                   color: Color(0xFF1B1B1B),
-                  child: Icon(Icons.person_rounded, color: _statsMuted, size: 26),
+                  child:
+                      Icon(Icons.person_rounded, color: _statsMuted, size: 26),
                 ),
           ),
         ),
@@ -267,9 +252,9 @@ class ProfileStatsShareCard extends StatelessWidget {
                 data.providerLabel.toUpperCase(),
                 style: const TextStyle(
                   fontFamily: 'Geist',
-                  fontSize: 7.5,
+                  fontSize: 10,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: 1.4,
+                  letterSpacing: 0.5,
                   color: _statsMuted,
                 ),
               ),
@@ -288,9 +273,9 @@ class ProfileStatsShareCard extends StatelessWidget {
           'SO FAR',
           style: TextStyle(
             fontFamily: 'Geist',
-            fontSize: 7.5,
+            fontSize: 10,
             fontWeight: FontWeight.w700,
-            letterSpacing: 1.4,
+            letterSpacing: 0.5,
             color: _statsMuted,
           ),
         ),
@@ -307,9 +292,9 @@ class ProfileStatsShareCard extends StatelessWidget {
                 child: Text(
                   data.headlineValue!,
                   style: const TextStyle(
-                    fontFamily: 'Geist',
-                    fontSize: 46,
-                    fontWeight: FontWeight.w800,
+                    fontFamily: 'Poppins',
+                    fontSize: 58,
+                    fontWeight: FontWeight.w700,
                     height: 1,
                     letterSpacing: -1.6,
                     color: _statsInk,
@@ -326,7 +311,7 @@ class ProfileStatsShareCard extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontFamily: 'Geist',
-                  fontSize: 10,
+                  fontSize: 12.5,
                   height: 1.2,
                   color: _statsMuted,
                 ),
@@ -378,9 +363,9 @@ class ProfileStatsShareCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontFamily: 'Geist',
-              fontSize: 6.5,
+              fontSize: 9,
               fontWeight: FontWeight.w600,
-              letterSpacing: 0.6,
+              letterSpacing: 0.2,
               color: _statsMuted,
             ),
           ),
@@ -406,9 +391,9 @@ class ProfileStatsShareCard extends StatelessWidget {
           'STATUS BREAKDOWN',
           style: TextStyle(
             fontFamily: 'Geist',
-            fontSize: 7.5,
+            fontSize: 10,
             fontWeight: FontWeight.w700,
-            letterSpacing: 1.4,
+            letterSpacing: 0.5,
             color: _statsMuted,
           ),
         ),
@@ -452,7 +437,7 @@ class ProfileStatsShareCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontFamily: 'Geist',
-                        fontSize: 6.5,
+                        fontSize: 9,
                         color: _statsMuted,
                       ),
                     ),
@@ -475,9 +460,9 @@ class ProfileStatsShareCard extends StatelessWidget {
           title,
           style: const TextStyle(
             fontFamily: 'Geist',
-            fontSize: 7.5,
+            fontSize: 10,
             fontWeight: FontWeight.w700,
-            letterSpacing: 1.4,
+            letterSpacing: 0.5,
             color: _statsMuted,
           ),
         ),
@@ -495,7 +480,7 @@ class ProfileStatsShareCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontFamily: 'Geist',
-                      fontSize: 8.5,
+                      fontSize: 11,
                       color: _statsInk,
                     ),
                   ),
@@ -538,7 +523,7 @@ class ProfileStatsShareCard extends StatelessWidget {
                     textAlign: TextAlign.right,
                     style: const TextStyle(
                       fontFamily: 'Geist',
-                      fontSize: 7,
+                      fontSize: 9.5,
                       color: _statsMuted,
                     ),
                   ),
@@ -559,15 +544,15 @@ class ProfileStatsShareCard extends StatelessWidget {
           'SCORE DISTRIBUTION',
           style: TextStyle(
             fontFamily: 'Geist',
-            fontSize: 7.5,
+            fontSize: 10,
             fontWeight: FontWeight.w700,
-            letterSpacing: 1.4,
+            letterSpacing: 0.5,
             color: _statsMuted,
           ),
         ),
         const SizedBox(height: 6),
         SizedBox(
-          height: 72,
+          height: 80,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -580,7 +565,7 @@ class ProfileStatsShareCard extends StatelessWidget {
                         _comma(data.scoreCounts[i]),
                         style: const TextStyle(
                           fontFamily: 'Geist',
-                          fontSize: 6.5,
+                          fontSize: 9,
                           color: _statsMuted,
                         ),
                       ),
@@ -602,7 +587,7 @@ class ProfileStatsShareCard extends StatelessWidget {
                         '${10 - i}',
                         style: const TextStyle(
                           fontFamily: 'Geist',
-                          fontSize: 6.5,
+                          fontSize: 9,
                           color: _statsMuted,
                         ),
                       ),
@@ -624,9 +609,9 @@ class ProfileStatsShareCard extends StatelessWidget {
           'I LIKED IT, THEY HATED IT',
           style: TextStyle(
             fontFamily: 'Geist',
-            fontSize: 7.5,
+            fontSize: 10,
             fontWeight: FontWeight.w700,
-            letterSpacing: 1.4,
+            letterSpacing: 0.5,
             color: _statsMuted,
           ),
         ),
@@ -677,7 +662,7 @@ class ProfileStatsShareCard extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(
             fontFamily: 'Geist',
-            fontSize: 7.5,
+            fontSize: 10,
             fontWeight: FontWeight.w600,
             height: 1.25,
             color: _statsInk,
@@ -691,7 +676,7 @@ class ProfileStatsShareCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontFamily: 'Geist',
-              fontSize: 6.5,
+              fontSize: 9,
               color: _statsMuted,
             ),
           ),
@@ -709,15 +694,15 @@ class ProfileStatsShareCard extends StatelessWidget {
           'MONTHLY ACTIVITY',
           style: TextStyle(
             fontFamily: 'Geist',
-            fontSize: 7.5,
+            fontSize: 10,
             fontWeight: FontWeight.w700,
-            letterSpacing: 1.4,
+            letterSpacing: 0.5,
             color: _statsMuted,
           ),
         ),
         const SizedBox(height: 6),
         SizedBox(
-          height: 60,
+          height: 68,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -739,7 +724,7 @@ class ProfileStatsShareCard extends StatelessWidget {
                         month.label,
                         style: const TextStyle(
                           fontFamily: 'Geist',
-                          fontSize: 5.5,
+                          fontSize: 7,
                           color: _statsMuted,
                         ),
                       ),
@@ -778,7 +763,7 @@ class ProfileStatsShareCard extends StatelessWidget {
                         fontFamily: 'Geist',
                         fontSize: 6,
                         fontWeight: FontWeight.w600,
-                        letterSpacing: 1.1,
+                        letterSpacing: 0.4,
                         color: _statsMuted,
                       ),
                     ),
@@ -789,7 +774,7 @@ class ProfileStatsShareCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontFamily: 'Geist',
-                        fontSize: 8.5,
+                        fontSize: 11,
                         fontWeight: FontWeight.w600,
                         color: _statsInk,
                       ),
@@ -812,13 +797,12 @@ class ProfileStatsShareCard extends StatelessWidget {
       children: [
         const Expanded(
           child: Text(
-            'posters carry the colour',
+            'hiemal.vercel.app',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontFamily: 'Geist',
-              fontSize: 8,
-              fontStyle: FontStyle.italic,
+              fontSize: 10.5,
               color: _statsMuted,
             ),
           ),
@@ -828,7 +812,7 @@ class ProfileStatsShareCard extends StatelessWidget {
           date,
           style: const TextStyle(
             fontFamily: 'Geist',
-            fontSize: 8,
+            fontSize: 10.5,
             color: _statsMuted,
           ),
         ),
@@ -864,57 +848,17 @@ class _StatsShareFrostPainter extends CustomPainter {
   const _StatsShareFrostPainter();
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final glow = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          Colors.white.withValues(alpha: 0.13),
-          Colors.white.withValues(alpha: 0.03),
-          Colors.transparent,
-        ],
-        stops: const [0.0, 0.45, 1.0],
-      ).createShader(Rect.fromCircle(
-        center: Offset(size.width * 0.8, size.height * 0.16),
-        radius: size.width * 0.7,
-      ));
-    canvas.drawRect(Offset.zero & size, glow);
-
-    final lowGlow = Paint()
-      ..shader = RadialGradient(
-        colors: [
-          Colors.white.withValues(alpha: 0.06),
-          Colors.transparent,
-        ],
-      ).createShader(Rect.fromCircle(
-        center: Offset(size.width * 0.08, size.height * 0.9),
-        radius: size.width * 0.8,
-      ));
-    canvas.drawRect(Offset.zero & size, lowGlow);
-
-    final blade = Paint()
-      ..color = Colors.white.withValues(alpha: 0.045)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 0.7;
-    for (var i = 0; i < 5; i++) {
-      final x = size.width * (0.08 + i * 0.19);
-      canvas.drawLine(
-        Offset(x, -20),
-        Offset(x + size.height * 0.42, size.height + 20),
-        blade,
-      );
-    }
-
-    final random = math.Random(7);
-    final snow = Paint();
-    for (var i = 0; i < 110; i++) {
-      final x = random.nextDouble() * size.width;
-      final y = random.nextDouble() * size.height;
-      final r = 0.35 + random.nextDouble() * 1.15;
-      snow.color = Colors.white.withValues(alpha: 0.04 + random.nextDouble() * 0.13);
-      canvas.drawCircle(Offset(x, y), r, snow);
-    }
-  }
+  void paint(Canvas canvas, Size size) => paintDither(canvas, size,
+      color: const Color(0xFF353535),
+      cell: 4,
+      dot: 2,
+      light: (x, y) =>
+          .6 *
+          (1 -
+              (Offset(x * size.width, y * size.height) - const Offset(300, 40))
+                      .distance /
+                  420));
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(_StatsShareFrostPainter old) => false;
 }
