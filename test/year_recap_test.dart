@@ -92,6 +92,22 @@ void main() {
     expect(recap.titles.length, 6);
   });
 
+  test('a sync that dates half your list today does not fool it', () {
+    final day = DateTime(2026, 12, 20);
+    final recap = YearRecap.from([
+      ..._aYear(),
+      // Started years ago, or nobody knows when.
+      for (var i = 20; i < 60; i++)
+        _done(i,
+            score: 10,
+            started: i.isEven ? DateTime(2024, 10, 31) : null,
+            finished: day),
+      // Started this year, so finished this year whatever the day.
+      _done(80, started: DateTime(2026, 4, 4), finished: day),
+    ], 2026)!;
+    expect(recap.titles.map((t) => t.id), [1, 5, 2, 3, 4, 80]);
+  });
+
   for (final (size, scale) in [
     (const Size(320, 568), 1.0),
     (const Size(360, 740), 1.3),

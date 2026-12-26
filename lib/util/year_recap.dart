@@ -13,6 +13,7 @@ class RecapTitle {
     this.episodes = 0,
     this.minutes = 0,
     this.started,
+    this.aired,
   });
 
   final int id;
@@ -24,6 +25,9 @@ class RecapTitle {
   final int episodes;
   final double minutes;
   final DateTime? started;
+
+  /// The year it came out.
+  final int? aired;
 
   int? get days {
     final from = started;
@@ -75,18 +79,22 @@ class YearRecap {
         episodes: episodes,
         minutes: episodes * (anime.averageEpisodeDuration ?? 24 * 60) / 60,
         started: status.started,
+        aired: DateTime.tryParse('${anime.startDate ?? ''}')?.year,
       ));
     }
-    // A pile finished on one day, with nothing to say it was started earlier,
-    // is somebody filling in their list and not a marathon. Leave it out.
+    // Nobody finishes five anime in a day. A pile like that is a list being
+    // filled in, imported or synced, and its dates say nothing. What was
+    // started or came out this year was still watched this year.
     final perDay = <String, int>{};
     String day(RecapTitle t) => '${t.finished.month}-${t.finished.day}';
-    bool logged(RecapTitle t) => (t.days ?? 1) <= 1;
-    for (final title in titles.where(logged)) {
+    for (final title in titles) {
       perDay.update(day(title), (n) => n + 1, ifAbsent: () => 1);
     }
+    bool thisYear(RecapTitle t) =>
+        t.aired == year ||
+        (t.started?.year == year && (t.days ?? 1) > 1);
     titles
-      ..removeWhere((title) => logged(title) && perDay[day(title)]! > 4)
+      ..removeWhere((title) => perDay[day(title)]! > 4 && !thisYear(title))
       ..sort((a, b) => a.finished.compareTo(b.finished));
     return titles.length < least ? null : YearRecap._(year, titles);
   }
