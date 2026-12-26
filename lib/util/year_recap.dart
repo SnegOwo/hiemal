@@ -1,5 +1,6 @@
 import 'package:hiemal/util/list_status.dart';
 import 'package:hiemal_commons/hiemal_commons.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// One anime finished during the year.
 class RecapTitle {
@@ -46,15 +47,34 @@ class RecapTitle {
 
 /// A year of finished anime, worked out on the device from the list alone.
 class YearRecap {
-  YearRecap._(this.year, this.titles);
+  YearRecap._(this.year, this.titles, this.unsure, this.including);
 
   final int year;
 
   /// In the order they were finished.
   final List<RecapTitle> titles;
 
+  /// Finished, but nobody knows when: the ones added last come first.
+  final List<RecapTitle> unsure;
+
+  /// The same year, with some of the unsure ones in it after all.
+  final YearRecap? Function(Set<int> picked) including;
+
   /// With fewer than this there is no story to tell.
   static const least = 5;
+
+  static String _pickedKey(int year) => 'recap_picked_$year';
+
+  static Future<Set<int>> picked(int year) async => {
+        for (final id in (await SharedPreferences.getInstance())
+                .getStringList(_pickedKey(year)) ??
+            const <String>[])
+          int.parse(id),
+      };
+
+  static Future<void> pick(int year, Set<int> ids) async =>
+      (await SharedPreferences.getInstance())
+          .setStringList(_pickedKey(year), [for (final id in ids) '$id']);
 
   /// The year to look back on, or null when it isn't the season for it.
   static int? yearFor(DateTime now) {
@@ -62,48 +82,94 @@ class YearRecap {
     return now.month == 1 ? now.year - 1 : null;
   }
 
-  static YearRecap? from(Iterable<BaseNode> nodes, int year) {
-    final titles = <RecapTitle>[];
-    for (final node in nodes) {
-      final anime = node.content;
-      final status = listStatusOf(node);
-      if (anime is! AnimeDetailed || status == null) continue;
-      if (status.status != 'completed' || anime.id == null) continue;
-      // Without a finish date, the last change is the best guess there is.
+  /// [added] is when something was put on the list, and [picked] what somebody
+  /// said they watched this year.
+  static YearRecap? from(Iterable<BaseNode> nodes, int year,
+      {Map<int, DateTime> added = const {}, Set<int> picked = const {}}) {
+    final done = [
+      for (final node in nodes)
+        if (node.content case final AnimeDetailed anime when anime.id != null)
+          if (listStatusOf(node) case final status?
+              when status.status == 'completed')
+            (anime: anime, status: status),
+    ];
+    // Nobody finishes five anime in a day. A pile like that is a list being
+    // filled in, imported or synced, and its dates say nothing.
+    String day(DateTime date) => '${date.year}-${date.month}-${date.day}';
+    final perDay = <String, int>{};
+    for (final (anime: _, :status) in done) {
       final date = status.finished ?? status.changed?.toLocal();
-      if (date == null || date.year != year) continue;
-      final episodes = status.watched;
-      titles.add(RecapTitle(
-        id: anime.id!,
+      if (date != null)
+        perDay.update(day(date), (n) => n + 1, ifAbsent: () => 1);
+    }
+    bool piled(DateTime? date) => date != null && perDay[day(date)]! > 4;
+
+    final titles = <RecapTitle>[];
+    final unsure = <RecapTitle>[];
+    for (final (:anime, :status) in done) {
+      final id = anime.id!;
+      final finished = piled(status.finished) ? null : status.finished;
+      final started = status.finished != null &&
+              status.started != null &&
+              piled(status.finished) &&
+              day(status.started!) == day(status.finished!)
+          ? null
+          : status.started;
+      final aired = DateTime.tryParse('${anime.startDate ?? ''}');
+      final changed = status.changed?.toLocal();
+      // What was started, came out or was put on the list this year, and is
+      // finished, was finished this year.
+      final signs = [
+        for (final sign in [
+          started,
+          aired,
+          added[id],
+          if (status.finished == null && !piled(changed)) changed,
+        ])
+          if (sign != null && sign.year == year) sign,
+      ];
+      DateTime? when = finished;
+      if (when == null && signs.isNotEmpty) {
+        when = signs.reduce((a, b) => a.isAfter(b) ? a : b);
+      }
+      if (when == null && picked.contains(id)) when = DateTime(year, 12, 31);
+      final title = RecapTitle(
+        id: id,
         title: anime.title ?? '',
-        finished: date,
+        finished: when ?? added[id] ?? DateTime(1970),
         poster: anime.mainPicture?.large ?? anime.mainPicture?.medium,
         mine: status.score,
         mean: anime.mean ?? 0,
-        episodes: episodes,
-        minutes: episodes * (anime.averageEpisodeDuration ?? 24 * 60) / 60,
-        started: status.started,
-        aired: DateTime.tryParse('${anime.startDate ?? ''}')?.year,
+        episodes: status.watched,
+        minutes:
+            status.watched * (anime.averageEpisodeDuration ?? 24 * 60) / 60,
+        started: started,
+        aired: aired?.year,
         genres: [
           for (final genre in anime.genres ?? const [])
             '${genre.name ?? ''}'.toLowerCase(),
         ],
-      ));
+      );
+      if (when == null) {
+        unsure.add(title);
+      } else if (when.year == year) {
+        titles.add(title);
+        // Can be taken back.
+        if (picked.contains(id) && signs.isEmpty && finished == null) {
+          unsure.add(title);
+        }
+      }
     }
-    // Nobody finishes five anime in a day. A pile like that is a list being
-    // filled in, imported or synced, and its dates say nothing. What was
-    // started or came out this year was still watched this year.
-    final perDay = <String, int>{};
-    String day(RecapTitle t) => '${t.finished.month}-${t.finished.day}';
-    for (final title in titles) {
-      perDay.update(day(title), (n) => n + 1, ifAbsent: () => 1);
-    }
-    bool thisYear(RecapTitle t) =>
-        t.aired == year || (t.started?.year == year && (t.days ?? 1) > 1);
-    titles
-      ..removeWhere((title) => perDay[day(title)]! > 4 && !thisYear(title))
-      ..sort((a, b) => a.finished.compareTo(b.finished));
-    return titles.length < least ? null : YearRecap._(year, titles);
+    titles.sort((a, b) => a.finished.compareTo(b.finished));
+    unsure.sort((a, b) => b.finished.compareTo(a.finished));
+    return titles.length < least
+        ? null
+        : YearRecap._(
+            year,
+            titles,
+            unsure,
+            (picked) => from(nodes, year, added: added, picked: picked),
+          );
   }
 
   late final int episodes = titles.fold(0, (sum, t) => sum + t.episodes);

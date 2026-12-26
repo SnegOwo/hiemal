@@ -101,10 +101,11 @@ class MonthlyWatchStats {
     int count = 12,
     Map<int, String?> pictureById = const {},
     Iterable<BaseNode> list = const [],
+    Map<int, DateTime> added = const {},
   }) {
     final clock = now ?? DateTime.now();
     final base = DateTime(clock.year, clock.month);
-    final dated = _fromDates(list, clock);
+    final dated = _fromDates(list, added, clock);
     if (dated.isNotEmpty) {
       final first = dated.keys.reduce((a, b) => a.compareTo(b) < 0 ? a : b);
       final year = int.parse(first.substring(0, 4));
@@ -178,7 +179,7 @@ class MonthlyWatchStats {
   /// What was watched when, going by when things were started and finished:
   /// spread evenly over the days in between.
   static Map<String, Map<String, _ShowTally>> _fromDates(
-      Iterable<BaseNode> list, DateTime clock) {
+      Iterable<BaseNode> list, Map<int, DateTime> added, DateTime clock) {
     final months = <String, Map<String, _ShowTally>>{};
     final shows = [
       for (final node in list)
@@ -218,6 +219,39 @@ class MonthlyWatchStats {
           ..id ??= '${node.content?.id ?? ''}'
           ..exact += status.watched * last.difference(first).inDays / days;
       }
+    }
+    // Finished without a date: around when it was put on the list.
+    final around = <(DateTime, String, int, int)>[];
+    for (final node in list) {
+      final status = listStatusOf(node);
+      final id = node.content?.id;
+      if (status == null ||
+          status.status != 'completed' ||
+          status.watched < 1) {
+        continue;
+      }
+      final end = status.finished;
+      if (end != null && sameDay[day(end)]! <= 4) continue;
+      final at = [
+        if (status.started != null) day(status.started!),
+        if (added[id] case final date?) day(date),
+      ];
+      final title = node.content?.title ?? '';
+      if (at.isEmpty || title.isEmpty) continue;
+      final when = at.reduce((a, b) => a.isAfter(b) ? a : b);
+      if (when.isAfter(clock) || (end != null && when == day(end))) continue;
+      around.add((when, title, id ?? 0, status.watched));
+    }
+    final together = <DateTime, int>{};
+    for (final (date, _, _, _) in around) {
+      together.update(date, (n) => n + 1, ifAbsent: () => 1);
+    }
+    for (final (date, title, id, watched) in around) {
+      if (together[date]! > 6) continue;
+      (months[_monthKey(date)] ??= {})
+          .putIfAbsent(title, () => _ShowTally(title))
+        ..id ??= '$id'
+        ..exact += watched;
     }
     return months;
   }

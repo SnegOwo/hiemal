@@ -3,6 +3,7 @@ import 'package:collection/collection.dart';
 import 'package:hiemal/api/credmal.dart';
 import 'package:hiemal/api/hiemalapi.dart';
 import 'package:hiemal/api/account_provider.dart';
+import 'package:hiemal/api/added_dates.dart';
 import 'package:hiemal/api/maluser.dart';
 import 'package:hiemal/cache/cachemanager.dart';
 import 'package:hiemal/constant.dart';
@@ -171,6 +172,7 @@ class _UserStatsScreenState extends State<UserStatsScreen>
         _monthlyHistory = null;
         _picturesById = {};
         _nodes = const [];
+        _added = const {};
       });
     }
     // The full list and the history feed are independent MAL requests. Start
@@ -178,6 +180,7 @@ class _UserStatsScreenState extends State<UserStatsScreen>
     // asking for history, which is why the monthly card lagged every other
     // stat by a whole network round trip.
     _loadInsights(category, request);
+    if (widget.isSelf) _loadAdded(category, request);
     // The MAL history feed (monthly stats) has no AniList equivalent.
     if (user.provider != AccountProvider.anilist) {
       _loadMonthlyStats(category, request);
@@ -199,10 +202,7 @@ class _UserStatsScreenState extends State<UserStatsScreen>
       setState(() {
         _nodes = nodes;
         _insights = UserInsights(nodes, category);
-        final year = YearRecap.yearFor(DateTime.now());
-        _recap = widget.isSelf && year != null && category == 'anime'
-            ? YearRecap.from(nodes, year)
-            : null;
+        _recap = _recapOf(category);
         // History may have landed first (it is usually the faster request).
         // Recompute with the current posters as soon as the list arrives.
         // Without any history the dates on the list still say a lot.
@@ -218,11 +218,37 @@ class _UserStatsScreenState extends State<UserStatsScreen>
     }
   }
 
+  Map<int, DateTime> _added = const {};
+  Set<int> _picked = const {};
+
+  YearRecap? _recapOf(String category) {
+    final year = YearRecap.yearFor(DateTime.now());
+    return widget.isSelf && year != null && category == 'anime'
+        ? YearRecap.from(_nodes, year, added: _added, picked: _picked)
+        : null;
+  }
+
+  /// Everything is shown before this answers, and only gets better with it.
+  Future<void> _loadAdded(String category, int request) async {
+    final year = YearRecap.yearFor(DateTime.now());
+    final picked = year == null ? const <int>{} : await YearRecap.picked(year);
+    final added = await AddedDates.of(widget.username, category);
+    if (!mounted || request != _statsRequest) return;
+    setState(() {
+      _added = added;
+      _picked = picked;
+      if (_nodes.isEmpty) return;
+      _recap = _recapOf(category);
+      if (_monthlyStats != null) _monthlyStats = _monthlyOf(category);
+    });
+  }
+
   MonthlyWatchStats _monthlyOf(String category) => MonthlyWatchStats.fromHistory(
         _monthlyHistory,
         category,
         pictureById: _picturesById,
         list: _nodes,
+        added: _added,
       );
 
   bool _monthlyStatisticsReady(String category) =>
