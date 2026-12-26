@@ -77,8 +77,14 @@ object HiemalWidgetUpdater {
     fun pinFavourite(context: Context): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
         val manager = AppWidgetManager.getInstance(context)
-        return manager.isRequestPinAppWidgetSupported && manager.requestPinAppWidget(
-            ComponentName(context, HiemalFavouriteWidgetProvider::class.java), null, null
+        if (!manager.isRequestPinAppWidgetSupported) return false
+        val art = HiemalWidgetArt(context, 320, 150)
+        art.favourite(HiemalWidgetStore.favourite(context))
+        val preview = Bundle().apply {
+            putParcelable(AppWidgetManager.EXTRA_APPWIDGET_PREVIEW, views(context, art, "", emptyList()))
+        }
+        return manager.requestPinAppWidget(
+            ComponentName(context, HiemalFavouriteWidgetProvider::class.java), preview, null
         )
     }
 

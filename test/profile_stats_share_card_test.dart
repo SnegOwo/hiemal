@@ -60,7 +60,7 @@ void main() {
     ));
     await tester.pump();
     expect(tester.takeException(), isNull);
-    expect(find.text('HIEMAL'), findsOneWidget);
+    expect(find.text('hiemal'), findsOneWidget);
     expect(find.text('Tester'), findsOneWidget);
     expect(find.text('2,320'), findsOneWidget);
     expect(find.text('STATUS BREAKDOWN'), findsOneWidget);

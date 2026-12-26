@@ -150,7 +150,7 @@ class HiemalWidgetArt(private val context: Context, width: Int, height: Int) {
             poster(poster, full, 0f)
             if (words) shade(full, min(110f, h * .7f))
             canvas.restore()
-            if (words) under(name, about, h - 14f, Color.WHITE, 0xCCFFFFFF.toInt())
+            if (words) under(name, about, h - 14f, Color.WHITE, 0xCCFFFFFF.toInt(), if (h < 150f) 1 else 2)
             outline()
             return bitmap
         }
@@ -177,22 +177,24 @@ class HiemalWidgetArt(private val context: Context, width: Int, height: Int) {
             title.at(x, y); y += title.height + 5f
             line?.at(x, y)
         } else {
-            val below = if (words) 46f else 0f
+            val below = if (words) (if (h < 110f) 26f else 44f) * type else 0f
             val tall = min(h - 2 * pad - below, (w - 2 * pad) * 1.5f)
             val wide = tall * 2f / 3f
             val top = (h - below - tall) / 2f
             poster(poster, RectF((w - wide) / 2f, top, (w + wide) / 2f, top + tall), INNER)
-            if (words) under(name, about, h - 12f, strong, quiet)
+            if (words) under(name, about, h - 12f, strong, quiet, 1)
         }
         outline()
         return bitmap
     }
 
     /** The name and one line, standing on [bottom]. */
-    private fun under(name: String, about: String, bottom: Float, strong: Int, quiet: Int) {
+    private fun under(
+        name: String, about: String, bottom: Float, strong: Int, quiet: Int, lines: Int,
+    ) {
         val room = w - 32f
         val line = if (about.isBlank() || h < 110f) null else text(about, geist(13f, 550), quiet, room, 1)
-        val title = text(name, geist(17f, 700), strong, room, if (h < 150f) 1 else 2)
+        val title = text(name, geist(17f, 700), strong, room, lines)
         var y = bottom - title.height - (line?.let { it.height + 2f } ?: 0f)
         title.at(16f, y); y += title.height + 2f
         line?.at(16f, y)
