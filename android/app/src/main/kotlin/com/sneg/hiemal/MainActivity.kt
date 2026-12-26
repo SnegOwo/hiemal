@@ -23,10 +23,11 @@ class MainActivity: FlutterActivity() {
      */
     private fun opened(intent: Intent): Intent {
         if (intent.action != Intent.ACTION_SEND) return intent.apply { data = data?.let(::marked) }
-        val text = intent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
-        val link = LINK.find(text)?.value?.let(Uri::parse)
-            ?: text.trim().takeIf { it.isNotEmpty() && it.length < 80 && "://" !in it }
-                ?.let { Uri.parse("https://myanimelist.net/search/" + Uri.encode(it)) }
+        // Not every app shares a plain String.
+        val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty()
+        val about = intent.getCharSequenceExtra(Intent.EXTRA_SUBJECT)
+            ?: intent.getCharSequenceExtra(Intent.EXTRA_TITLE)
+        val link = page(text) ?: search(if ("://" in text) about?.toString().orEmpty() else text)
         if (link == null) {
             Toast.makeText(this, "that's not an anilist or myanimelist link", Toast.LENGTH_LONG).show()
             return Intent(this, MainActivity::class.java).setAction(Intent.ACTION_MAIN)
@@ -39,6 +40,21 @@ class MainActivity: FlutterActivity() {
         HiemalNativeBridge(applicationContext, flutterEngine.dartExecutor.binaryMessenger)
     }
 
+    private fun page(text: String): Uri? {
+        OLD_LINK.find(text)?.let {
+            return Uri.parse("https://myanimelist.net/${it.groupValues[1]}/${it.groupValues[2]}")
+        }
+        val link = LINK.find(text)?.value ?: return null
+        return Uri.parse(if (link.startsWith("http")) link else "https://$link")
+    }
+
+    /** "Some Title · AniList" is a page about Some Title. */
+    private fun search(words: String): Uri? {
+        val title = words.trim().split(TITLE_END).first().take(80).trim()
+        if (title.isEmpty()) return null
+        return Uri.parse("https://myanimelist.net/search/" + Uri.encode(title))
+    }
+
     /**
      * Flutter only passes the path of a link on when the app is already open.
      * AniList has its own ids, so the path has to say where it came from.
@@ -48,6 +64,8 @@ class MainActivity: FlutterActivity() {
         else link.buildUpon().path("/anilist" + link.path).build()
 
     private companion object {
-        val LINK = Regex("https?://(www\\.)?(myanimelist\\.net|anilist\\.co)/(anime|manga|character|people|profile|forum|news|featured)/[^\\s\"<>]+")
+        val LINK = Regex("(https?://)?(www\\.)?(myanimelist\\.net/(anime|manga|character|people|profile|forum|news|featured)|anilist\\.co/(anime|manga|character|staff|studio))/[^\\s\"<>]+")
+        val OLD_LINK = Regex("myanimelist\\.net/(anime|manga|character|people)\\.php\\?id=(\\d+)")
+        val TITLE_END = Regex("\\s[·|–—-]\\s|\\n")
     }
 }

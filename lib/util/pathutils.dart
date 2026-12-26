@@ -104,7 +104,11 @@ class HiemalPathUtils {
         final malUri = await _malUriForAniList(marked
             ? Uri(pathSegments: uri.pathSegments.skip(1))
             : uri);
-        return malUri == null ? null : _contentDetailed(malUri);
+        if (malUri != null) return _contentDetailed(malUri);
+        // No page for it here, or no answer: its name is in the link.
+        final path = uri.pathSegments.skip(marked ? 1 : 0).toList();
+        final name = path.tryAt(2)?.replaceAll('-', ' ').trim() ?? '';
+        return name.isEmpty ? null : GeneralSearchScreen(searchQuery: name);
       }
       switch (uri.pathSegments.tryAt()) {
         case 'anime':

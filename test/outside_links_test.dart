@@ -6,6 +6,7 @@ import 'package:hiemal/generated/l10n.dart';
 import 'package:hiemal/main.dart';
 import 'package:hiemal/pages/userpop.dart';
 import 'package:hiemal/screens/contentdetailedscreen.dart';
+import 'package:hiemal/screens/generalsearchscreen.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:hiemal/util/pathutils.dart';
 import 'package:http/http.dart' as http;
@@ -52,6 +53,20 @@ void main() {
           http.Response('{"data":{"Media":{"idMal":null}}}', 200)),
     );
     expect(page, isNull);
+  });
+
+  test('when AniList cannot say which one it is, its name is searched',
+      () async {
+    for (final link in [
+      '/anilist/anime/151384/Kaguya-sama-wa-Kokurasetai',
+      '/anilist/character/120649/Kaguya-Shinomiya',
+    ]) {
+      final page = await http.runWithClient(
+        () => HiemalPathUtils.handleUri(Uri.parse(link)),
+        () => MockClient((_) async => http.Response('busy', 500)),
+      );
+      expect((page! as GeneralSearchScreen).searchQuery, startsWith('Kaguya'));
+    }
   });
 
   test('MAL links open with and without a last slash', () async {
