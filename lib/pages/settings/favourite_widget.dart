@@ -35,7 +35,10 @@ class _FavouriteWidgetPageState extends State<FavouriteWidgetPage> {
   Map<String, dynamic> _design = {'background': 'poster', 'words': true};
   Uint8List? _wide, _small;
   bool _hasPhoto = false;
-  bool _busy = false;
+
+  /// What it is busy with, said on the page; null when it is done.
+  String? _doing;
+  bool get _busy => _doing != null;
 
   bool get _chosen => '${_design['title'] ?? ''}'.isNotEmpty;
 
@@ -107,7 +110,7 @@ class _FavouriteWidgetPageState extends State<FavouriteWidgetPage> {
   }
 
   Future<void> _pickShow() async {
-    setState(() => _busy = true);
+    setState(() => _doing = 'getting your list...');
     List<GridPick> all = const [];
     try {
       all = await _titles();
@@ -115,7 +118,7 @@ class _FavouriteWidgetPageState extends State<FavouriteWidgetPage> {
       logHiemal(e);
     }
     if (!mounted) return;
-    setState(() => _busy = false);
+    setState(() => _doing = null);
     if (all.isEmpty) return showToast('nothing on your list yet');
     final pick = await showModalBottomSheet<GridPick>(
       context: context,
@@ -124,7 +127,7 @@ class _FavouriteWidgetPageState extends State<FavouriteWidgetPage> {
       builder: (_) => TitleChooser(all: all),
     );
     if (pick == null || !mounted) return;
-    setState(() => _busy = true);
+    setState(() => _doing = 'getting ${pick.title}...');
     Uint8List? poster;
     try {
       final got = await Dio().get<List<int>>(pick.poster ?? '',
@@ -141,7 +144,7 @@ class _FavouriteWidgetPageState extends State<FavouriteWidgetPage> {
         'about': pick.mine > 0 ? '${pick.mine} / 10' : '',
       }, poster: poster);
     }
-    if (mounted) setState(() => _busy = false);
+    if (mounted) setState(() => _doing = null);
   }
 
   Future<void> _ground(String ground) async {
@@ -151,12 +154,14 @@ class _FavouriteWidgetPageState extends State<FavouriteWidgetPage> {
     if (_hasPhoto && _design['background'] != 'photo') {
       return _change({'background': 'photo'});
     }
-    final image = await ImagePicker()
-        .pickImage(source: ImageSource.gallery, maxWidth: 1600, maxHeight: 1600);
+    final image = await ImagePicker().pickImage(
+        source: ImageSource.gallery, maxWidth: 1600, maxHeight: 1600);
     if (image == null || !mounted) return;
+    setState(() => _doing = 'getting your picture...');
     final bytes = await image.readAsBytes();
     _hasPhoto = true;
     await _change({'background': 'photo', 'photo': true}, photo: bytes);
+    if (mounted) setState(() => _doing = null);
   }
 
   Future<void> _pin() async {
@@ -170,16 +175,20 @@ class _FavouriteWidgetPageState extends State<FavouriteWidgetPage> {
     final p = HiemalPalette.of(context);
     Widget preview(Uint8List? picture, double ratio) => AspectRatio(
           aspectRatio: ratio,
-          child: AnimatedSwitcher(
-            duration: HiemalMotion.reduceMotion(context)
-                ? Duration.zero
-                : HiemalMotion.large,
-            child: picture == null
-                ? const SizedBox.expand()
-                : Image.memory(picture,
-                    key: ValueKey(picture),
-                    gaplessPlayback: true,
-                    fit: BoxFit.contain),
+          child: AnimatedOpacity(
+            opacity: _busy ? .3 : 1,
+            duration: HiemalMotion.standard,
+            child: AnimatedSwitcher(
+              duration: HiemalMotion.reduceMotion(context)
+                  ? Duration.zero
+                  : HiemalMotion.large,
+              child: picture == null
+                  ? const SizedBox.expand()
+                  : Image.memory(picture,
+                      key: ValueKey(picture),
+                      gaplessPlayback: true,
+                      fit: BoxFit.contain),
+            ),
           ),
         );
     return Scaffold(
@@ -193,11 +202,19 @@ class _FavouriteWidgetPageState extends State<FavouriteWidgetPage> {
               Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 420),
-                  child: Column(children: [
-                    preview(_wide, 330 / 156),
-                    const SizedBox(height: 12),
-                    FractionallySizedBox(
-                        widthFactor: 156 / 330, child: preview(_small, 1)),
+                  child: Stack(alignment: Alignment.center, children: [
+                    Column(children: [
+                      preview(_wide, 330 / 156),
+                      const SizedBox(height: 12),
+                      FractionallySizedBox(
+                          widthFactor: 156 / 330, child: preview(_small, 1)),
+                    ]),
+                    if (_busy)
+                      SizedBox.square(
+                        dimension: 34,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 3, color: p.glacier),
+                      ),
                   ]),
                 ),
               ),
@@ -205,7 +222,8 @@ class _FavouriteWidgetPageState extends State<FavouriteWidgetPage> {
               OptionTile(
                 iconData: Icons.favorite_rounded,
                 text: _chosen ? '${_design['title']}' : 'choose a show',
-                desc: _chosen ? 'tap to change it' : 'any one from your list',
+                desc: _doing ??
+                    (_chosen ? 'tap to change it' : 'any one from your list'),
                 onPressed: _busy ? null : _pickShow,
               ),
               const SettingHeader('Background', inset: 4),
