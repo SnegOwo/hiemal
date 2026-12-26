@@ -176,14 +176,21 @@ void main() {
           expect(strip.solidToBottom, isTrue,
               reason: '$name: strip must be solid where the fade joins');
         } else {
-          // Explore: single viewport, backdrop ends where the fade
-          // begins (36dp above the bar bottom) and the gradient owns
+          // One viewport: the backdrop ends where the fade begins (its tail
+          // above the bar bottom) and the gradient owns
           // the tail over the scrolling content.
+          final tail = tester
+              .widget<HiemalFadeStrip>(find
+                  .descendant(
+                      of: find.byType(SliverAppBar),
+                      matching: find.byType(HiemalFadeStrip))
+                  .first)
+              .tail;
           final backdrop = find.descendant(
               of: find.byType(HiemalTitleRowBackdrop),
               matching: find.byType(ColoredBox));
           expect(tester.getRect(backdrop).bottom,
-              closeTo(bar.bottom - HiemalFadeStrip.defaultTail, 0.01),
+              closeTo(bar.bottom - tail, 0.01),
               reason: '$name: backdrop ends where the fade begins');
           expect(find.byType(HiemalBelowBarFade), findsNothing, reason: name);
         }

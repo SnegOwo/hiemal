@@ -122,9 +122,9 @@ void main() {
       expect(find.byType(HiemalTitleRowBackdrop), findsOneWidget);
 
       final restBar = barRect();
-      // Pinned extent: status inset + toolbar + chips strip (53) + tail (36).
+      // Pinned extent: status inset + toolbar + chips strip (53) + tail (20).
       expect(restBar.height,
-          24 + kToolbarHeight + 53 + HiemalFadeStrip.defaultTail);
+          24 + kToolbarHeight + 53 + HiemalFadeStrip.profileTail);
 
       final backdrop = find.descendant(
           of: find.byType(HiemalTitleRowBackdrop),
@@ -133,11 +133,11 @@ void main() {
       final backdropRect = tester.getRect(backdrop);
       expect(backdropRect.left, 0);
       expect(backdropRect.right, 400);
-      // Solid run ends where the gradient tail begins (36dp above the
+      // Solid run ends where the gradient tail begins (20dp above the
       // bar bottom): backdrop bottom == bar bottom - tail.
       expect(backdropRect.height, 24 + kToolbarHeight + 53);
       expect(backdropRect.bottom,
-          restBar.bottom - HiemalFadeStrip.defaultTail);
+          restBar.bottom - HiemalFadeStrip.profileTail);
 
       // Scroll slightly: the block stays put (a floating bar used to
       // collapse the toolbar 56dp and move the seam).
