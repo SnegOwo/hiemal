@@ -163,6 +163,42 @@ String? _formatDate(DateTime? date) {
 bool _sameDate(DateTime? a, DateTime? b) =>
     _formatDate(a) == _formatDate(b);
 
+/// AniList fills in today's date by itself when an entry is saved without one.
+/// When MAL already had the entry in that state and knows no date, a date from
+/// the very day AniList was written to is that guess, not a memory.
+_SyncEntry _withoutGuesses(_SyncEntry ani, _SyncEntry mal) {
+  bool guessed(DateTime? theirs, DateTime? ours) =>
+      ours == null &&
+      theirs != null &&
+      ani.status == mal.status &&
+      ani.updatedAt != null &&
+      _nearDay(theirs, ani.updatedAt!);
+  final start = guessed(ani.startDate, mal.startDate);
+  final finish = guessed(ani.finishDate, mal.finishDate);
+  if (!start && !finish) return ani;
+  return _SyncEntry(
+    malId: ani.malId,
+    status: ani.status,
+    score: ani.score,
+    progress: ani.progress,
+    volumes: ani.volumes,
+    repeating: ani.repeating,
+    repeat: ani.repeat,
+    notes: ani.notes,
+    startDate: start ? null : ani.startDate,
+    finishDate: finish ? null : ani.finishDate,
+    updatedAt: ani.updatedAt,
+  );
+}
+
+/// The same day, or one next to it: AniList's day is not everybody's.
+bool _nearDay(DateTime a, DateTime b) =>
+    DateTime.utc(a.year, a.month, a.day)
+        .difference(DateTime.utc(b.year, b.month, b.day))
+        .inDays
+        .abs() <=
+    1;
+
 bool _sameEntry(_SyncEntry a, _SyncEntry b, String category) {
   if (a.status != b.status || a.score != b.score || a.repeating != b.repeating) {
     return false;
@@ -245,6 +281,7 @@ Future<bool> _writeAniList(_SyncEntry e, String category) async {
       comments: e.notes,
       startDate: start,
       endDate: finish,
+      exactDates: true,
       throwOnRateLimit: true,
       throwOnNotFound: true,
     );
@@ -260,6 +297,7 @@ Future<bool> _writeAniList(_SyncEntry e, String category) async {
     comments: e.notes,
     startDate: start,
     endDate: finish,
+    exactDates: true,
     throwOnRateLimit: true,
     throwOnNotFound: true,
   );
@@ -412,7 +450,10 @@ class AccountSync extends ChangeNotifier {
         final ids = {...malMap.keys, ...aniMap.keys};
         for (final id in ids) {
           final malEntry = malMap[id];
-          final aniEntry = aniMap[id];
+          var aniEntry = aniMap[id];
+          if (malEntry != null && aniEntry != null) {
+            aniEntry = _withoutGuesses(aniEntry, malEntry);
+          }
           if (malEntry == null && aniEntry == null) continue;
           if (malEntry != null && aniEntry != null) {
             if (_sameEntry(malEntry, aniEntry, category)) continue;

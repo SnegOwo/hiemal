@@ -602,6 +602,11 @@ class AniListUser {
     throw AniListException('no AniList media for MAL id $malId ($category)');
   }
 
+  static const _noDate = {'year': null, 'month': null, 'day': null};
+  static bool _hasDate(Object? date) => date is Map && date['year'] != null;
+
+  /// [exactDates]: a date that isn't given is a date that isn't known, and
+  /// AniList must not make one up.
   static Future<MyListStatus?> _saveEntry({
     required String category,
     required int malId,
@@ -614,6 +619,7 @@ class AniListUser {
     String? notes,
     String? startDate,
     String? endDate,
+    bool exactDates = false,
     bool throwOnRateLimit = false,
     bool throwOnNotFound = false,
   }) async {
@@ -644,13 +650,33 @@ class AniListUser {
         if (progressVolumes != null) 'progressVolumes': progressVolumes,
         if (repeat != null) 'repeat': repeat,
         if (notes != null) 'notes': notes,
-        if (startDate != null) 'startedAt': malDateStringToFuzzyDate(startDate),
-        if (endDate != null) 'completedAt': malDateStringToFuzzyDate(endDate),
+        if (startDate != null)
+          'startedAt': malDateStringToFuzzyDate(startDate)
+        else if (exactDates)
+          'startedAt': _noDate,
+        if (endDate != null)
+          'completedAt': malDateStringToFuzzyDate(endDate)
+        else if (exactDates)
+          'completedAt': _noDate,
       };
       variables.removeWhere((key, value) => value == null);
       final data = await AniListClient.query(_saveMutation, variables);
-      final saved = data['SaveMediaListEntry'];
+      var saved = data['SaveMediaListEntry'];
       if (saved is! Map) return null;
+      if (exactDates &&
+          ((startDate == null && _hasDate(saved['startedAt'])) ||
+              (endDate == null && _hasDate(saved['completedAt'])))) {
+        // It guessed all the same. The status no longer changes, so this time
+        // there is nothing to guess about.
+        final again = await AniListClient.query(_saveMutation, {
+          'mediaId': mediaId,
+          if (startDate == null) 'startedAt': _noDate,
+          if (endDate == null) 'completedAt': _noDate,
+        });
+        if (again['SaveMediaListEntry'] is Map) {
+          saved = again['SaveMediaListEntry'] as Map;
+        }
+      }
       _invalidateAccountCaches();
       return anilistEntryToListStatus(
         Map<String, dynamic>.from(saved),
@@ -681,6 +707,7 @@ class AniListUser {
     int? numEpisodesWatched,
     String? startDate,
     String? endDate,
+    bool exactDates = false,
     bool throwOnRateLimit = false,
     bool throwOnNotFound = false,
   }) async {
@@ -695,6 +722,7 @@ class AniListUser {
       notes: comments,
       startDate: startDate,
       endDate: endDate,
+      exactDates: exactDates,
       throwOnRateLimit: throwOnRateLimit,
       throwOnNotFound: throwOnNotFound,
     );
@@ -716,6 +744,7 @@ class AniListUser {
     String? comments,
     String? startDate,
     String? endDate,
+    bool exactDates = false,
     bool throwOnRateLimit = false,
     bool throwOnNotFound = false,
   }) async {
@@ -731,6 +760,7 @@ class AniListUser {
       notes: comments,
       startDate: startDate,
       endDate: endDate,
+      exactDates: exactDates,
       throwOnRateLimit: throwOnRateLimit,
       throwOnNotFound: throwOnNotFound,
     );
