@@ -355,8 +355,9 @@ class AniListUser {
         DateTime.now().difference(cached.at) < _statusTtl) {
       return cached.entry;
     }
-    final data = await AniListClient.query(_entryByMalIdQuery, {
-      'idMal': malId,
+    final data = await AniListClient.query(
+        malId < 0 ? _entryByIdQuery : _entryByMalIdQuery, {
+      malId < 0 ? 'id' : 'idMal': malId.abs(),
       'type': category == 'manga' ? 'MANGA' : 'ANIME',
     });
     final media = data['Media'];
@@ -369,6 +370,21 @@ class AniListUser {
     }
     _statusCache[key] = _StatusCacheEntry(DateTime.now(), entry);
     return entry;
+  }
+
+  /// A title that is only on AniList, for its page. [id] is below zero.
+  static Future<Map<String, dynamic>> detailsOf(int id, String category) async {
+    final data = await AniListClient.query(_mediaByIdQuery, {
+      'id': id.abs(),
+      'type': category == 'manga' ? 'MANGA' : 'ANIME',
+    });
+    final media = Map<String, dynamic>.from(data['Media'] as Map);
+    final text = '${media['description'] ?? ''}'
+        .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
+        .replaceAll(RegExp(r'<[^>]*>'), '')
+        .replaceAll(RegExp(r'\n{3,}'), '\n\n');
+    return anilistMediaToMalNodeJson(media, category)
+      ..['synopsis'] = text.trim();
   }
 
   /// Current list status for one item, used to merge AniList state into the
@@ -586,6 +602,8 @@ class AniListUser {
   }
 
   static Future<int> _mediaIdFor(String category, int malId) async {
+    // Only on AniList: see [anilistMediaToMalNodeJson].
+    if (malId < 0) return -malId;
     final key = '$category:$malId';
     final cached = _mediaIdCache[key];
     if (cached != null) return cached;
@@ -929,6 +947,37 @@ query MediaEntryByMalId(\$idMal: Int, \$type: MediaType) {
       startedAt { year month day }
       completedAt { year month day }
     }
+  }
+}
+''';
+
+final String _entryByIdQuery = _entryByMalIdQuery
+    .replaceFirst(r'$idMal: Int', r'$id: Int')
+    .replaceFirst(r'idMal: $idMal', r'id: $id');
+
+const String _mediaByIdQuery = r'''
+query MediaById($id: Int, $type: MediaType) {
+  Media(id: $id, type: $type) {
+    id
+    idMal
+    description
+    title { romaji english native userPreferred }
+    coverImage { extraLarge large medium }
+    format
+    episodes
+    chapters
+    volumes
+    duration
+    source
+    status
+    meanScore
+    popularity
+    isAdult
+    genres
+    studios { nodes { id name isAnimationStudio } }
+    startDate { year month day }
+    endDate { year month day }
+    siteUrl
   }
 }
 ''';

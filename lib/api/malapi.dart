@@ -90,6 +90,13 @@ class MalApi {
   /// Get Any Anime using Id with default values for fields
   static Future<AnimeDetailed> getAnimeDetails(int animeId,
       {List<String>? fields, bool fromCache = false}) async {
+    if (animeId < 0) {
+      final detail = AnimeDetailed.fromJson(
+          await AniListUser.detailsOf(animeId, 'anime'));
+      final status = await AniListUser.listStatusForMalId(animeId, 'anime');
+      detail.myListStatus = status is MyAnimeListStatus ? status : null;
+      return detail;
+    }
     String url = CredMal.endPoint + "anime/" + animeId.toString();
 
     if (fields != null && fields.length != 0) {
@@ -275,6 +282,13 @@ class MalApi {
   /// Get Any Manga using Id with default values for fields
   static Future<MangaDetailed> getMangaDetails(int mangaId,
       {List<String>? fields, bool fromCache = false}) async {
+    if (mangaId < 0) {
+      final detail = MangaDetailed.fromJson(
+          await AniListUser.detailsOf(mangaId, 'manga'));
+      final status = await AniListUser.listStatusForMalId(mangaId, 'manga');
+      detail.myListStatus = status is MyMangaListStatus ? status : null;
+      return detail;
+    }
     String url = CredMal.endPoint + "manga/" + mangaId.toString();
 
     if (fields != null && fields.length != 0) {

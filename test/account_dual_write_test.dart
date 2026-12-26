@@ -44,6 +44,9 @@ Map<String, dynamic> _viewerJson() => {
       }
     };
 
+/// Which title AniList was last told to change.
+Object? _changed;
+
 MockClient _client(List<String> calls, {List<String>? auth}) =>
     MockClient((request) async {
       if (auth != null) {
@@ -74,6 +77,7 @@ MockClient _client(List<String> calls, {List<String>? auth}) =>
         }
         if (query.contains('SaveMediaListEntry')) {
           calls.add('anilist-write');
+          _changed = variables['mediaId'];
           return _json({
             'data': {
               'SaveMediaListEntry': {
@@ -123,6 +127,17 @@ void main() {
     user.anilistAuthValid = true;
     app.user = user;
     AniListUser.reset();
+  });
+
+  test('a title that is only on AniList is changed there, and only there',
+      () async {
+    final calls = <String>[];
+    await http.runWithClient(
+        () => MalUser.updateMyAnimeListStatus(-105398,
+            status: 'watching', numEpisodesWatched: 5),
+        () => _client(calls));
+    expect(calls, ['anilist-write']);
+    expect(_changed, 105398);
   });
 
   test('an edit with both accounts connected writes to both', () async {

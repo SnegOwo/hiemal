@@ -196,7 +196,11 @@ class MalUser {
       String? endDate}) async {
     final malConnected = user.isMalConnected;
     final anilistConnected = user.isAniListConnected;
-    if (user.syncBothAccounts && malConnected && anilistConnected) {
+    // Below zero it is only on AniList.
+    if (user.syncBothAccounts &&
+        malConnected &&
+        anilistConnected &&
+        animeId > 0) {
       final results = await Future.wait<MyAnimeListStatus?>([
         updateMyAnimeListStatusMal(animeId,
             status: status,
@@ -321,7 +325,11 @@ class MalUser {
       String? endDate}) async {
     final malConnected = user.isMalConnected;
     final anilistConnected = user.isAniListConnected;
-    if (user.syncBothAccounts && malConnected && anilistConnected) {
+    // Below zero it is only on AniList.
+    if (user.syncBothAccounts &&
+        malConnected &&
+        anilistConnected &&
+        mangaId > 0) {
       final results = await Future.wait<MyMangaListStatus?>([
         updateMyMangaListStatusMal(mangaId,
             status: status,
@@ -523,7 +531,11 @@ class MalUser {
       {String category = "anime"}) async {
     final malConnected = user.isMalConnected;
     final anilistConnected = user.isAniListConnected;
-    if (user.syncBothAccounts && malConnected && anilistConnected) {
+    // Below zero it is only on AniList.
+    if (user.syncBothAccounts &&
+        malConnected &&
+        anilistConnected &&
+        id > 0) {
       final results = await Future.wait<bool>([
         deleteFromListMal(id, category: category),
         AniListUser.deleteFromList(id, category: category),

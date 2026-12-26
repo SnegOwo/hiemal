@@ -282,7 +282,10 @@ Map<String, dynamic> anilistMediaToMalNodeJson(
     }
   }
   final node = <String, dynamic>{
-    'id': media['idMal'] ?? media['id'],
+    // The two sites count on their own: a bare AniList id would be somebody
+    // else's id on MyAnimeList. Below zero it can't be mistaken for one.
+    'id': media['idMal'] ??
+        (media['id'] is num ? -(media['id'] as num).toInt() : null),
     'title': titleOf('romaji') ??
         titleOf('english') ??
         titleOf('userPreferred') ??
