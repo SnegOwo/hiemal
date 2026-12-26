@@ -40,8 +40,8 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   // Chips strip content height: 6 top pad + 40 row + 7 bottom pad.
   static const double _chipsHeight = 53;
-  static const double _bottomHeight =
-      _chipsHeight + HiemalFadeStrip.defaultTail;
+  static const double _tail = HiemalFadeStrip.profileTail;
+  static const double _bottomHeight = _chipsHeight + _tail;
 
   ScrollController scrollController = new ScrollController();
   ScrollController bodyHeaderController = new ScrollController();
@@ -287,6 +287,7 @@ class _HomePageState extends State<HomePage> {
     return PreferredSize(
       preferredSize: Size(double.infinity, _bottomHeight),
       child: HiemalFadeStrip.pinnedBar(
+        tail: _tail,
         // Pinned bar: frost solid full-width behind the chips (no L/R
         // edge fade ghosting the first/last chip); the vertical tail
         // below the chips fades over content in this same viewport.
@@ -438,10 +439,14 @@ class _ContentHomeWidgetState extends State<ContentHomeWidget>
   // ignore: must_call_super
   Widget build(BuildContext context) {
     if (!apiPref.value.authOnly || user.status == AuthStatus.AUTHENTICATED) {
-      return HiemalLoadSwap(
-        loading: !_failed && content == null,
-        skeleton: _loadingWidget,
-        child: _failed ? _failedWidget : _doneWidget,
+      // Below, not above: the bar on top already leaves room for the first one.
+      return Padding(
+        padding: const EdgeInsets.only(bottom: HiemalShape.gapSection),
+        child: HiemalLoadSwap(
+          loading: !_failed && content == null,
+          skeleton: _loadingWidget,
+          child: _failed ? _failedWidget : _doneWidget,
+        ),
       );
     } else
       return SB.z;
@@ -465,7 +470,6 @@ class _ContentHomeWidgetState extends State<ContentHomeWidget>
   Widget get _forumTopics {
     return Column(
       children: [
-        const SizedBox(height: HiemalShape.gapSection),
         HomePageTitleWidget(content, apiPref),
         ForumTopicsList(
           topics: content?.data,
@@ -480,7 +484,6 @@ class _ContentHomeWidgetState extends State<ContentHomeWidget>
   Widget get _buildNewsWidget {
     return Column(
       children: [
-        const SizedBox(height: HiemalShape.gapSection),
         HomePageTitleWidget(content, apiPref),
         if (content?.data == null || content.data.isEmpty)
           HomePageNewsWidget(List.generate(6, (index) => FeaturedBaseNode()))
@@ -500,7 +503,6 @@ class _ContentHomeWidgetState extends State<ContentHomeWidget>
     var height = tile.containerHeight;
 
     return Column(children: [
-      const SizedBox(height: HiemalShape.gapSection),
       HomePageTitleWidget(content, apiPref),
       (content?.data != null && content.data.isNotEmpty)
           ? horizontalList(
