@@ -57,11 +57,13 @@ void main() {
     expect(YearRecap.yearFor(DateTime(2027, 2)), isNull);
   });
 
-  test('counts what was finished that year and nothing else', () {
+  test('counts what was watched that year and nothing else', () {
     final recap = YearRecap.from(_aYear(), 2026)!;
-    expect(recap.titles.map((t) => t.id), [1, 5, 2, 3, 4]);
-    expect(recap.episodes, 60);
-    expect(recap.hours, 24);
+    expect(recap.titles.map((t) => t.id), [1, 5, 7, 2, 3, 4]);
+    // The dropped one was watched as well.
+    expect(recap.finished, 5);
+    expect(recap.episodes, 62);
+    expect(recap.hours, closeTo(24.8, .01));
     expect(recap.scored.map((t) => t.id), [3, 2, 4, 1, 5]);
     expect(recap.withScore(10), 2);
     expect(recap.usual, 10);
@@ -89,7 +91,7 @@ void main() {
       _done(70, changed: DateTime(2026, 7, 2, 12)),
     ], 2026)!;
     expect(recap.titles.map((t) => t.id), contains(70));
-    expect(recap.titles.length, 6);
+    expect(recap.titles.length, 7);
   });
 
   test('a sync that dates half your list today does not fool it', () {
@@ -105,7 +107,7 @@ void main() {
       // Started this year, so finished this year whatever the day.
       _done(80, started: DateTime(2026, 4, 4), finished: day),
     ], 2026)!;
-    expect(recap.titles.map((t) => t.id), [1, 5, 80, 2, 3, 4]);
+    expect(recap.titles.map((t) => t.id), [1, 5, 80, 7, 2, 3, 4]);
   });
 
   test('what the list was told counts where the dates are missing', () {
@@ -121,13 +123,13 @@ void main() {
           // Finished in another year, whenever it was put on the list.
           6: DateTime(2026, 1, 1),
         })!;
-    expect(recap.titles.map((t) => t.id), [1, 90, 5, 2, 3, 4]);
+    expect(recap.titles.map((t) => t.id), [1, 90, 5, 7, 2, 3, 4]);
     expect(recap.unsure.map((t) => t.id), [91, 92]);
     final more = recap.including({92})!;
-    expect(more.titles.map((t) => t.id), [1, 90, 5, 2, 3, 4, 92]);
+    expect(more.titles.map((t) => t.id), [1, 90, 5, 7, 2, 3, 4, 92]);
     // Still there, to take it back.
     expect(more.unsure.map((t) => t.id), containsAll([91, 92]));
-    expect(more.including({})!.titles.length, 6);
+    expect(more.including({})!.titles.length, 7);
   });
 
   testWidgets('what is missing can be added, and the page counts again',
@@ -150,14 +152,14 @@ void main() {
             name: 'SnegOwo',
             page: 1)));
     await wait();
-    expect(find.bySemanticsLabel(RegExp(r'^5\b')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^6\b')), findsOneWidget);
     await tester.tap(find.text('something missing?'));
     await wait();
     await tester.tap(find.bySemanticsLabel(RegExp(r'number 90$')));
     await wait();
     await tester.tap(find.text('add 1'));
     await wait();
-    expect(find.bySemanticsLabel(RegExp(r'^6\b')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^7\b')), findsOneWidget);
     expect(tester.takeException(), isNull);
     expect(await YearRecap.picked(2026), {90});
   });

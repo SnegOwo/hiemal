@@ -2,7 +2,7 @@ import 'package:hiemal/util/list_status.dart';
 import 'package:hiemal_commons/hiemal_commons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// One anime finished during the year.
+/// One anime watched during the year.
 class RecapTitle {
   const RecapTitle({
     required this.id,
@@ -16,6 +16,7 @@ class RecapTitle {
     this.started,
     this.aired,
     this.genres = const [],
+    this.done = true,
   });
 
   final int id;
@@ -30,6 +31,9 @@ class RecapTitle {
 
   /// The year it came out.
   final int? aired;
+
+  /// Finished, and not just started or dropped.
+  final bool done;
 
   /// In small letters: 'romance'.
   final List<String> genres;
@@ -82,6 +86,12 @@ class YearRecap {
     return now.month == 1 ? now.year - 1 : null;
   }
 
+  static bool _planned(String? status) =>
+      status == null || status.startsWith('plan_to');
+
+  /// Everything watched counts, like on MyAnimeList's own look back: also what
+  /// was dropped or isn't over yet.
+  ///
   /// [added] is when something was put on the list, and [picked] what somebody
   /// said they watched this year.
   static YearRecap? from(Iterable<BaseNode> nodes, int year,
@@ -90,7 +100,8 @@ class YearRecap {
       for (final node in nodes)
         if (node.content case final AnimeDetailed anime when anime.id != null)
           if (listStatusOf(node) case final status?
-              when status.status == 'completed')
+              when status.status == 'completed' ||
+                  (status.watched > 0 && !_planned(status.status)))
             (anime: anime, status: status),
     ];
     // Nobody finishes five anime in a day. A pile like that is a list being
@@ -108,6 +119,7 @@ class YearRecap {
     final unsure = <RecapTitle>[];
     for (final (:anime, :status) in done) {
       final id = anime.id!;
+      final over = status.status == 'completed';
       final finished = piled(status.finished) ? null : status.finished;
       final started = status.finished != null &&
               status.started != null &&
@@ -133,6 +145,12 @@ class YearRecap {
         when = signs.reduce((a, b) => a.isAfter(b) ? a : b);
       }
       if (when == null && picked.contains(id)) when = DateTime(year, 12, 31);
+      // Of something long that goes on for years, nobody knows how much of it
+      // was this one.
+      final episodes =
+          over || [finished, started, aired, added[id]].any((sign) => sign?.year == year)
+              ? status.watched
+              : 0;
       final title = RecapTitle(
         id: id,
         title: anime.title ?? '',
@@ -140,9 +158,9 @@ class YearRecap {
         poster: anime.mainPicture?.large ?? anime.mainPicture?.medium,
         mine: status.score,
         mean: anime.mean ?? 0,
-        episodes: status.watched,
-        minutes:
-            status.watched * (anime.averageEpisodeDuration ?? 24 * 60) / 60,
+        episodes: episodes,
+        done: over,
+        minutes: episodes * (anime.averageEpisodeDuration ?? 24 * 60) / 60,
         started: started,
         aired: aired?.year,
         genres: [
@@ -172,6 +190,7 @@ class YearRecap {
           );
   }
 
+  late final int finished = titles.where((t) => t.done).length;
   late final int episodes = titles.fold(0, (sum, t) => sum + t.episodes);
   late final double hours = titles.fold(0.0, (sum, t) => sum + t.minutes) / 60;
 
