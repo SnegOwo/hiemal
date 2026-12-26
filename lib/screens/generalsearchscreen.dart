@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:hiemal/util/genre_lookup.dart';
 import 'dart:convert';
 
@@ -28,7 +29,6 @@ import 'package:hiemal/util/streamutils.dart';
 import 'package:hiemal/widgets/avatarwidget.dart';
 import 'package:hiemal/widgets/club/clublistwidget.dart';
 import 'package:hiemal/widgets/custombutton.dart';
-import 'package:hiemal/widgets/customfuture.dart';
 import 'package:hiemal/widgets/forum/forumtopicwidget.dart';
 import 'package:hiemal/widgets/listsortfilter.dart';
 import 'package:hiemal/widgets/loading/skeleton.dart';
@@ -423,14 +423,18 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
   }
 
   int _searchId = 0;
-  String? _suggestionCacheKey;
-  Future<List<_SearchSuggestion>>? _suggestionCacheFuture;
+
+  /// Waits for a pause in the typing before asking for suggestions.
+  Timer? _typing;
+  List<_SearchSuggestion> _suggestions = const [];
 
   Future<void> startSearch(String query,
       {bool isSpecialQuery = false, bool fromCache = true}) async {
     if (stage == SearchStage.started) {
       return;
     }
+    _typing?.cancel();
+    _suggestions = const [];
     final searchId = ++_searchId;
     bool isStale() => searchId != _searchId;
     if (fromCache && user.status == AuthStatus.AUTHENTICATED) {
@@ -646,6 +650,7 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
   @override
   void dispose() {
     _searchController.dispose();
+    _typing?.cancel();
     _searchTextListener.dispose();
     tabController.dispose();
     focusNode.dispose();
@@ -799,7 +804,7 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
     final Widget content;
     var loading = false;
     if (stage == SearchStage.notstarted) {
-      content = _streamSimilarNames(sp.data);
+      content = _buildHistory(sp.data, _suggestions);
     } else if (stage == SearchStage.started && !_hasPreviousResults) {
       loading = true;
       content = const SizedBox.shrink();
@@ -854,41 +859,21 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
     );
   }
 
-  Widget _streamSimilarNames(HistoryData? data) {
-    if (!['anime', 'manga', 'all'].contains(category)) {
-      return _buildHistory(data);
+  /// Suggestions for what is in the field now. The last ones stay until the
+  /// new ones are here, and an answer that comes too late is ignored.
+  void _suggest(String value) {
+    _typing?.cancel();
+    final text = value.trim();
+    if (text.length < 2 || text.startsWith('#')) {
+      if (_suggestions.isNotEmpty) setState(() => _suggestions = const []);
+      return;
     }
-    return StreamBuilder<String>(
-      stream: _searchTextListener.stream
-          .throttle(const Duration(milliseconds: 320)),
-      builder: (_, snap) {
-        final text = snap.data?.trim();
-        if (text != null && text.isNotBlank && !text.startsWith('#')) {
-          return _suggestionsSearch(text, data);
-        }
-        return _buildHistory(data);
-      },
-    );
-  }
-
-  Widget _suggestionsSearch(String text, HistoryData? data) {
-    if (text.length < 2) return _buildHistory(data);
-    final cats = category == 'all' ? const ['anime', 'manga'] : [category];
-    final cacheKey = '$category|$text';
-    if (_suggestionCacheKey != cacheKey || _suggestionCacheFuture == null) {
-      _suggestionCacheKey = cacheKey;
-      _suggestionCacheFuture = _fetchSuggestions(text, cats);
-    }
-    return CFutureBuilder<List<_SearchSuggestion>>(
-      key: ValueKey('search-suggest-$category-$text'),
-      done: (snap) {
-        final rows = snap.data ?? const <_SearchSuggestion>[];
-        if (rows.isEmpty) return _buildHistory(data);
-        return _buildHistory(data, rows);
-      },
-      loadingChild: _buildHistory(data),
-      future: _suggestionCacheFuture,
-    );
+    _typing = Timer(const Duration(milliseconds: 280), () async {
+      final found = await _fetchSuggestions(text,
+          contentTypes.contains(category) ? [category] : const ['anime', 'manga']);
+      if (!mounted || _searchController.text.trim() != text) return;
+      setState(() => _suggestions = found);
+    });
   }
 
   Future<List<_SearchSuggestion>> _fetchSuggestions(
@@ -1720,6 +1705,7 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
             onPressed: () {
               if (snapshot.data != null && snapshot.data!.isNotBlank) {
                 _searchController.clear();
+                _onFieldValueChange('');
                 if (isSpecialQuery && mounted) {
                   setState(() {
                     isSpecialQuery = false;
@@ -1809,12 +1795,14 @@ class _GeneralSearchScreenState extends State<GeneralSearchScreen>
             });
         }
       }
-    } else {
-      if (mounted && stage != SearchStage.notstarted)
-        setState(() {
-          stage = SearchStage.notstarted;
-        });
     }
+    // Another text is another search: whatever was found or is still on its
+    // way belongs to the last one.
+    if (stage != SearchStage.notstarted && value.trim() != prevQuery.trim()) {
+      _searchId++;
+      setState(() => stage = SearchStage.notstarted);
+    }
+    _suggest(value);
   }
 
   void _onCategorySelect(String value) {

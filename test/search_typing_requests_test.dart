@@ -61,4 +61,53 @@ void main() {
       });
     });
   });
+
+  for (final category in ['all', 'character']) {
+    testWidgets('a second search in $category suggests again after deleting',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      FlutterSecureStorage.setMockInitialValues({});
+      dotenv.testLoad(
+        fileInput: 'MAL_CLIENT_ID=test\nAPP_CONFIG_URL=https://config.test',
+      );
+      await S.load(const Locale('en'));
+      user = User.fromJson({});
+      await tester.runAsync(StreamUtils.i.init);
+      await http.runWithClient(() async {
+        await tester.pumpWidget(MaterialApp(
+          localizationsDelegates: const [S.delegate],
+          supportedLocales: S.delegate.supportedLocales,
+          home: GeneralSearchScreen(
+              autoFocus: false, category: category, searchQuery: 'frieren'),
+        ));
+        for (var i = 0; i < 8; i++) {
+          await tester.pump(const Duration(milliseconds: 500));
+        }
+        final field = find.byType(TextFormField);
+        // With the keyboard, one letter at a time.
+        for (final text in ['frier', 'fr', 'f', '', 'n', 'na', 'naruto']) {
+          await tester.enterText(field, text);
+          await tester.pump(const Duration(milliseconds: 90));
+        }
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump(const Duration(seconds: 1));
+        tester.takeException();
+        expect(find.text('Found naruto'), findsWidgets);
+        await tester.pumpWidget(const SizedBox());
+        await tester.pump(const Duration(seconds: 1));
+        tester.takeException();
+      }, () {
+        return MockClient((request) async {
+          final query = request.url.queryParameters['q'];
+          if (query == null || !request.url.path.contains('/anime')) {
+            return http.Response('{}', 404);
+          }
+          return http.Response(
+              '{"data":[{"node":{"id":20,"title":"Found $query"}}],"paging":{}}',
+              200,
+              headers: {'content-type': 'application/json'});
+        });
+      });
+    });
+  }
 }
