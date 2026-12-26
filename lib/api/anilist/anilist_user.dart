@@ -605,6 +605,17 @@ class AniListUser {
   static const _noDate = {'year': null, 'month': null, 'day': null};
   static bool _hasDate(Object? date) => date is Map && date['year'] != null;
 
+  /// Forgets when something was finished; true when it really is forgotten.
+  static Future<bool> clearFinishDate(int malId, String category) async {
+    final data = await AniListClient.query(_saveMutation, {
+      'mediaId': await _mediaIdFor(category, malId),
+      'completedAt': _noDate,
+    });
+    final saved = data['SaveMediaListEntry'];
+    _invalidateAccountCaches();
+    return saved is Map && !_hasDate(saved['completedAt']);
+  }
+
   /// [exactDates]: a date that isn't given is a date that isn't known, and
   /// AniList must not make one up.
   static Future<MyListStatus?> _saveEntry({

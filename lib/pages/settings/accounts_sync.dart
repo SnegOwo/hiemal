@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hiemal/api/account_provider.dart';
 import 'package:hiemal/api/account_sync.dart';
+import 'package:hiemal/pages/settings/made_up_dates_card.dart';
 import 'package:hiemal/api/anilist/anilist_auth.dart';
 import 'package:hiemal/api/auth/auth.dart';
 import 'package:hiemal/main.dart';
@@ -412,6 +413,7 @@ class _AccountsSyncPageState extends State<AccountsSyncPage> {
             _accountCard(context, AccountProvider.mal),
             _accountCard(context, AccountProvider.anilist),
             _syncCard(context),
+            if (user.hasBothAccounts) const MadeUpDatesCard(),
           ],
         ),
       ),
