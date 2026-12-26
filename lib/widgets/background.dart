@@ -86,11 +86,15 @@ class Background extends StatelessWidget {
                                 : (height ??
                                     MediaQuery.of(context).size.height / 1.9),
                             child: CustomPaint(
-                              foregroundPainter: FadingEffect(
-                                color: baseColor,
-                                start: 200,
-                                end: 255,
-                              ),
+                              // Made for the built-in pictures; it leaves almost
+                              // nothing of one that is meant to be seen.
+                              foregroundPainter: showLocalFile
+                                  ? null
+                                  : FadingEffect(
+                                      color: baseColor,
+                                      start: 200,
+                                      end: 255,
+                                    ),
                               child: showLocalFile
                                   ? Image.file(
                                       File(url!),

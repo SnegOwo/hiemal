@@ -210,16 +210,21 @@ class _UserContentBuilderState extends State<UserContentBuilder>
         widget.refreshKey != oldWidget.refreshKey;
   }
 
+  /// See-through only over a picture somebody chose to have behind it.
+  Color get _ground => widget.username.equals('@me') && user.pref.bgPath != null
+      ? Colors.transparent
+      : HiemalPalette.of(context).frost;
+
   Widget _frostMessage(Widget child) => SizedBox.expand(
         child: ColoredBox(
-          color: HiemalPalette.of(context).frost,
+          color: _ground,
           child: Center(child: child),
         ),
       );
 
   Widget _loadingSkeleton() => SizedBox.expand(
         child: ColoredBox(
-          color: HiemalPalette.of(context).frost,
+          color: _ground,
           // No viewport here: this also sits in a SliverFillRemaining slot,
           // where a ListView breaks intrinsic-dimension queries.
           child: SkeletonShimmer(
@@ -255,7 +260,7 @@ class _UserContentBuilderState extends State<UserContentBuilder>
       // Frost surface: an empty/error/loading list must never fall through
       // to a default (grey/white) Material surface behind the viewport.
       child: ColoredBox(
-        color: HiemalPalette.of(context).frost,
+        color: _ground,
         child: Stack(
           children: [
             Padding(
@@ -306,7 +311,7 @@ class _UserContentBuilderState extends State<UserContentBuilder>
             SizedBox(
               width: MediaQuery.of(context).size.width,
               child: Material(
-                color: HiemalPalette.of(context).frost,
+                color: _ground,
                 child: _listSubHeaderWidget(),
               ),
             ),

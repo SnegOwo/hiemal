@@ -285,7 +285,12 @@ class _UserPopSlideOpenPageState extends State<UserPopSlideOpenPage>
     if (widget.isSelf && user.status != AuthStatus.AUTHENTICATED) {
       return Scaffold(body: SigninWidget(update: _onSignInChange));
     }
-    return Scaffold(body: _customScrollView(_fullScreenScrollController));
+    return Scaffold(
+        // The home shell paints a chosen picture behind its tabs.
+        backgroundColor: widget.isSelf && user.pref.bgPath != null
+            ? Colors.transparent
+            : null,
+        body: _customScrollView(_fullScreenScrollController));
   }
 
   // Collapsing header geometry: 176dp banner/flexible area + the pinned
