@@ -127,7 +127,8 @@ class _SecretName extends StatefulWidget {
 class _SecretNameState extends State<_SecretName>
     with SingleTickerProviderStateMixin {
   late final AnimationController _time = AnimationController(
-      vsync: this, duration: Duration(milliseconds: widget.secret.milliseconds));
+      vsync: this,
+      duration: Duration(milliseconds: widget.secret.milliseconds));
 
   // He remembers every one of them, so the count outlives the app.
   static const _livesKey = 'subaru_lives';
@@ -223,8 +224,8 @@ class _SecretNameState extends State<_SecretName>
               _Secret.meter => _meter(context),
               _Secret.boom => _boom(context),
               _Secret.infinity => CustomPaint(
-                  foregroundPainter: _Infinity(
-                      _time.value, HiemalPalette.of(context).glacier),
+                  foregroundPainter:
+                      _Infinity(_time.value, HiemalPalette.of(context).glacier),
                   child: _text()),
               _Secret.forgotten => _forgotten(),
               _Secret.hide => _hide(),
@@ -313,9 +314,8 @@ class _SecretNameState extends State<_SecretName>
       Transform.scale(
         scale: 1 + .05 * beat + .06 * sin(_at(_wakes, .88) * pi),
         child: CustomPaint(
-          foregroundPainter: falling && snow != null
-              ? _Snowfall(snow, t, p.glacier)
-              : null,
+          foregroundPainter:
+              falling && snow != null ? _Snowfall(snow, t, p.glacier) : null,
           child: Opacity(
             opacity: !falling
                 ? 1
@@ -409,8 +409,8 @@ class _SecretNameState extends State<_SecretName>
     if (now == 0 || _time.value == 1) return _text();
     if (now < 2.5) return _typed(now / 2.5);
     final left = (42.5 - now).ceil();
-    final gone = ((now - 42.5) / .5).clamp(0.0, 1.0) -
-        ((now - 45) / 1).clamp(0.0, 1.0);
+    final gone =
+        ((now - 42.5) / .5).clamp(0.0, 1.0) - ((now - 45) / 1).clamp(0.0, 1.0);
     return _saying(
         Opacity(opacity: (1 - gone).clamp(0.0, 1.0), child: _text()),
         left > 0 ? 1 : (1 - (now - 42.5) / .4).clamp(0.0, 1.0),
@@ -427,8 +427,8 @@ class _SecretNameState extends State<_SecretName>
       ])
         Transform.translate(
             offset: Offset(x, y) * out,
-            child: Opacity(
-                opacity: (seen * out).clamp(0.0, 1.0), child: _text())),
+            child:
+                Opacity(opacity: (seen * out).clamp(0.0, 1.0), child: _text())),
       _text(),
     ]);
   }
@@ -500,8 +500,7 @@ class _SecretNameState extends State<_SecretName>
     final down = _at(.3, .42, Curves.easeOutBack) - _at(.86, 1);
     return _saying(
         CustomPaint(
-          foregroundPainter:
-              _Explosion(t, HiemalPalette.of(context).glacier),
+          foregroundPainter: _Explosion(t, HiemalPalette.of(context).glacier),
           child: Transform.translate(
             offset: Offset(sin(t * 420) * 2.6 * charge, 5 * down),
             child: Transform.rotate(
@@ -531,7 +530,9 @@ class _SecretNameState extends State<_SecretName>
       child: FractionalTranslation(
         translation: Offset(0, 1.05 * away - .42 * peek),
         child: Transform.scale(
-            scale: 1 - .22 * away, alignment: Alignment.topCenter, child: _text()),
+            scale: 1 - .22 * away,
+            alignment: Alignment.topCenter,
+            child: _text()),
       ),
     );
   }
@@ -658,8 +659,8 @@ class _Meadow extends CustomPainter {
       ..strokeCap = StrokeCap.round;
     for (var i = 0; i < count; i++) {
       final start = random.nextDouble() * .45;
-      final grown = Curves.easeOutCubic
-          .transform(((t - start) / .4).clamp(0.0, 1.0));
+      final grown =
+          Curves.easeOutCubic.transform(((t - start) / .4).clamp(0.0, 1.0));
       final open = Curves.easeOutBack
           .transform(((t - start - .28) / .25).clamp(0.0, 1.0));
       final x = size.width * (i + .2 + .6 * random.nextDouble()) / count;
@@ -700,6 +701,9 @@ class _Snowfall extends CustomPainter {
 
   static const _back = .62;
 
+  /// The one colour in the app that isn't a poster. He earned it.
+  static const _blood = Color(0xFFD0142C);
+
   @override
   void paint(Canvas canvas, Size size) {
     double at(double from, double to) =>
@@ -717,16 +721,21 @@ class _Snowfall extends CustomPainter {
       final home = at(_back + .07 * late, _SecretNameState._wakes - .01);
       final rise = 1 - Curves.easeInOutCubic.transform(home);
       final pile = 7 * late * (.5 + .5 * sin(x * .11));
-      moved[i] = x + (side * 26 * fall + sin(down * 9 + late * 6) * 3 * down) * rise;
+      moved[i] =
+          x + (side * 26 * fall + sin(down * 9 + late * 6) * 3 * down) * rise;
       moved[i + 1] = y + (ground - pile - y) * fall * rise;
     }
     final buried = Curves.easeInOut.transform(at(.44, .52)) -
         Curves.easeInOut.transform(at(_back - .03, _back + .02));
+    // It turns red as it comes loose, and is only his name again at the end.
+    final bleeding = at(.09, .17) -
+        at(_SecretNameState._wakes - .06, _SecretNameState._wakes);
     canvas.drawRawPoints(
         ui.PointMode.points,
         moved,
         Paint()
-          ..color = color.withValues(alpha: 1 - .88 * buried)
+          ..color = Color.lerp(color, _blood, bleeding)!
+              .withValues(alpha: 1 - .7 * buried)
           ..strokeWidth = _SecretNameState._grain.toDouble()
           ..isAntiAlias = false);
   }
@@ -757,10 +766,12 @@ class _Infinity extends CustomPainter {
       final came = 1 - exp(-max(0, t - start) * 9);
       final way = Offset(cos(angle) * near.dx, sin(angle) * near.dy);
       final far = stop + (1 - came) * 3.4 + away * 5;
-      paint.color = color.withValues(alpha: (came * .85 * (1 - away)).clamp(0, 1));
+      paint.color =
+          color.withValues(alpha: (came * .85 * (1 - away)).clamp(0, 1));
       final spot = centre + way * far;
       canvas.drawRect(
-          Rect.fromLTWH((spot.dx / 3).round() * 3, (spot.dy / 3).round() * 3, 3, 3),
+          Rect.fromLTWH(
+              (spot.dx / 3).round() * 3, (spot.dy / 3).round() * 3, 3, 3),
           paint);
     }
   }
@@ -785,17 +796,13 @@ class _Frost extends CustomPainter {
       final x = size.width * (i + random.nextDouble()) / count;
       final y = size.height * random.nextDouble();
       final start = .04 + .34 * random.nextDouble();
-      final grown = Curves.easeOutCubic
-          .transform(((t - start) / .22).clamp(0.0, 1.0));
+      final grown =
+          Curves.easeOutCubic.transform(((t - start) / .22).clamp(0.0, 1.0));
       final drop = ((t - .74 - .05 * random.nextDouble()) / .2).clamp(0.0, 1.0);
       final reach = 5 + 9 * random.nextDouble();
       if (grown == 0 || drop == 1) continue;
-      paintFlake(
-          canvas,
-          Offset(x, y + 70 * drop * drop),
-          reach * grown,
-          color.withValues(alpha: (1 - drop) * .95),
-          1.4);
+      paintFlake(canvas, Offset(x, y + 70 * drop * drop), reach * grown,
+          color.withValues(alpha: (1 - drop) * .95), 1.4);
     }
   }
 
