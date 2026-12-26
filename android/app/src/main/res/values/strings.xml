@@ -4,4 +4,6 @@
     <string name="widget_watching_description">Currently watching, with posters and episode progress.</string>
     <string name="widget_airing_label">Hiemal Next Up</string>
     <string name="widget_airing_description">The next episode from your watchlist.</string>
+    <string name="widget_favourite_label">Hiemal Favourite</string>
+    <string name="widget_favourite_description">One show you love, the way you want it. Design it in Settings.</string>
 </resources>

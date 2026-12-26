@@ -23,6 +23,8 @@ import android.text.format.DateUtils
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
+import org.json.JSONObject
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -125,6 +127,101 @@ class HiemalWidgetArt(private val context: Context, width: Int, height: Int) {
         }
         outline()
         return count
+    }
+
+    /** One show, the way its owner designed it in the app. */
+    fun favourite(design: JSONObject?): Bitmap {
+        surface()
+        val name = design?.optString("title").orEmpty()
+        if (name.isBlank()) {
+            quiet("choose your favourite in hiemal")
+            return bitmap
+        }
+        val about = design?.optString("about").orEmpty()
+        val words = design?.optBoolean("words", true) != false
+        val ground = design?.optString("background") ?: "poster"
+        val poster = HiemalWidgetStore.favouriteImage(context, "poster")
+        val photo = if (ground == "photo") HiemalWidgetStore.favouriteImage(context, "photo") else null
+        val full = RectF(0f, 0f, w, h)
+
+        canvas.save()
+        canvas.clipPath(rounded(full, CORNER))
+        if (ground == "poster" || (ground == "photo" && photo == null)) {
+            poster(poster, full, 0f)
+            if (words) shade(full, min(110f, h * .7f))
+            canvas.restore()
+            if (words) under(name, about, h - 14f, Color.WHITE, 0xCCFFFFFF.toInt())
+            outline()
+            return bitmap
+        }
+        if (photo != null) {
+            poster(photo, full, 0f)
+            canvas.drawRect(full, Paint().apply { color = 0x4D000000 })
+        } else {
+            snow()
+        }
+        canvas.restore()
+
+        val strong = if (photo != null) Color.WHITE else ink
+        val quiet = if (photo != null) 0xCCFFFFFF.toInt() else soft
+        val pad = 14f
+        if (words && w > h * 1.15f) {
+            val tall = h - 2 * pad
+            val card = RectF(pad, pad, pad + tall * 2f / 3f, pad + tall)
+            poster(poster, card, INNER)
+            val x = card.right + 16f
+            val room = w - x - 16f
+            val title = text(name, geist(min(22f, h * .15f), 700), strong, room, if (h < 100f) 1 else 3)
+            val line = if (about.isBlank()) null else text(about, geist(14f, 550), quiet, room, 1)
+            var y = (h - title.height - (line?.let { it.height + 5f } ?: 0f)) / 2f
+            title.at(x, y); y += title.height + 5f
+            line?.at(x, y)
+        } else {
+            val below = if (words) 46f else 0f
+            val tall = min(h - 2 * pad - below, (w - 2 * pad) * 1.5f)
+            val wide = tall * 2f / 3f
+            val top = (h - below - tall) / 2f
+            poster(poster, RectF((w - wide) / 2f, top, (w + wide) / 2f, top + tall), INNER)
+            if (words) under(name, about, h - 12f, strong, quiet)
+        }
+        outline()
+        return bitmap
+    }
+
+    /** The name and one line, standing on [bottom]. */
+    private fun under(name: String, about: String, bottom: Float, strong: Int, quiet: Int) {
+        val room = w - 32f
+        val line = if (about.isBlank() || h < 110f) null else text(about, geist(13f, 550), quiet, room, 1)
+        val title = text(name, geist(17f, 700), strong, room, if (h < 150f) 1 else 2)
+        var y = bottom - title.height - (line?.let { it.height + 2f } ?: 0f)
+        title.at(16f, y); y += title.height + 2f
+        line?.at(16f, y)
+    }
+
+    private fun shade(box: RectF, tall: Float) {
+        canvas.drawRect(box, Paint().apply {
+            shader = LinearGradient(
+                0f, box.bottom - tall, 0f, box.bottom,
+                Color.TRANSPARENT, 0xE6000000.toInt(), Shader.TileMode.CLAMP
+            )
+        })
+    }
+
+    /** The dithered snowfield of the app. */
+    private fun snow() {
+        val paint = Paint().apply { color = if (dark) 0xFF4A4A4A.toInt() else 0xFFC4C4C4.toInt() }
+        val cell = 5f
+        for (row in 0..(h / cell).toInt()) {
+            for (column in 0..(w / cell).toInt()) {
+                val x = column * cell / w
+                val y = row * cell / h
+                val cloud = .5f + .5f * sin(x * 5f + 2f * sin(y * 3f + 1f))
+                val floor = ((y - .72f - .04f * sin(x * 9f)) / .3f).coerceIn(0f, 1f)
+                val light = cloud * .3f * (1f - y * .5f) + floor
+                if (light * 64f <= BAYER[(row and 7) * 8 + (column and 7)] + .5f) continue
+                canvas.drawRect(column * cell + 1f, row * cell + 1f, column * cell + 4f, row * cell + 4f, paint)
+            }
+        }
     }
 
     private fun tall(item: HiemalWidgetItem, box: RectF) {
@@ -320,6 +417,12 @@ class HiemalWidgetArt(private val context: Context, width: Int, height: Int) {
         const val MAX_ITEMS = 6
         private const val CORNER = 26f
         private const val INNER = 17f
-        private val fonts = mutableMapOf<String, Typeface>()
+        private val fonts = ConcurrentHashMap<String, Typeface>()
+        private val BAYER = intArrayOf(
+            0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26,
+            12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22,
+            3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25,
+            15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21,
+        )
     }
 }

@@ -44,6 +44,41 @@ object HiemalWidgetStore {
         }
     }
 
+    // --- the favourite, designed in the app -----------------------------------
+
+    private const val KEY_FAVOURITE = "favourite"
+    private const val PHOTO_SIDE = 1100
+
+    fun favourite(context: Context): JSONObject? =
+        prefs(context).getString(KEY_FAVOURITE, null)?.let {
+            try {
+                JSONObject(it)
+            } catch (_: Exception) {
+                null
+            }
+        }
+
+    /** [name] is "poster" or "photo". */
+    fun favouriteImage(context: Context, name: String): Bitmap? {
+        val file = File(File(context.filesDir, "widget_favourite"), "$name.jpg")
+        return if (file.isFile) BitmapFactory.decodeFile(file.absolutePath) else null
+    }
+
+    fun saveFavourite(context: Context, design: String, poster: ByteArray?, photo: ByteArray?) {
+        val dir = File(context.filesDir, "widget_favourite").apply { mkdirs() }
+        for ((name, bytes) in listOf("poster" to poster, "photo" to photo)) {
+            if (bytes == null) continue
+            val wide = if (name == "photo") PHOTO_SIDE else POSTER_WIDTH
+            val high = if (name == "photo") PHOTO_SIDE else POSTER_HEIGHT
+            val scaled = decodeScaled(bytes, wide, high) ?: continue
+            FileOutputStream(File(dir, "$name.jpg")).use { out ->
+                scaled.compress(Bitmap.CompressFormat.JPEG, 90, out)
+            }
+            scaled.recycle()
+        }
+        prefs(context).edit().putString(KEY_FAVOURITE, design).apply()
+    }
+
     /**
      * Stores the JSON snapshot and writes any new poster bytes. Files for
      * titles no longer in the snapshot are pruned so storage stays tiny.
@@ -93,13 +128,17 @@ object HiemalWidgetStore {
         return ids
     }
 
-    private fun decodeScaled(bytes: ByteArray): Bitmap? {
+    private fun decodeScaled(
+        bytes: ByteArray,
+        maxWidth: Int = POSTER_WIDTH,
+        maxHeight: Int = POSTER_HEIGHT,
+    ): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
         var sample = 1
-        while (bounds.outWidth / (sample * 2) >= POSTER_WIDTH &&
-            bounds.outHeight / (sample * 2) >= POSTER_HEIGHT
+        while (bounds.outWidth / (sample * 2) >= maxWidth &&
+            bounds.outHeight / (sample * 2) >= maxHeight
         ) {
             sample *= 2
         }
@@ -110,8 +149,8 @@ object HiemalWidgetStore {
             BitmapFactory.Options().apply { inSampleSize = sample }
         ) ?: return null
         val scale = min(
-            POSTER_WIDTH.toFloat() / decoded.width,
-            POSTER_HEIGHT.toFloat() / decoded.height
+            maxWidth.toFloat() / decoded.width,
+            maxHeight.toFloat() / decoded.height
         ).coerceAtMost(1f)
         val width = max(1, (decoded.width * scale).roundToInt())
         val height = max(1, (decoded.height * scale).roundToInt())

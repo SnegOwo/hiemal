@@ -22,6 +22,7 @@ import 'package:hiemal/screens/intro/introscreen.dart';
 import 'package:hiemal/widgets/common/adaptive_layout.dart';
 import 'package:hiemal/widgets/hiemal/fade_strip.dart';
 import 'package:hiemal/widgets/custombutton.dart';
+import 'package:hiemal/pages/settings/favourite_widget.dart';
 import 'package:hiemal/widgets/hiemal/setting_tile.dart';
 import 'package:hiemal/widgets/hiemal/stagger.dart';
 import 'package:hiemal/widgets/hiemal/hanabi.dart';
@@ -468,6 +469,16 @@ class _SettingsPageState extends State<SettingsPage> {
         desc: S.current.User_Preferences_desc,
         onTap: () => _openUserPreferences(context),
       ),
+      if (Platform.isAndroid) ...[
+        const SizedBox(height: 10),
+        SettingTile(
+          wide: true,
+          art: SettingArt.layers,
+          label: 'Your widget',
+          desc: 'One show you love, on your home screen. You decide how it looks.',
+          onTap: () => open(const FavouriteWidgetPage()),
+        ),
+      ],
       const SettingHeader('Library', inset: 4),
       _tileRow([
         SettingTile(

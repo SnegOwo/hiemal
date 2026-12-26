@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
@@ -47,6 +48,38 @@ object HiemalWidgetUpdater {
             ComponentName(context, HiemalAiringWidgetProvider::class.java)
         )
         if (airing.isNotEmpty()) updateAiring(context, manager, airing)
+        updateFavourites(context)
+    }
+
+    fun updateFavourites(context: Context) {
+        val manager = AppWidgetManager.getInstance(context)
+        val ids = manager.getAppWidgetIds(
+            ComponentName(context, HiemalFavouriteWidgetProvider::class.java)
+        )
+        if (ids.isNotEmpty()) updateFavourite(context, manager, ids)
+    }
+
+    fun updateFavourite(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        val design = HiemalWidgetStore.favourite(context)
+        val show = design?.optInt("id", 0)?.takeIf { it > 0 }
+        ids.forEach { widgetId ->
+            val (width, height) = sizeOf(manager, widgetId, 250, 110)
+            val art = HiemalWidgetArt(context, width, height)
+            art.favourite(design)
+            manager.updateAppWidget(
+                widgetId,
+                views(context, art, design?.optString("title").orEmpty(), listOfNotNull(show))
+            )
+        }
+    }
+
+    /** Asks the launcher to place it; false when this launcher cannot. */
+    fun pinFavourite(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false
+        val manager = AppWidgetManager.getInstance(context)
+        return manager.isRequestPinAppWidgetSupported && manager.requestPinAppWidget(
+            ComponentName(context, HiemalFavouriteWidgetProvider::class.java), null, null
+        )
     }
 
     fun updateWatching(
@@ -214,6 +247,25 @@ class HiemalWatchingWidgetProvider : android.appwidget.AppWidgetProvider() {
         newOptions: Bundle,
     ) {
         HiemalWidgetUpdater.updateWatching(context, appWidgetManager, intArrayOf(appWidgetId))
+    }
+}
+
+class HiemalFavouriteWidgetProvider : android.appwidget.AppWidgetProvider() {
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray,
+    ) {
+        HiemalWidgetUpdater.updateFavourite(context, appWidgetManager, appWidgetIds)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        HiemalWidgetUpdater.updateFavourite(context, appWidgetManager, intArrayOf(appWidgetId))
     }
 }
 

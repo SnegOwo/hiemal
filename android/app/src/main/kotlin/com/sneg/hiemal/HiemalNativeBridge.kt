@@ -19,6 +19,7 @@ import android.os.Looper
 import android.provider.MediaStore
 import android.provider.Settings
 import androidx.annotation.RequiresApi
+import com.sneg.hiemal.widget.HiemalWidgetArt
 import com.sneg.hiemal.widget.HiemalWidgetUpdater
 import com.sneg.hiemal.widget.HiemalWidgetStore
 import io.flutter.plugin.common.BinaryMessenger
@@ -169,6 +170,42 @@ class HiemalNativeBridge(
                         }
                     }
                 }
+                "getFavouriteWidget" ->
+                    result.success(HiemalWidgetStore.favourite(appContext)?.toString())
+                "setFavouriteWidget" -> io.execute {
+                    try {
+                        HiemalWidgetStore.saveFavourite(
+                            appContext,
+                            call.argument<String>("design") ?: "{}",
+                            call.argument<ByteArray>("poster"),
+                            call.argument<ByteArray>("photo"),
+                        )
+                        main.post {
+                            HiemalWidgetUpdater.updateFavourites(appContext)
+                            result.success(true)
+                        }
+                    } catch (e: Exception) {
+                        main.post { result.error("widget_failed", e.message, null) }
+                    }
+                }
+                // The widget's own drawing, so what is shown is what comes out.
+                "drawFavouriteWidget" -> io.execute {
+                    try {
+                        val art = HiemalWidgetArt(
+                            appContext,
+                            call.argument<Int>("width") ?: 320,
+                            call.argument<Int>("height") ?: 150,
+                        )
+                        val out = ByteArrayOutputStream()
+                        art.favourite(HiemalWidgetStore.favourite(appContext))
+                            .compress(Bitmap.CompressFormat.PNG, 100, out)
+                        main.post { result.success(out.toByteArray()) }
+                    } catch (e: Exception) {
+                        main.post { result.error("widget_failed", e.message, null) }
+                    }
+                }
+                "pinFavouriteWidget" ->
+                    result.success(HiemalWidgetUpdater.pinFavourite(appContext))
                 "getWidgetData" -> result.success(HiemalWidgetStore.readSnapshot(appContext))
                 "hasWidgetPoster" -> {
                     val id = call.argument<String>("id")

@@ -164,7 +164,7 @@ class _ThreeByThreeScreenState extends State<ThreeByThreeScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => _Chooser(all: _all!, taken: _grid),
+      builder: (_) => TitleChooser(all: _all!, taken: _grid),
     );
     if (picked == null || !mounted) return;
     final already = _grid.indexWhere((pick) => pick.id == picked.id);
@@ -513,17 +513,18 @@ class _TileState extends State<_Tile> with SingleTickerProviderStateMixin {
   }
 }
 
-class _Chooser extends StatefulWidget {
-  const _Chooser({required this.all, required this.taken});
+/// The whole list as posters, with a search field. Pops the one tapped.
+class TitleChooser extends StatefulWidget {
+  const TitleChooser({super.key, required this.all, this.taken = const []});
 
   final List<GridPick> all;
   final List<GridPick> taken;
 
   @override
-  State<_Chooser> createState() => _ChooserState();
+  State<TitleChooser> createState() => _TitleChooserState();
 }
 
-class _ChooserState extends State<_Chooser> {
+class _TitleChooserState extends State<TitleChooser> {
   String _query = '';
 
   @override
