@@ -10,6 +10,7 @@ import 'package:hiemal/main.dart';
 import 'package:hiemal/pages/settings/settingheader.dart';
 import 'package:hiemal/pages/settings/themesettings.dart';
 import 'package:hiemal/theme/design_system.dart';
+import 'package:hiemal/util/perf_mode.dart';
 import 'package:hiemal/theme/theme.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:hiemal/user/userpref.dart';
@@ -166,11 +167,13 @@ void main() {
     expect(find.byType(HiemalFadeStrip), findsWidgets);
   });
 
-  testWidgets('custom local background is dimmed by frost at 72%',
+  testWidgets('your own background fills the screen under a light veil, Potato Mode too',
       (tester) async {
     final file = File('${Directory.systemTemp.path}/theme_bg_test.jpg')
       ..writeAsBytesSync(File('assets/images/summer.jpg').readAsBytesSync());
     addTearDown(file.deleteSync);
+    PerfMode.setPotato(true);
+    addTearDown(() => PerfMode.setPotato(false));
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData(brightness: Brightness.light),
       home: Builder(
@@ -182,15 +185,17 @@ void main() {
       ),
     ));
 
-    expect(find.byType(Image), findsOneWidget);
-    expect(
-      find.byWidgetPredicate(
-        (w) =>
-            w is Container &&
-            w.color == HiemalPalette.light.frost.withValues(alpha: .72),
-      ),
-      findsOneWidget,
-    );
+    expect(tester.getSize(find.byType(Image)),
+        tester.view.physicalSize / tester.view.devicePixelRatio);
+    final veil = tester
+        .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+        .map((box) => box.decoration)
+        .whereType<BoxDecoration>()
+        .map((box) => box.gradient)
+        .whereType<LinearGradient>()
+        .single;
+    expect(veil.colors.map((c) => c.a).reduce((a, b) => a > b ? a : b),
+        lessThan(.8));
   });
 
   testWidgets('bottom nav capsule is opaque pill with shadow',
