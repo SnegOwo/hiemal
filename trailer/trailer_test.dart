@@ -55,11 +55,16 @@ enum Kind {
   grid,
   reel,
   secret,
+  fresh,
   night
 }
 
+/// Everything is cut on the music: 152 beats a minute, four to a bar.
+const bar = 4 * 60 / 152;
+
 class Scene {
-  Scene(this.kind, this.length, [this.words = '', this.screens = const []]);
+  Scene(this.kind, double bars, [this.words = '', this.screens = const []])
+      : length = bars * bar;
 
   final Kind kind;
   final double length;
@@ -79,38 +84,41 @@ const _home = 0, _detail = 1, _list = 2, _calendar = 3, _widgets = 4;
 final script = () {
   final scenes = switch (_env('FILM_CUT', 'new')) {
     'long' => [
-        Scene(Kind.rush, 3.2, 'you watch a lot of anime.'),
-        Scene(Kind.lost, 3.8, 'which episode\nwas it again?'),
-        Scene(Kind.name, 3.2, 'it remembers.'),
-        Scene(Kind.phone, 3.4, 'one tap,\nnext episode.', const [_list]),
-        Scene(Kind.phone, 3.4, 'know when\nit\'s on.', const [_calendar]),
-        Scene(Kind.phone, 3.2, 'know if it\'s\nworth it.', const [_detail]),
-        Scene(Kind.phone, 3.2, 'find the\nnext one.', const [_home]),
-        Scene(Kind.accounts, 3.8),
-        Scene(Kind.phone, 3.4, 'even on your\nhome screen.', const [_widgets]),
-        Scene(Kind.number, 3.2, 'then the year ends.'),
-        Scene(Kind.crystal, 3.8, 'and it\nfreezes.'),
-        Scene(Kind.grid, 3.4, 'your nine.\nshow them.'),
-        Scene(Kind.reel, 3.8, "can't choose? spin."),
-        Scene(Kind.secret, 2.6, 'some of them answer.'),
-        Scene(Kind.night, 6.2, 'free, no ads. for android.'),
+        Scene(Kind.rush, 2, 'you watch a lot of anime.'),
+        Scene(Kind.lost, 2, 'which episode\nwas it again?'),
+        // The drop.
+        Scene(Kind.name, 2, 'it remembers.'),
+        Scene(Kind.phone, 2, 'one tap,\nnext episode.', const [_list]),
+        Scene(Kind.phone, 2, 'know when\nit\'s on.', const [_calendar]),
+        Scene(Kind.phone, 2, 'know if it\'s\nworth it.', const [_detail]),
+        Scene(Kind.phone, 2, 'find the\nnext one.', const [_home]),
+        Scene(Kind.accounts, 2),
+        Scene(Kind.phone, 2, 'even on your\nhome screen.', const [_widgets]),
+        Scene(Kind.fresh, 2, 'new in 0.2.0'),
+        Scene(Kind.number, 2, 'anime in 2026.'),
+        Scene(Kind.crystal, 2, 'your year,\nto share.'),
+        Scene(Kind.grid, 2, 'your top 9,\nto post.'),
+        Scene(Kind.reel, 2, "can't pick one? spin."),
+        Scene(Kind.secret, 2, 'tap a character. some react.'),
+        Scene(Kind.night, 6, 'free, no ads. for android.'),
       ],
     'short' => [
-        Scene(Kind.rush, 1.7, 'everything you watch.'),
-        Scene(Kind.phone, 2.1, 'kept.', const [_list]),
-        Scene(Kind.crystal, 2.6, 'then\nfrozen.'),
-        Scene(Kind.night, 3.2, 'free, no ads. for android.'),
+        Scene(Kind.rush, 1, 'everything you watch.'),
+        Scene(Kind.phone, 1.5, 'in one\nlist.', const [_list]),
+        Scene(Kind.phone, 1.5, 'and when\nit\'s on.', const [_calendar]),
+        Scene(Kind.grid, 1, 'your top 9,\nto post.'),
+        Scene(Kind.night, 3, 'free, no ads. for android.'),
       ],
     _ => [
-        Scene(Kind.rush, 2.6, 'you watched all this.'),
-        Scene(Kind.number, 3, 'in one year.'),
-        Scene(Kind.crystal, 3.8, 'so we\nfroze it.'),
-        Scene(Kind.grid, 3.4, 'your nine.\nshow them.'),
-        Scene(Kind.reel, 3.8, "can't choose? spin."),
-        Scene(Kind.phone, 3.4, 'and it still\nkeeps your list.',
+        Scene(Kind.rush, 2, 'you watched all this.'),
+        Scene(Kind.number, 2, 'anime in 2026.'),
+        Scene(Kind.crystal, 2, 'your year,\nto share.'),
+        Scene(Kind.grid, 2, 'your top 9,\nto post.'),
+        Scene(Kind.reel, 2, "can't pick one? spin."),
+        Scene(Kind.phone, 2, 'and it still\nkeeps your list.',
             const [_home, _detail]),
-        Scene(Kind.secret, 2.4, 'some of them answer.'),
-        Scene(Kind.night, 5.6, '0.2.0 for android. free, no ads.'),
+        Scene(Kind.secret, 2, 'tap a character. some react.'),
+        Scene(Kind.night, 5, '0.2.0 for android. free, no ads.'),
       ],
   };
   var at = 0.0, left = false;
@@ -244,7 +252,7 @@ final _gridAt = tall ? const Offset(0, -90) : const Offset(215, 0);
 
 /// How far cell [i] of the 3x3 has turned over, 0..1.
 double _turned(int i, double time) => _part(
-    _since(time), 1.75 + i * .07, 2.4 + i * .07, HiemalMotion.inOut);
+    _since(time), bar + i * .05, bar + .55 + i * .05, HiemalMotion.inOut);
 
 Pose _grid(int i, double time) {
   if (i >= 9) return _snow(i, time);
@@ -261,11 +269,11 @@ const _spin = Cubic(.16, .7, .1, 1);
 Pose _reel(int i, double time) {
   if (i >= _strip) return _snow(i, time);
   final since = _since(time);
-  var off = (i - 37 * _part(since, .5, 3, _spin)) % _strip;
+  var off = (i - 37 * _part(since, .3, bar * 1.45, _spin)) % _strip;
   if (off > _strip / 2) off -= _strip;
   final wide = tall ? 190.0 : 158.0;
   final near = (1 - off.abs()).clamp(0.0, 1.0);
-  final won = _part(since, 2.9, 3.2, Curves.easeOutBack);
+  final won = _part(since, bar * 1.42, bar * 1.6, Curves.easeOutBack);
   return Pose(off * wide * 1.02, tall ? -90 : -34,
       z: near * (30 + 70 * won) - off.abs() * 34,
       width: wide,
@@ -283,8 +291,18 @@ Pose _reel(int i, double time) {
       Kind.crystal => (_crystal, null),
       Kind.grid => (_grid, (i) => i < 9 ? i / 14 : 0),
       Kind.reel => (_reel, null),
+      Kind.secret => (_hero, null),
       _ => (_snow, null),
     };
+
+/// The show he is from, dimmed, behind his name.
+Pose _hero(int i, double time) => i != 0
+    ? _snow(i, time)
+    : Pose(0, tall ? -40 : -10,
+        z: -60,
+        width: tall ? 330 : 300,
+        flip: .12 * sin(time * 1.2),
+        light: .42);
 
 DitherRoom _room(Kind kind) => switch (kind) {
       Kind.crystal => DitherRoom.halo,
@@ -305,6 +323,10 @@ class _Film extends CustomPainter {
 
   String _file(int i, double t) {
     // The 3x3 deals nine others while the cards are turned away.
+    if (i == 0 && _now(t).kind == Kind.secret) {
+      return files.firstWhere((file) => file.endsWith('/44511.jpg'),
+          orElse: () => files.first);
+    }
     final dealt = i < 9 && _now(t).kind == Kind.grid && _turned(i, t) > .5;
     return files[(dealt ? i + 60 : i) % files.length];
   }
@@ -324,16 +346,18 @@ class _Film extends CustomPainter {
             color: _white,
             pixel: pixel,
             turn: turn);
-    final frozen = quick ? 1.15 : 1.75;
+    const frozen = 1.35;
     switch (scene.kind) {
       case Kind.crystal:
         burst(size.center(_middle), frozen, 300, 5, .52);
         burst(size.center(_middle), frozen + .25, 400, 5, 0);
       case Kind.reel:
-        burst(size.center(Offset(-.28 * w, -.24 * h)), 2.95, 130, 4, .2, 1.3);
-        burst(size.center(Offset(.3 * w, -.2 * h)), 3.1, 130, 4, .4, 1.3);
-      case Kind.name:
-        burst(size.center(Offset.zero), .15, 330, 5, .2, 2);
+        burst(size.center(Offset(-.28 * w, -.24 * h)), bar * 1.45, 130, 4, .2, 1.1);
+        burst(size.center(Offset(.3 * w, -.2 * h)), bar * 1.5, 130, 4, .4, 1.1);
+      case Kind.name || Kind.fresh:
+        burst(size.center(Offset.zero), 0, 330, 5, .2, 1.8);
+        burst(size.center(Offset(-.3 * w, -.22 * h)), bar / 2, 170, 4, .5);
+        burst(size.center(Offset(.32 * w, -.16 * h)), bar * .75, 190, 4, .1);
       case Kind.night:
         _fireworks(canvas, size, since);
       default:
@@ -428,7 +452,7 @@ class _Film extends CustomPainter {
 
   void _fireworks(Canvas canvas, Size size, double since) {
     final random = Random(27);
-    for (var i = 0; i < 26; i++) {
+    for (var i = 0; i < script.last.length / .18 - 4; i++) {
       final start = -.5 + i * .18 + random.nextDouble() * .15;
       final x = w * (.05 + .9 * random.nextDouble());
       final y = h * (.08 + (tall ? .3 : .42) * random.nextDouble());
@@ -492,13 +516,13 @@ Widget _small(String text) => Text(text,
 /// The number nobody is sure about.
 String _guess(double since) {
   const guesses = [7, 8, 6, 9, 7, 11, 5, 8, 12, 7];
-  final at = (_part(since, .9, 2.5, Curves.easeOut) * guesses.length).floor();
+  final at = (_part(since, .5, bar * 1.5, Curves.easeOut) * guesses.length).floor();
   return at >= guesses.length ? 'ep ?' : 'ep ${guesses[at]}';
 }
 
 List<Widget> _said(Scene scene, double t) {
   final from = scene.start, to = scene.end + .05;
-  final late = quick ? .3 : .6;
+  const late = bar / 4;
   final low = Alignment(0, tall ? .66 : .84);
   final aside = tall
       ? const Alignment(0, .84)
@@ -523,7 +547,7 @@ List<Widget> _said(Scene scene, double t) {
     Kind.lost => [
         _words(
             t,
-            from + .7,
+            from + .35,
             to,
             Text(_guess(t - from),
                 textAlign: tall ? TextAlign.center : TextAlign.left,
@@ -534,14 +558,14 @@ List<Widget> _said(Scene scene, double t) {
                     color: _white)),
             at: tall ? const Alignment(0, .38) : const Alignment(.62, -.3),
             wide: 360),
-        _words(t, from + 1.3, to, _title(scene.words, big: 44),
+        _words(t, from + bar / 2, to, _title(scene.words, big: 44),
             at: tall ? const Alignment(0, .68) : const Alignment(.62, .28),
             wide: 360),
       ],
     Kind.name => [
-        _words(t, from + .3, to, _title('hiemal', big: tall ? 128 : 150, centre: true),
+        _words(t, from - .12, to, _title('hiemal', big: tall ? 128 : 150, centre: true),
             at: const Alignment(0, -.12), wide: 900),
-        _words(t, from + 1.1, to, _title(scene.words, big: 38, centre: true),
+        _words(t, from + bar / 2, to, _title(scene.words, big: 38, centre: true),
             at: Alignment(0, tall ? .14 : .42), wide: 900),
       ],
     Kind.phone => [
@@ -553,7 +577,7 @@ List<Widget> _said(Scene scene, double t) {
             in const ['MyAnimeList.', 'AniList.', 'or no account at all.'].indexed)
           _words(
               t,
-              from + .35 + i * .75,
+              from + i * bar / 2,
               to,
               _title(line,
                   big: i == 2 ? (tall ? 40 : 46) : (tall ? 62 : 70),
@@ -562,20 +586,20 @@ List<Widget> _said(Scene scene, double t) {
               wide: 900),
       ],
     Kind.number => [
-        _words(t, from + 1, to, _title(scene.words, big: 50, centre: true),
+        _words(t, from + bar / 2, to, _title(scene.words, big: 50, centre: true),
             at: low, wide: 900),
       ],
     Kind.crystal => [
-        _words(t, from + (quick ? .9 : 1.4), to, _title(scene.words, big: 72),
+        _words(t, from + bar * .75, to, _title(scene.words, big: 66),
             at: tall ? const Alignment(0, .56) : const Alignment(.82, 0),
             wide: 330),
       ],
     Kind.grid => [
-        _words(t, from + .7, to, _title(scene.words),
+        _words(t, from + bar / 4, to, _title(scene.words),
             at: tall ? const Alignment(0, .68) : const Alignment(-.72, 0)),
       ],
     Kind.reel => [
-        _words(t, from + .4, to, _title(scene.words, big: 46, centre: true),
+        _words(t, from + bar / 4, to, _title(scene.words, big: 46, centre: true),
             at: low, wide: 900),
       ],
     Kind.secret => [
@@ -596,12 +620,25 @@ List<Widget> _said(Scene scene, double t) {
             ),
           ),
         ),
-        _words(t, from + .9, scene.end,
+        _words(t, from + bar / 4, scene.end,
             _title(scene.words, big: 34, centre: true),
             at: const Alignment(0, .5), wide: 900),
       ],
+    Kind.fresh => [
+        _words(t, from - .12, to,
+            _title(scene.words, big: tall ? 74 : 92, centre: true),
+            at: const Alignment(0, -.16), wide: 900),
+        Align(
+          alignment: Alignment(0, tall ? .12 : .34),
+          child: Opacity(
+            opacity: _part(t, from + bar / 4, from + bar / 2) *
+                (1 - _part(t, to - .35, to - .05)),
+            child: const HanabiBadge(size: 62),
+          ),
+        ),
+      ],
     Kind.night => () {
-        final up = quick ? .25 : .7, step = quick ? .45 : 1.3;
+        const up = 0.0, step = bar;
         if (t < from + up) return const <Widget>[];
         return [
           Opacity(
@@ -622,6 +659,20 @@ List<Widget> _said(Scene scene, double t) {
                       _part(t, from + up + step + .3, from + up + step + .8),
                   child: _small('hiemal.vercel.app')),
             ]),
+          ),
+          Align(
+            alignment: Alignment(0, tall ? .93 : .95),
+            child: Opacity(
+              opacity: .75 *
+                  _part(t, from + bar * 1.5, from + bar * 2) *
+                  (1 - _part(t, end - .7, end - .1)),
+              child: const Text('music: prod. kuriously',
+                  style: TextStyle(
+                      fontFamily: 'Geist',
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF9A9A9A))),
+            ),
           ),
         ];
       }(),
@@ -669,7 +720,7 @@ void main() {
       }
     });
 
-    final flock = PosterFlock(_cast, flight: quick ? 1.3 : 1.9);
+    final flock = PosterFlock(_cast, flight: quick ? 1.1 : 1.5);
     final film = _Film(flock, images, files, screens);
     final time = ValueNotifier(0.0);
     final screen = GlobalKey();
@@ -702,7 +753,7 @@ void main() {
         flock.fly(to, wait: wait, now: on == null);
         on = scene;
       }
-      if (!cut && scene.kind == Kind.secret && t >= scene.start + .75) {
+      if (!cut && scene.kind == Kind.secret && t >= scene.start + bar - .3) {
         cut = true;
         tester
             .widgetList<GestureDetector>(find.byType(GestureDetector))
