@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
 
@@ -5,13 +6,16 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:hiemal/constant.dart' show hiemalColorScheme, hiemalThemeData;
+import 'package:hiemal/api/external_api.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/util/share_image.dart';
 import 'package:hiemal/util/year_recap.dart';
+import 'package:hiemal/widgets/common/youtube_player.dart';
 import 'package:hiemal/widgets/hiemal/dither.dart';
 import 'package:hiemal/widgets/hiemal/hanabi.dart';
 import 'package:hiemal/widgets/hiemal/poster_flock.dart';
 import 'package:hiemal/widgets/hiemal/pressable.dart';
+import 'package:hiemal_commons/hiemal_commons.dart';
 import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -23,16 +27,28 @@ String _time(double hours) {
   return '${days < 10 ? days.toStringAsFixed(1) : days.round()} days';
 }
 
-enum _Page { cover, number, scores, podium, disagreement, crystal, card }
+enum _Page { cover, number, scores, podium, song, disagreement, crystal, card }
+
+/// The official music video of a favourite of the year.
+typedef _Song = ({RecapTitle title, String video});
 
 /// The year in anime, played by its own posters: one flock that flies from
 /// shape to shape. Tap to go on, tap the left edge to go back, drag to look
 /// around. Always dark, like a cinema.
 class YearRecapScreen extends StatefulWidget {
-  const YearRecapScreen({super.key, required this.recap, required this.name});
+  const YearRecapScreen(
+      {super.key,
+      required this.recap,
+      required this.name,
+      this.videos,
+      this.player});
 
   final YearRecap recap;
   final String name;
+
+  /// Where the videos of a title come from, and what plays one. For tests.
+  final Future<ExternalAnimeVideo?> Function(int id)? videos;
+  final Widget Function(String video)? player;
 
   @override
   State<YearRecapScreen> createState() => _YearRecapScreenState();
@@ -93,7 +109,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
   @override
   void initState() {
     super.initState();
-    _keptPodium();
+    _keptPodium().whenComplete(_findSong);
   }
 
   Future<void> _keptPodium() async {
@@ -103,6 +119,87 @@ class _YearRecapScreenState extends State<YearRecapScreen>
         ..._year.scored.where((t) => '${t.id}' == id),
     ];
     if (mounted && kept.length == 3) setState(() => _podium = kept);
+  }
+
+  _Song? _song;
+
+  static const _musicKey = 'recap_music';
+  bool _music = true;
+
+  /// Off means YouTube is never contacted.
+  Future<void> _switchMusic() async {
+    setState(() {
+      _music = !_music;
+      if (!_music) {
+        _song = null;
+        _pages.remove(_Page.song);
+      }
+    });
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_musicKey, _music);
+    if (_music) await _findSong();
+  }
+
+  /// When the music really started, on the flock's clock.
+  double? _musicAt;
+
+  /// The podium first, then whatever else was loved.
+  Iterable<RecapTitle> get _mightSing => {..._podium, ..._year.scored}.take(8);
+
+  /// Looks for an opening while the first pages play. Its page only exists if
+  /// there is one, and only as long as it is still ahead.
+  Future<void> _findSong() async {
+    final podium = _podium;
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    if (prefs.getBool(_musicKey) == false) {
+      setState(() => _music = false);
+      return;
+    }
+    _Song? found;
+    for (final title in _mightSing.toList()) {
+      if (!mounted || podium != _podium) return;
+      final key = 'recap_song_${title.id}';
+      var video = prefs.getString(key);
+      for (var attempt = 0; attempt < 2 && video == null; attempt++) {
+        try {
+          final videos =
+              await (widget.videos ?? ExternalApi.getAnimeVideos)(title.id);
+          final songs = [
+            for (final song in videos?.musicVideos ?? const <MusicVideos>[])
+              if (_videoOf(song) != null) song,
+          ];
+          if (songs.isEmpty) break;
+          video = _videoOf(songs.firstWhere(
+              (song) => (song.title ?? '').toUpperCase().startsWith('OP'),
+              orElse: () => songs.first));
+          if (video != null) await prefs.setString(key, video);
+        } catch (e) {
+          logHiemal(e);
+        }
+      }
+      if (video != null) {
+        found = (title: title, video: video);
+        break;
+      }
+    }
+    if (!mounted || !_music || podium != _podium) return;
+    final after = _pages.indexOf(_Page.podium) + 1;
+    if (after == 0 || _page >= after) return;
+    setState(() {
+      _song = found;
+      _pages.remove(_Page.song);
+      if (found != null) _pages.insert(after, _Page.song);
+    });
+  }
+
+  static String? _videoOf(MusicVideos song) {
+    final video = song.video;
+    final link = Uri.tryParse(video?.embedUrl ?? video?.url ?? '');
+    final id = video?.youtubeId ??
+        link?.queryParameters['v'] ??
+        link?.pathSegments.lastOrNull;
+    return id == null || id.length != 11 ? null : id;
   }
 
   @override
@@ -176,6 +273,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
     final still = HiemalMotion.reduceMotion(context);
     setState(() {
       _page = next;
+      _musicAt = null;
       _enter = _entrance();
     });
     still ? _enter.value = 1 : _enter.forward();
@@ -213,6 +311,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
         _Page.number => _number(),
         _Page.scores => _scores(),
         _Page.podium => _onPodium,
+        _Page.song => (i, time) => _orbit(i, time, dim: .45),
         _Page.disagreement => _alone,
         _Page.crystal => _crystal(),
         _Page.card => _snowfall,
@@ -235,7 +334,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
     );
   }
 
-  Pose _orbit(int i, double time) {
+  Pose _orbit(int i, double time, {double dim = 1}) {
     const ring = 64;
     if (i >= ring) return _snowfall(i, time);
     final angle = i * 2.39996 + time * .26;
@@ -250,7 +349,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
       width: _w * .24,
       turn: .08 * sin(angle * 2),
       flip: sin(angle) * .95,
-      light: .28 + .72 * near,
+      light: (.28 + .72 * near) * dim,
     );
   }
 
@@ -446,6 +545,7 @@ class _YearRecapScreenState extends State<YearRecapScreen>
                                       _blockHeight(0) -
                                       _standing(0) * .8),
                           still: still,
+                          musicAt: _musicAt,
                         ),
                       ),
                     ),
@@ -484,11 +584,15 @@ class _YearRecapScreenState extends State<YearRecapScreen>
                             _Page.number => _finished(p),
                             _Page.scores => _given(p),
                             _Page.podium => _best(p),
+                            _Page.song => _sound(p),
                             _Page.disagreement => _against(p),
                             _Page.crystal => _frozen(p),
                             _Page.card => _share(p),
                           }),
                     ),
+                    if (_song != null &&
+                        (page == _Page.podium || page == _Page.song))
+                      _player(p, page == _Page.song),
                     if (_posing)
                       Positioned(
                           top: _top - 6,
@@ -644,6 +748,39 @@ class _YearRecapScreenState extends State<YearRecapScreen>
           _rise(_title('your year in anime.', p, size: 32), .35),
           const SizedBox(height: 8),
           _hint(_rise(_text('tap to go on', p), .6)),
+          const SizedBox(height: 12),
+          _hint(_rise(
+              Semantics(
+                toggled: _music,
+                child: HiemalPressable(
+                  onTap: _switchMusic,
+                  borderRadius: HiemalShape.pill,
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                        borderRadius: HiemalShape.pill,
+                        border: Border.all(color: p.rimeStrong)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Icon(
+                          _music
+                              ? Icons.music_note_rounded
+                              : Icons.music_off_rounded,
+                          size: 18,
+                          color: p.glacier),
+                      const SizedBox(width: 8),
+                      Flexible(
+                          child: _text(
+                              _music
+                                  ? 'music from YouTube: on'
+                                  : 'music from YouTube: off',
+                              p,
+                              size: 14)),
+                    ]),
+                  ),
+                ),
+              ),
+              .7)),
         ]),
       ]);
 
@@ -831,10 +968,54 @@ class _YearRecapScreenState extends State<YearRecapScreen>
     });
     _landed = false;
     _fly(HiemalMotion.reduceMotion(context));
+    unawaited(_findSong());
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(
         _podiumKey, [for (final title in _podium) '${title.id}']);
   }
+
+  /// YouTube asks for at least 200 by 200 with nothing on top, so that is what
+  /// it gets: a small square, like the cover of a record. Its own button plays.
+  /// It loads while the podium is up, and is in place when its page comes.
+  Widget _player(HiemalPalette p, bool shown) => Center(
+        child: IgnorePointer(
+          ignoring: !shown,
+          child: AnimatedOpacity(
+            // Not quite 0: what is never drawn is never loaded either.
+            opacity: shown ? 1 : .01,
+            duration: HiemalMotion.standard,
+            child: Container(
+              width: 212,
+              height: 212,
+              clipBehavior: Clip.antiAlias,
+              decoration: const BoxDecoration(
+                  color: Colors.black, borderRadius: HiemalShape.card),
+              child: KeyedSubtree(
+                key: ValueKey(_song!.video),
+                child: widget.player?.call(_song!.video) ??
+                    YoutubePlayer(
+                      videoId: _song!.video,
+                      autoplay: false,
+                      onStarted: () {
+                        if (mounted && _pages[_page] == _Page.song) {
+                          setState(() => _musicAt = _flock.time);
+                        }
+                      },
+                    ),
+              ),
+            ),
+          ),
+        ),
+      );
+
+  Widget _sound(HiemalPalette p) => Stack(children: [
+        _words([
+          _rise(_title('it sounded\nlike this.', p, size: 44), .05),
+        ]),
+        _words(low: true, height: _h * .1, [
+          _rise(_text(_song!.title.title, p, strong: true, lines: 2), .4),
+        ]),
+      ]);
 
   Widget _against(HiemalPalette p) {
     final it = _year.disagreement!;
@@ -1017,7 +1198,10 @@ class _ScenePainter extends CustomPainter {
     required this.year,
     required this.centre,
     required this.still,
+    this.musicAt,
   }) : super(repaint: Listenable.merge([flock, images]));
+
+  final double? musicAt;
 
   final PosterFlock flock;
   final PosterImages images;
@@ -1029,7 +1213,11 @@ class _ScenePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (page == _Page.podium && !still) _fireworks(canvas, size);
+    if (page == _Page.podium && !still) _fireworks(canvas, size, flock.since);
+    // They go up with the first note.
+    if (musicAt case final start? when !still) {
+      _fireworks(canvas, size, flock.time - start + 1.4);
+    }
     if (page == _Page.crystal && !still) _freeze(canvas, size);
     paintPosters(
       canvas,
@@ -1089,7 +1277,7 @@ class _ScenePainter extends CustomPainter {
   }
 
   /// For whoever just won.
-  void _fireworks(Canvas canvas, Size size) {
+  void _fireworks(Canvas canvas, Size size, double since) {
     const shots = [
       (-.3, -.34, 1.55, .3),
       (.32, -.26, 1.8, .26),
@@ -1101,7 +1289,7 @@ class _ScenePainter extends CustomPainter {
       paintHanabi(canvas,
           from: Offset(centre.dx, size.height),
           at: centre + Offset(x * size.width, y * size.width),
-          t: (flock.since - start) / 1.9,
+          t: (since - start) / 1.9,
           reach: reach * size.width * .72,
           color: HiemalPalette.dark.glacier,
           pixel: 4,
@@ -1111,7 +1299,10 @@ class _ScenePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ScenePainter old) =>
-      old.page != page || old.centre != centre || old.still != still;
+      old.page != page ||
+      old.centre != centre ||
+      old.still != still ||
+      old.musicAt != musicAt;
 }
 
 /// Light running over a card as it tilts, and its back while it turns.
@@ -1222,8 +1413,10 @@ class YearRecapCard extends StatelessWidget {
           Positioned(
             left: 0,
             right: 0,
-            top: 48,
-            height: 360,
+            // Instagram shows the middle 4:5 of a tall picture in a chat: the
+            // whole crystal and the year have to be in it.
+            top: 98,
+            height: 340,
             child: CustomPaint(
                 painter: _CrystalPainter(images, recap.cast,
                     podium.isEmpty ? recap.cast.first : podium.first, seed)),

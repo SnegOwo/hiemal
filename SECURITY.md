@@ -39,6 +39,9 @@ Found a way around this? That's exactly the kind of thing to report privately.
   client secret, and no client secret is bundled in the app or release APKs.
 - Tokens are stored in secure storage on the device, separately for each
   provider.
+- Your year in anime loads YouTube's player when you reach the podium. YouTube
+  sees the video and your IP address, not your account or list. The music button
+  on its first page turns it off.
 - Optional developer overrides (`MAL_CLIENT_ID`, `MAL_CLIENT_SECRET`) belong in
   gitignored local env files (`assets/local/env.local`, `.env*`) — never in
   git, and never listed as a Flutter asset. A client secret is only needed

@@ -100,6 +100,8 @@ Known limits (open issue/pr or contact me contact@sneg.dev, if you know how to f
 **HANABI**. it means fireworks. this one is for showing people:
 
 - your year in anime, made of your own posters. touch them
+- your year has music: the official video of a show you loved, from YouTube.
+  one button on the first page turns it off
 - your 3x3, and a dice for when you can't choose
 - a star on your list: only see your 10s, or what you never scored
 - share an anilist or mal link to hiemal and it opens
@@ -189,6 +191,14 @@ Release builds use a local, gitignored keystore.
   Never commit keystores, `key.properties*`, `local.properties` or env files.
 - Merges require explicit confirmation. Removing one account leaves the other
   connected; the active profile follows the remaining account.
+- **Music in your year comes from YouTube**, in YouTube's own player, on its
+  no-cookie address. It loads when you reach the podium, before you press play.
+  YouTube then sees which video, your IP address, and what any browser tells a
+  website. Not your name, account or list. Hiemal finds the video by asking
+  Tenrai with the anime's public number, one favourite at a time.
+  "music from YouTube" on the first page of your year turns all of that off,
+  and it stays off.
+- No ads and no analytics in the app.
 - Security reports: [SECURITY.md](SECURITY.md).
 
 ## under the hood
@@ -208,6 +218,7 @@ Release builds use a local, gitignored keystore.
 | local API                   | `hiemal-api/` (in-process; `hiemal-rust-api/` optional)                                      |
 
 Data sources: MyAnimeList API v2, AniList GraphQL, Tenrai, Jikan and LiveChart.
+Videos: YouTube.
 
 ## contributing
 

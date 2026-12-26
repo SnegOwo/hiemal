@@ -45,8 +45,7 @@ List<BaseNode> _aYear() => [
           finished: DateTime(2026, 3, 2),
           score: 7),
       _done(6, finished: DateTime(2025, 12, 31), score: 10),
-      _done(7,
-          finished: DateTime(2026, 5, 5), status: 'dropped', episodes: 2),
+      _done(7, finished: DateTime(2026, 5, 5), status: 'dropped', episodes: 2),
     ];
 
 void main() {
@@ -196,5 +195,102 @@ void main() {
 
     await openPodium();
     expect(find.bySemanticsLabel(RegExp('^1\\. .*number 5')), findsOneWidget);
+  });
+
+  for (final size in const [Size(320, 568), Size(412, 915)]) {
+    testWidgets('the opening is only there with a video, and leaves with it',
+        (tester) async {
+      await S.load(const Locale('en'));
+      user = User.fromJson({});
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Future<void> next() async {
+        await tester.tapAt(Offset(size.width * .8, size.height * .2));
+        for (var i = 0; i < 12; i++) {
+          await tester.pump(const Duration(milliseconds: 250));
+        }
+      }
+
+      const video = Key('the video');
+      await tester.pumpWidget(MaterialApp(
+          home: YearRecapScreen(
+        recap: YearRecap.from(_aYear(), 2026)!,
+        name: 'SnegOwo',
+        // Nobody on the podium has one; the next favourite does.
+        videos: (id) async => ExternalAnimeVideo(musicVideos: [
+          if (id == 1)
+            MusicVideos(
+                title: 'ED 1', video: Trailer(youtubeId: 'aaaaaaaaaaa')),
+          if (id == 1)
+            MusicVideos(
+                title: 'OP 1', video: Trailer(youtubeId: 'bbbbbbbbbbb')),
+        ]),
+        player: (id) => Text(id, key: video),
+      )));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      expect(find.byKey(video), findsNothing);
+      for (var i = 0; i < 4; i++) {
+        await next();
+      }
+      expect(find.text('it sounded\nlike this.'), findsOneWidget);
+      expect(
+          find.text('A rather long title for show number 1'), findsOneWidget);
+      expect(tester.widget<Text>(find.byKey(video)).data, 'bbbbbbbbbbb');
+      expect(tester.takeException(), isNull);
+      await next();
+      expect(find.text("you saw something\nthey didn't."), findsOneWidget);
+      expect(find.byKey(video), findsNothing);
+    });
+  }
+
+  testWidgets('music switched off on the first page stays off', (tester) async {
+    await S.load(const Locale('en'));
+    user = User.fromJson({});
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    var asked = 0;
+    Future<void> wait() async {
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+    }
+
+    Future<void> open() async {
+      await tester.pumpWidget(MaterialApp(
+          key: UniqueKey(),
+          home: YearRecapScreen(
+            recap: YearRecap.from(_aYear(), 2026)!,
+            name: 'SnegOwo',
+            videos: (id) async {
+              asked++;
+              return ExternalAnimeVideo(musicVideos: [
+                MusicVideos(
+                    title: 'OP 1', video: Trailer(youtubeId: 'bbbbbbbbbbb'))
+              ]);
+            },
+            player: (id) => const Text('player'),
+          )));
+      await wait();
+    }
+
+    await open();
+    await tester.tap(find.text('music from YouTube: on'));
+    await wait();
+    asked = 0;
+    await open();
+    expect(find.text('music from YouTube: off'), findsOneWidget);
+    for (var i = 0; i < 4; i++) {
+      await tester.tapAt(const Offset(256, 113));
+      await wait();
+      expect(find.text('player'), findsNothing);
+    }
+    expect(find.text("you saw something\nthey didn't."), findsOneWidget);
+    expect(asked, 0);
   });
 }

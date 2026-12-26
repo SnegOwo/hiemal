@@ -15,6 +15,9 @@ The New Year one. Things to make, and things to show people.
   profile. Your posters circle the year, form the number you finished, stack up
   by score, and freeze into a snow crystal on a card you can share. The podium
   is yours to change. Touch the posters.
+- **It sounded like this.** After the podium, the official music video of a show
+  you loved, if there is one, in YouTube's player. YouTube is contacted when you
+  reach the podium; the button on the first page turns that off.
 - **Your 3x3.** Nine favourites in a grid, filled from your scores. Drag to
   swap, tap to change, shuffle, share.
 - **Pick for me.** The dice on your plan-to-watch list. It spins, it stops, you
@@ -29,6 +32,8 @@ The New Year one. Things to make, and things to show people.
 - Any page of your year can be saved or shared, not only the last one.
 - `HANABI` replaces `BLIZZARD` next to the version, in letters of its own.
 - Fireworks, once, in the first days of January.
+- **Wrong finish dates.** Settings, Accounts & sync: finds the dates sync made up
+  and takes them out, on both sites. Try it on one first.
 - A few things nobody will tell you about.
 
 ### Fixed
