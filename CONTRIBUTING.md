@@ -7,7 +7,8 @@ that keep it calm, fast and monochrome are very welcome.
 
 - **Flutter SDK** with the pinned Android toolchain in `android/`
   (Gradle 9.5, AGP 9.3, Kotlin 2.4, compileSdk 36, Java 17).
-  `versions` at the repo root lists the exact Flutter/Rust versions.
+  `versions` at the repo root lists the exact Flutter/Rust versions. An older
+  Flutter than that one does not compile.
 - On Windows, enable Developer Mode for plugin symlinks:
   `start ms-settings:developers`
 
@@ -43,6 +44,9 @@ flutter analyze   # must stay at 0 errors
 flutter test --concurrency=1   # full suite must pass; 1 opt-in live test is skipped
 ```
 
+The suite takes about seven minutes. While you work, run only the test of what
+you change.
+
 ## house rules
 
 - **Read the surrounding code first** and match its style. Small, focused
@@ -76,7 +80,9 @@ flutter test --concurrency=1   # full suite must pass; 1 opt-in live test is ski
    `lib/pages/settings/about.dart`, the README badge/current release and add a
    `CHANGELOG.md` entry.
 2. Run `flutter analyze` (0 errors) and `flutter test`, then
-   `flutter build apk --release`.
+   `flutter build apk --release`. It refuses while a song is a stand-in we may
+   not publish ([assets/music](assets/music/README.md)). `HIEMAL_PRIVATE=1` builds
+   it anyway, for your own phone only: never publish that file.
 3. Rename/copy the signed APK to `hiemal-<version>-release.apk` and publish it
    on a `v<version>` GitHub Release with the changelog section as notes.
 4. Update the website's `android/latest.json` and download links to the new

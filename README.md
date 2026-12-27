@@ -69,7 +69,7 @@ Known limits (open issue/pr or contact me contact@sneg.dev, if you know how to f
   fly around, make a podium, and freeze into a snow crystal you can share.
 - **your 3x3** - nine favourites, filled from your scores, ready to post.
 - **tier lists** - made from your scores, changed by you, argued about by your
-  friends.
+  friends. name the tiers yourself, or go from 10 to 1.
 - **pick for me** - the dice on your plan-to-watch list. it spins, you watch.
 - **your own widget** - your favourite show on your home screen, on its poster,
   your picture or snow.
@@ -104,7 +104,7 @@ Known limits (open issue/pr or contact me contact@sneg.dev, if you know how to f
 - your year in anime, made of your own posters. touch them
 - your year has a song, and your posters play it on the beat. so can you
 - tilt your card and share it like that, in 3D
-- your 3x3, and a dice for when you can't choose
+- your 3x3, tier lists with your own tiers, and a dice for when you can't choose
 - a star on your list: only see your 10s, or what you never scored
 - share an anilist or mal link to hiemal and it opens
 - hold a poster to see the trailer (turn it on in user preferences)
@@ -174,7 +174,7 @@ flutter test --concurrency=1
 
 | Component              | Version                         |
 | ---------------------- | ------------------------------- |
-| Flutter                | 3.38.7 (recorded in `versions`) |
+| Flutter                | 3.50.3 (recorded in `versions`) |
 | Gradle                 | 9.5                             |
 | Android Gradle Plugin  | 9.3.1                           |
 | Kotlin                 | 2.4.20                          |
@@ -182,7 +182,8 @@ flutter test --concurrency=1
 | compileSdk / targetSdk | 36                              |
 | minSdk                 | 24                              |
 
-Release builds use a local, gitignored keystore.
+Release builds use a local, gitignored keystore. They also stop while a song in
+`assets/music/songs.json` is still a stand-in: see [the songs](assets/music/README.md).
 
 ## accounts, sync & privacy
 
@@ -208,6 +209,8 @@ Release builds use a local, gitignored keystore.
 | local profile               | `lib/util/local_profile_service.dart`                                                        |
 | monthly stats               | `lib/util/monthly_stats.dart`, `lib/widgets/user/monthly_stats_card.dart`                    |
 | profile stats share card    | `lib/util/profile_stats_share_data.dart`, `lib/widgets/common/profile_stats_share_card.dart` |
+| your year, and its game     | `lib/screens/year_recap_screen.dart`, `lib/screens/year_game_screen.dart`                    |
+| 3x3 and tier lists          | `lib/screens/three_by_three_screen.dart`, `lib/screens/tier_list_screen.dart`                |
 | AniList                     | `lib/api/anilist/`, `lib/api/account_sync.dart`                                              |
 | episode notifications       | `lib/notifservice.dart`, `lib/util/episode_alert_planner.dart`                               |
 | update checker              | `lib/update/update_check.dart`                                                               |

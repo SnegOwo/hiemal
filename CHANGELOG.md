@@ -31,8 +31,10 @@ The New Year one. Things to make, and things to show people.
   and shared the way you leave it.
 - **Your 3x3.** Nine favourites in a grid, filled from your scores. Drag to
   swap, tap to change, shuffle, share.
-- **Tier lists.** As many as you want, on your profile. They start from your
-  scores; drag to change them, name the tiers yourself, save or share.
+- **Tier lists.** As many as you want, on your profile, next to your 3x3. They
+  start from your scores; drag to change them, or tap, tap, tap. The tiers are
+  yours: up to ten, any name, any order, or a whole scale at once, like 10 to 1.
+  Empty one and start over; every step can be undone. Save or share it.
 - **Pick for me.** The dice on your plan-to-watch list. It spins, it stops, you
   watch.
 - **A star on your list** shows only the scores you want, or what you haven't
