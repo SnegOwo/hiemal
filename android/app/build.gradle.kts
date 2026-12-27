@@ -90,7 +90,7 @@ gradle.taskGraph.whenReady {
     if (borrowed.isNotEmpty() && !private && allTasks.any { it.name == "packageRelease" || it.name == "bundleRelease" }) {
         throw GradleException(
             "${borrowed.map { it["file"] }} are only stand-ins and may not be released. " +
-                "Put the real songs in assets/music (see the README there). " +
+                "Put the real songs in assets/music. " +
                 "For a build that stays with you: set HIEMAL_PRIVATE to 1 first."
         )
     }

@@ -7,7 +7,7 @@
     "link": "",
     "bpm": 96,
     "chorus": 30,
-    "placeholder": true
+    "placeholder": false
   },
   "fire": {
     "file": "fire.ogg",
@@ -17,7 +17,7 @@
     "link": "",
     "bpm": 101.98,
     "chorus": 30,
-    "placeholder": true
+    "placeholder": false
   },
   "dawn": {
     "file": "dawn.ogg",
@@ -27,6 +27,6 @@
     "link": "",
     "bpm": 89.5,
     "chorus": 30,
-    "placeholder": true
+    "placeholder": false
   }
 }

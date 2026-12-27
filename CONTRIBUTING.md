@@ -81,7 +81,7 @@ you change.
    `CHANGELOG.md` entry.
 2. Run `flutter analyze` (0 errors) and `flutter test`, then
    `flutter build apk --release`. It refuses while a song is a stand-in we may
-   not publish ([assets/music](assets/music/README.md)). `HIEMAL_PRIVATE=1` builds
+   not publish (`placeholder` in `assets/music/songs.json`). `HIEMAL_PRIVATE=1` builds
    it anyway, for your own phone only: never publish that file.
 3. Rename/copy the signed APK to `hiemal-<version>-release.apk` and publish it
    on a `v<version>` GitHub Release with the changelog section as notes.

@@ -9,7 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 enum YearMood { snow, fire, dawn }
 
 /// A song that comes with the app. What it is, is written in
-/// assets/music/songs.json; how to change one, in the README next to it.
+/// assets/music/songs.json.
 class YearTune {
   const YearTune({
     required this.asset,
