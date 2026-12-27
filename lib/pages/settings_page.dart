@@ -445,7 +445,7 @@ class _SettingsPageState extends State<SettingsPage> {
           desc: S.current.Theme_setting_desc_v2,
           onTap: () => open(ThemeSettings()),
         ),
-        Column(children: [
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
             child: SettingTile(
               art: SettingArt.globe,

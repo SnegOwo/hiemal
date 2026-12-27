@@ -54,4 +54,23 @@ void main() {
         reason: art.name);
   }
   });
+
+  testWidgets('tiles with a short name are as wide as the others',
+      (tester) async {
+    tester.view.physicalSize = const Size(411, 2600);
+    tester.view.devicePixelRatio = 1.0;
+    // Small enough for every name to stay on one line.
+    tester.platformDispatcher.textScaleFactorTestValue = .4;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+
+    await tester.pumpWidget(_host());
+    await tester.pump(const Duration(milliseconds: 600));
+
+    double width(SettingArt art) => tester
+        .getSize(find.byWidgetPredicate((w) => w is SettingTile && w.art == art))
+        .width;
+    expect(width(SettingArt.globe), width(SettingArt.moon));
+    expect(width(SettingArt.bell), width(SettingArt.moon));
+  });
 }
