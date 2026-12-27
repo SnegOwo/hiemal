@@ -1,14 +1,14 @@
 import 'dart:convert';
 import 'dart:math';
-import 'dart:ui' show ImageFilter;
 
-import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:hiemal/api/maluser.dart';
 import 'package:hiemal/screens/three_by_three_screen.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/util/share_image.dart';
+import 'package:hiemal/widgets/hiemal/dither.dart';
 import 'package:hiemal/widgets/hiemal/pressable.dart';
+import 'package:hiemal/widgets/user/tier_board.dart';
 import 'package:hiemal_commons/hiemal_commons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -33,8 +33,10 @@ class TierList {
       );
 
   /// A first version from your scores: a tier for every point, the best first.
-  factory TierList.from(String name, List<GridPick> all) {
-    final tiers = [for (final label in _labels) Tier(label)];
+  /// Fewer tiers than points: the last one takes the rest.
+  factory TierList.from(String name, List<GridPick> all,
+      [List<String> labels = _labels]) {
+    final tiers = [for (final label in labels) Tier(label)];
     for (final pick in all) {
       if (pick.mine < 1) continue;
       final at = min(10 - pick.mine, tiers.length - 1), ids = tiers[at].ids;
@@ -55,6 +57,18 @@ class TierList {
           for (final tier in tiers) {'label': tier.label, 'ids': tier.ids},
         ],
       };
+
+  /// Other names for the same order. What was in a tier that is gone now goes
+  /// to the last one, so no title loses its place.
+  void rename(List<String> labels) {
+    for (final (i, label) in labels.indexed) {
+      i < tiers.length ? tiers[i].label = label : tiers.add(Tier(label));
+    }
+    for (final tier in tiers.skip(labels.length)) {
+      tiers[labels.length - 1].ids.addAll(tier.ids);
+    }
+    tiers.length = labels.length;
+  }
 
   Set<int> get ranked => {for (final tier in tiers) ...tier.ids};
 
@@ -88,7 +102,7 @@ class TierListScreen extends StatefulWidget {
 }
 
 class _TierListScreenState extends State<TierListScreen> {
-  static const _mostTiers = 8;
+  static const _mostTiers = 10;
   final _card = GlobalKey();
   late String _category = widget.category;
   List<GridPick>? _all;
@@ -100,6 +114,13 @@ class _TierListScreenState extends State<TierListScreen> {
   bool _busy = false;
   String _query = '';
   late String _name = widget.name;
+  final _scroll = ScrollController();
+  final _pool = ScrollController();
+  final _board = GlobalKey<TierBoardState>();
+  final _faces = <int, GlobalKey>{};
+
+  /// The posters below close up from here on, each time once.
+  (int, int, double) _closing = (0, 1 << 30, 0);
 
   String get _key => 'tier_lists_$_category';
   TierList get _list => _lists[_open];
@@ -109,6 +130,13 @@ class _TierListScreenState extends State<TierListScreen> {
     super.initState();
     _load();
     if (_name.isEmpty && widget.load == null) _whoAmI();
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    _pool.dispose();
+    super.dispose();
   }
 
   /// From the settings nobody says whose lists these are.
@@ -169,11 +197,6 @@ class _TierListScreenState extends State<TierListScreen> {
         _key, jsonEncode([for (final list in _lists) list.toJson()])));
   }
 
-  void _put(int id, Tier? tier, {int? before}) => _change(() {
-        _list.move(id, tier, before: before);
-        _held = null;
-      });
-
   Future<void> _export(bool share) async {
     setState(() {
       _busy = true;
@@ -224,6 +247,179 @@ class _TierListScreenState extends State<TierListScreen> {
     if (label == null || !mounted) return;
     _change(
         () => label.isEmpty ? _list.tiers.remove(tier) : tier.label = label);
+  }
+
+  static const _scales = {
+    'S to D': TierList._labels,
+    'S to F': ['S', 'A', 'B', 'C', 'D', 'E', 'F'],
+    '10 to 1': ['10', '9', '8', '7', '6', '5', '4', '3', '2', '1'],
+    'in words': ['peak', 'good', 'fine', 'mid', 'nope'],
+  };
+
+  /// Every tier of this list: names, order, more, fewer.
+  Future<void> _editTiers() async {
+    final p = HiemalPalette.of(context);
+    final past = <String>[];
+    setState(() => _held = null);
+    await showModalBottomSheet<void>(
+      context: context,
+      // There is always something left to tap, to close it.
+      constraints:
+          BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .86),
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (context) => StatefulBuilder(builder: (context, redraw) {
+        void edit(VoidCallback change) {
+          past.add(jsonEncode(_list.toJson()));
+          _change(change);
+          redraw(() {});
+        }
+
+        final tiers = _list.tiers;
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 10, 8),
+                child: SizedBox(
+                  height: 44,
+                  child: Row(children: [
+                    Expanded(
+                        child: Text('your tiers',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontFamily: 'Poppins',
+                                fontSize: 22,
+                                letterSpacing: -.8,
+                                fontWeight: FontWeight.w700,
+                                color: p.glacier))),
+                    if (past.isNotEmpty)
+                      TextButton(
+                          onPressed: () {
+                            _change(() => _lists[_open] = TierList.fromJson(
+                                jsonDecode(past.removeLast())
+                                    as Map<String, dynamic>));
+                            redraw(() {});
+                          },
+                          child: const Text('undo')),
+                  ]),
+                ),
+              ),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                child: Row(children: [
+                  for (final MapEntry(:key, :value) in _scales.entries)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child:
+                          _chip(p, key, () => edit(() => _list.rename(value))),
+                    ),
+                ]),
+              ),
+              Flexible(
+                child: ReorderableListView.builder(
+                  shrinkWrap: true,
+                  buildDefaultDragHandles: false,
+                  padding: const EdgeInsets.fromLTRB(12, 0, 8, 0),
+                  itemCount: tiers.length,
+                  proxyDecorator: (child, _, __) => Material(
+                      color: p.snowbank,
+                      borderRadius: HiemalShape.card,
+                      child: child),
+                  onReorderItem: (from, to) =>
+                      edit(() => tiers.insert(to, tiers.removeAt(from))),
+                  itemBuilder: (context, i) => _tierRow(p, i, edit),
+                ),
+              ),
+              if (tiers.length < _mostTiers)
+                ListTile(
+                  leading: SizedBox(
+                      width: 44,
+                      child: Icon(Icons.add_rounded, color: p.glacier)),
+                  title: Text('add a tier',
+                      style: _style(16, FontWeight.w600, p.glacier)),
+                  onTap: () async {
+                    final label = await _ask('call it', '', 14);
+                    if (label == null || !context.mounted) return;
+                    edit(() => tiers.add(Tier(label)));
+                  },
+                ),
+              const SizedBox(height: 10),
+            ],
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _tierRow(
+      HiemalPalette p, int i, void Function(VoidCallback change) edit) {
+    const dark = HiemalPalette.dark;
+    final tiers = _list.tiers, tier = tiers[i];
+    final part = i / max(1, tiers.length - 1);
+    final many = tier.ids.where(_byId.containsKey).length;
+    return Material(
+      key: ObjectKey(tier),
+      type: MaterialType.transparency,
+      child: ListTile(
+        contentPadding: const EdgeInsets.only(left: 4),
+        leading: Container(
+          width: 44,
+          height: 44,
+          alignment: Alignment.center,
+          padding: const EdgeInsets.symmetric(horizontal: 3),
+          decoration: BoxDecoration(
+              color: Color.lerp(dark.glacier, dark.rime, part),
+              borderRadius: BorderRadius.circular(12)),
+          child: ExcludeSemantics(
+            child: MediaQuery.withNoTextScaling(
+              child: Text(tier.label,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: tier.label.length > 2 ? 10 : 19,
+                      height: 1.1,
+                      fontWeight: FontWeight.w700,
+                      color: part < .55 ? dark.frost : dark.glacier)),
+            ),
+          ),
+        ),
+        title: Text(tier.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: _style(16, FontWeight.w600, p.glacier)),
+        subtitle: Text(many == 0 ? 'empty' : '$many in it',
+            style: _style(13, FontWeight.w500, p.flurry)),
+        onTap: () async {
+          final label = await _ask('call it', tier.label, 14);
+          if (label == null || !mounted) return;
+          edit(() => tier.label = label);
+        },
+        trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (tiers.length > 1)
+            IconButton(
+                tooltip: 'remove ${tier.label}',
+                icon: Icon(Icons.close_rounded, color: p.flurry),
+                onPressed: () => edit(() => tiers.remove(tier))),
+          ReorderableDragStartListener(
+            index: i,
+            child: Semantics(
+              container: true,
+              label: 'move ${tier.label}',
+              child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Icon(Icons.drag_handle_rounded, color: p.flurry)),
+            ),
+          ),
+        ]),
+      ),
+    );
   }
 
   Future<void> _rename() async {
@@ -299,30 +495,45 @@ class _TierListScreenState extends State<TierListScreen> {
             padding: const EdgeInsets.fromLTRB(6, 6, 12, 0),
             child: Row(children: [
               BackButton(color: p.glacier),
-              Expanded(
-                child: Text('your tier lists',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontFamily: 'Poppins',
-                      fontSize: 24,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -.8,
-                      color: p.glacier,
-                    )),
-              ),
-              if (ready)
+              if (ready) ...[
                 IconButton(
                   tooltip: 'your tier lists',
                   icon: Icon(Icons.layers_outlined, color: p.glacier),
                   onPressed: _pickList,
                 ),
+                const Spacer(),
+                IconButton(
+                  tooltip: 'save',
+                  icon: Icon(Icons.download_rounded, color: p.glacier),
+                  onPressed: _busy ? null : () => _export(false),
+                ),
+                const SizedBox(width: 4),
+                HiemalPressable(
+                  semanticLabel: 'share',
+                  onTap: _busy ? null : () => _export(true),
+                  child: Container(
+                    height: 42,
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                        color: p.glacier, borderRadius: HiemalShape.pill),
+                    child: ExcludeSemantics(
+                      child: MediaQuery.withClampedTextScaling(
+                        maxScaleFactor: 1.2,
+                        child: Text('share',
+                            style: _style(15, FontWeight.w700, p.frost)),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ]),
           ),
           Expanded(
             child: ready
                 ? SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                    controller: _scroll,
+                    padding: const EdgeInsets.only(top: 6, bottom: 18),
                     child: Column(children: [
                       RepaintBoundary(key: _card, child: _picture()),
                       const SizedBox(height: 12),
@@ -337,13 +548,10 @@ class _TierListScreenState extends State<TierListScreen> {
                                   _category == 'anime' ? 'manga' : 'anime';
                               _load();
                             }),
+                            _chip(p, 'edit tiers', _editTiers),
                             _chip(p, 'from my scores', _fill),
-                            if (_list.tiers.length < _mostTiers)
-                              _chip(
-                                  p,
-                                  'add a tier',
-                                  () => _change(
-                                      () => _list.tiers.add(Tier('?')))),
+                            if (_list.ranked.isNotEmpty)
+                              _chip(p, 'empty it', _empty),
                           ]),
                     ]),
                   )
@@ -359,27 +567,29 @@ class _TierListScreenState extends State<TierListScreen> {
                   ),
           ),
           if (ready) ...[
-            _pool(p, all),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
-              child: Row(children: [
-                Expanded(
-                    child: _button(p, 'save', false, () => _export(false))),
-                const SizedBox(width: 10),
-                Expanded(child: _button(p, 'share', true, () => _export(true))),
-              ]),
-            ),
+            _below(p, all),
           ],
         ]),
       ),
     );
   }
 
-  /// Starts over from the scores. One tap brings back what was there.
-  void _fill() {
+  void _fill() => _redo(
+      'filled from your scores',
+      () => _lists[_open] = TierList.from(
+          _list.name, _all!, [for (final tier in _list.tiers) tier.label]));
+
+  void _empty() => _redo('empty. the tiers stay', () {
+        for (final tier in _list.tiers) {
+          tier.ids.clear();
+        }
+      });
+
+  /// Starts over. One tap brings back what was there.
+  void _redo(String said, VoidCallback change) {
     final before = jsonEncode(_list.toJson());
     _change(() {
-      _lists[_open] = TierList.from(_list.name, _all!);
+      change();
       _held = null;
     });
     final at = _open;
@@ -388,8 +598,8 @@ class _TierListScreenState extends State<TierListScreen> {
       ..showSnackBar(SnackBar(
         // Above what lies below, or it covers save and share.
         behavior: SnackBarBehavior.floating,
-        margin: const EdgeInsets.fromLTRB(16, 0, 16, 244),
-        content: const Text('filled from your scores'),
+        margin: const EdgeInsets.fromLTRB(16, 0, 16, 176),
+        content: Text(said),
         action: SnackBarAction(
             label: 'undo',
             onPressed: () {
@@ -418,80 +628,29 @@ class _TierListScreenState extends State<TierListScreen> {
         ),
       );
 
-  Widget _button(
-          HiemalPalette p, String label, bool strong, VoidCallback onTap) =>
-      HiemalPressable(
-        onTap: _busy ? null : onTap,
-        child: Container(
-          height: 52,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: strong ? p.glacier : p.snowbank,
-            borderRadius: HiemalShape.pill,
-          ),
-          child: Text(label,
-              style: _style(16, FontWeight.w700, strong ? p.frost : p.glacier)),
-        ),
-      );
-
-  // The picture itself. Always dark. The only colour comes from the posters:
-  // the best one glows behind the name.
-  static const _gap = 4.0, _label = 50.0, _edge = 14.0;
+  // The picture itself. Always dark. The only colour comes from the posters.
+  static const _edge = 14.0;
 
   Widget _picture() {
     const p = HiemalPalette.dark;
-    final best = [
-      for (final tier in _list.tiers)
-        for (final id in tier.ids)
-          if (_byId[id]?.poster case final poster?) poster,
-    ].firstOrNull;
     final many = _list.ranked.where(_byId.containsKey).length;
     final shown = [
-      for (final (i, tier) in _list.tiers.indexed)
+      for (final tier in _list.tiers)
         // Nobody has to see the empty ones.
-        if (!_busy || tier.ids.any(_byId.containsKey)) (i, tier),
+        if (!_busy || tier.ids.any(_byId.containsKey)) tier,
     ];
     return MediaQuery.withNoTextScaling(
       child: Container(
         clipBehavior: Clip.hardEdge,
         decoration: BoxDecoration(color: p.frost),
         child: Stack(children: [
-          if (best != null)
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              height: 300,
-              // A blur does not stop where its picture ends.
-              child: ClipRect(
-                  child: ShaderMask(
-                blendMode: BlendMode.dstIn,
-                shaderCallback: const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0xB3000000), Color(0x00000000)],
-                ).createShader,
-                child: ColorFiltered(
-                  // Louder, or a pale poster makes a grey glow.
-                  colorFilter: const ColorFilter.matrix([
-                    1.63, -.57, -.06, 0, 0, //
-                    -.17, 1.23, -.06, 0, 0, //
-                    -.17, -.57, 1.74, 0, 0, //
-                    0, 0, 0, 1, 0,
-                  ]),
-                  child: ImageFiltered(
-                    imageFilter: ImageFilter.blur(
-                        sigmaX: 38, sigmaY: 38, tileMode: TileMode.mirror),
-                    child: CachedNetworkImage(
-                      imageUrl: best,
-                      memCacheWidth: 240,
-                      fit: BoxFit.cover,
-                      errorWidget: (_, __, ___) => const SizedBox(),
-                    ),
-                  ),
-                ),
-              )),
-            ),
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: 220,
+            child: RepaintBoundary(child: CustomPaint(painter: _Dots(p.rime))),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(_edge, 20, _edge, 14),
             child: Column(children: [
@@ -530,10 +689,25 @@ class _TierListScreenState extends State<TierListScreen> {
                   ),
                 ),
               ),
-              for (final (at, (i, tier)) in shown.indexed) ...[
-                if (at > 0) const SizedBox(height: 6),
-                _row(i, tier),
-              ],
+              TierBoard(
+                key: _board,
+                scroll: _scroll,
+                rows: [
+                  for (final tier in shown)
+                    [
+                      for (final id in tier.ids)
+                        if (_byId.containsKey(id)) id,
+                    ],
+                ],
+                labels: [for (final tier in shown) tier.label],
+                picks: _byId,
+                held: _held,
+                onDrop: (id, row, before) =>
+                    _put(id, shown[row], before: before),
+                onPoster: _hold,
+                onTier: (row) =>
+                    _held == null ? _editTier(shown[row]) : _send(shown[row]),
+              ),
               const SizedBox(height: 14),
               _signature(p),
             ]),
@@ -580,341 +754,265 @@ class _TierListScreenState extends State<TierListScreen> {
             style: _style(11.5, FontWeight.w600, p.glacier)),
       ]);
 
-  Widget _row(int i, Tier tier) {
-    const p = HiemalPalette.dark;
-    final part = _list.tiers.length < 2 ? 0.0 : i / (_list.tiers.length - 1);
-    final shade = Color.lerp(p.glacier, p.rime, part)!;
-    final ink = part < .55 ? p.frost : p.glacier;
-    final waiting = _held != null;
-    final width = _posterWidth(i);
-    return DragTarget<int>(
-      onAcceptWithDetails: (details) => _put(details.data, tier),
-      builder: (context, over, _) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: waiting ? () => _put(_held!, tier) : null,
-        child: AnimatedContainer(
-          duration: HiemalMotion.micro,
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: (over.isNotEmpty || waiting ? p.rime : p.drift)
-                .withValues(alpha: .82),
-            borderRadius: BorderRadius.circular(13),
-          ),
-          child: IntrinsicHeight(
-            child:
-                Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Semantics(
-                button: true,
-                label: 'tier ${tier.label}',
-                excludeSemantics: true,
-                child: GestureDetector(
-                  onTap: waiting
-                      ? () => _put(_held!, tier)
-                      : () => _editTier(tier),
-                  child: Container(
-                    width: _label,
-                    color: shade,
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    alignment: Alignment.center,
-                    child: Text(tier.label,
-                        textAlign: TextAlign.center,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontFamily: 'Poppins',
-                          fontSize: tier.label.length > 2
-                              ? 11
-                              : i == 0
-                                  ? 34
-                                  : 25,
-                          height: 1.15,
-                          fontWeight: FontWeight.w700,
-                          color: ink,
-                        )),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.all(_gap),
-                  // IntrinsicHeight can't ask a LayoutBuilder, so the width of
-                  // a poster comes from the screen.
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(minHeight: width * 1.5),
-                    child: Wrap(spacing: _gap, runSpacing: _gap, children: [
-                      for (final id in tier.ids)
-                        if (_byId[id] case final pick?)
-                          _poster(pick, width, tier: tier),
-                    ]),
-                  ),
-                ),
-              ),
-            ]),
-          ),
-        ),
-      ),
-    );
+  // --- moving things ---------------------------------------------------------
+  void _put(int id, Tier? tier, {int? before}) {
+    final rest = _rest(_all!);
+    final was = rest.indexWhere((pick) => pick.id == id);
+    _change(() {
+      _list.move(id, tier, before: before);
+      _held = null;
+      final now = _rest(_all!).indexWhere((pick) => pick.id == id);
+      if (was >= 0 && now < 0) _closing = (_closing.$1 + 1, was, _step);
+      if (was < 0 && now >= 0) _closing = (_closing.$1 + 1, now + 1, -_step);
+    });
   }
 
-  /// The best ones are the biggest.
-  double _posterWidth(int tier) {
-    final room =
-        MediaQuery.sizeOf(context).width - 32 - _edge * 2 - _label - _gap * 2;
-    final many = max(tier == 0 ? 4 : 6, (room / (tier == 0 ? 88 : 64)).floor());
-    return ((room - _gap * (many - 1)) / many * 10).floorToDouble() / 10;
-  }
-
-  /// In a tier it can be dropped on, to go in front of it.
-  Widget _poster(GridPick pick, double width, {Tier? tier}) {
-    final face = _Poster(pick: pick, width: width, on: _held == pick.id);
-    final feedback = Material(
-      color: Colors.transparent,
-      child: Transform.rotate(
-          angle: .06, child: _Poster(pick: pick, width: width * 1.2)),
-    );
-    final tap = Semantics(
-      button: true,
-      label: pick.title,
-      child: GestureDetector(
-        onTap: () {
-          final held = _held;
-          if (held != null && held != pick.id && tier != null) {
-            return _put(held, tier, before: pick.id);
-          }
-          HiemalHaptics.tap();
-          setState(() => _held = held == pick.id ? null : pick.id);
-        },
-        // The name is already in the label.
-        child: ExcludeSemantics(child: face),
-      ),
-    );
-    final away = Opacity(opacity: .25, child: face);
-    if (tier == null) {
-      // The line below scrolls sideways, so up is always a drag.
-      return Draggable<int>(
-        data: pick.id,
-        affinity: Axis.vertical,
-        feedback: feedback,
-        childWhenDragging: away,
-        onDragStarted: _lift,
-        child: tap,
-      );
-    }
-    return DragTarget<int>(
-      onWillAcceptWithDetails: (details) => details.data != pick.id,
-      onAcceptWithDetails: (details) =>
-          _put(details.data, tier, before: pick.id),
-      builder: (context, over, _) => LongPressDraggable<int>(
-        data: pick.id,
-        delay: const Duration(milliseconds: 180),
-        hapticFeedbackOnStart: false,
-        feedback: feedback,
-        childWhenDragging: away,
-        onDragStarted: _lift,
-        child: AnimatedScale(
-          scale: over.isEmpty ? 1 : .86,
-          duration: HiemalMotion.reveal,
-          child: tap,
-        ),
-      ),
-    );
-  }
-
-  void _lift() {
+  void _hold(int id) {
     HiemalHaptics.tap();
-    if (_held != null) setState(() => _held = null);
+    setState(() => _held = _held == id ? null : id);
   }
 
-  /// Everything that has no place yet. Dropping something here takes it out.
-  Widget _pool(HiemalPalette p, List<GridPick> all) {
+  /// What you hold flies there. Coming from below, the next one is up already:
+  /// tap, tap, tap, and a whole list is done.
+  void _send(Tier? tier) {
+    final id = _held;
+    if (id == null) return;
+    final rest = _rest(_all!);
+    final at = rest.indexWhere((pick) => pick.id == id);
+    final box = _faces[id]?.currentContext?.findRenderObject() as RenderBox?;
+    if (box != null && box.attached && tier != null) {
+      _board.currentState
+          ?.arrive(id, box.localToGlobal(Offset.zero) & box.size);
+    }
+    _put(id, tier);
+    if (tier != null) {
+      final row = _list.tiers.indexOf(tier);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _board.currentState?.show(row);
+      });
+    }
+    if (at >= 0 && tier != null && rest.length > 1) {
+      setState(() => _held = rest[min(at + 1, rest.length - 1)].id == id
+          ? rest[at - 1].id
+          : rest[at + 1].id);
+    }
+  }
+
+  static const _wide = 60.0, _step = _wide + 6;
+
+  List<GridPick> _rest(List<GridPick> all) {
     final ranked = _list.ranked;
     final words = _query.toLowerCase().trim();
-    final rest = [
+    return [
       for (final pick in all)
         if (!ranked.contains(pick.id) &&
             pick.title.toLowerCase().contains(words))
           pick,
     ];
+  }
+
+  /// Everything that has no place yet. Dropping something here takes it out.
+  Widget _below(HiemalPalette p, List<GridPick> all) {
+    final rest = _rest(all);
     final held = _byId[_held];
     return DragTarget<int>(
-      onWillAcceptWithDetails: (details) => ranked.contains(details.data),
+      onWillAcceptWithDetails: (details) => _list.ranked.contains(details.data),
       onAcceptWithDetails: (details) => _put(details.data, null),
       builder: (context, over, _) => AnimatedContainer(
-        duration: HiemalMotion.micro,
+        duration: HiemalMotion.reveal,
         decoration: BoxDecoration(
           color: over.isEmpty ? p.drift : p.rime,
           border: Border(top: BorderSide(color: p.rime)),
         ),
-        padding: const EdgeInsets.fromLTRB(0, 8, 0, 10),
+        padding: const EdgeInsets.fromLTRB(0, 8, 0, 12),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           SizedBox(
-            height: 40,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: held != null
-                  ? Row(children: [
-                      Expanded(
-                        child: Text('now tap a tier for ${held.title}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: _style(14, FontWeight.w600, p.glacier)),
-                      ),
-                      if (ranked.contains(held.id))
-                        TextButton(
-                            onPressed: () => _put(held.id, null),
-                            child: const Text('take out')),
-                    ])
-                  : TextField(
-                      onChanged: (value) => setState(() => _query = value),
-                      style: _style(15, FontWeight.w500, p.glacier),
-                      decoration: InputDecoration(
-                        isDense: true,
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        filled: false,
-                        hintText: 'drag up, or tap. search here',
-                        hintStyle: _style(15, FontWeight.w500, p.flurry),
-                      ),
-                    ),
+            height: 46,
+            child: AnimatedSwitcher(
+              duration: HiemalMotion.standard,
+              switchInCurve: HiemalMotion.enter,
+              transitionBuilder: (child, t) => FadeTransition(
+                opacity: t,
+                child: SlideTransition(
+                    position:
+                        Tween(begin: const Offset(0, .35), end: Offset.zero)
+                            .animate(t),
+                    child: child),
+              ),
+              child: held == null ? _search(p) : _where(p, held),
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           SizedBox(
-            height: 87,
+            height: _wide * 1.5 + 8,
             child: rest.isEmpty
                 ? Center(
                     child: Text(
-                        words.isEmpty
+                        _query.isEmpty
                             ? 'everything has a place.'
                             : 'nothing by that name.',
                         style: _style(14, FontWeight.w500, p.flurry)))
-                : ListView.separated(
+                : ListView.builder(
+                    controller: _pool,
                     scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    clipBehavior: Clip.none,
+                    padding: const EdgeInsets.fromLTRB(16, 4, 10, 4),
+                    itemExtent: _step,
                     itemCount: rest.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 6),
-                    itemBuilder: (_, i) => _poster(rest[i], 58),
+                    itemBuilder: (_, i) => _waiting(rest[i], i),
                   ),
           ),
         ]),
       ),
     );
   }
-}
 
-class _Poster extends StatelessWidget {
-  const _Poster({required this.pick, required this.width, this.on = false});
-
-  final GridPick pick;
-  final double width;
-  final bool on;
-
-  @override
-  Widget build(BuildContext context) {
-    const p = HiemalPalette.dark;
-    final named = ColoredBox(
-      color: p.snowbank,
-      child: Center(
-        child: Text(pick.title,
-            maxLines: 4,
-            textAlign: TextAlign.center,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-                fontFamily: 'Geist',
-                fontSize: 8,
-                height: 1.2,
-                color: p.flurry)),
-      ),
-    );
-    return AnimatedContainer(
-      duration: HiemalMotion.micro,
-      width: width,
-      height: width * 1.5,
-      foregroundDecoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(5),
-          border: on ? Border.all(color: p.ice, width: 2.5) : null),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(5),
-        child: pick.poster == null
-            ? named
-            : CachedNetworkImage(
-                imageUrl: pick.poster!,
-                memCacheWidth: 240,
-                fit: BoxFit.cover,
-                fadeInDuration: HiemalMotion.reveal,
-                placeholder: (_, __) => ColoredBox(color: p.snowbank),
-                errorWidget: (_, __, ___) => named,
-              ),
-      ),
-    );
-  }
-}
-
-/// The way in, on your own profile.
-class TierListDoor extends StatelessWidget {
-  const TierListDoor({super.key, required this.name, this.category = 'anime'});
-
-  final String name;
-  final String category;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = HiemalPalette.of(context);
-    return HiemalPressable(
-      borderRadius: HiemalShape.card,
-      semanticLabel: 'make a tier list',
-      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-          builder: (_) => TierListScreen(name: name, category: category))),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(18, 14, 16, 14),
-        decoration: BoxDecoration(
-          color: p.drift,
-          borderRadius: HiemalShape.card,
-          border: Border.all(color: p.rime),
+  Widget _search(HiemalPalette p) => Padding(
+        key: const ValueKey('search'),
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: TextField(
+          onChanged: (value) => setState(() {
+            _query = value;
+            if (_pool.hasClients) _pool.jumpTo(0);
+          }),
+          style: _style(15, FontWeight.w500, p.glacier),
+          decoration: InputDecoration(
+            isDense: true,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: InputBorder.none,
+            filled: false,
+            hintText: 'tap one, or drag it up. search here',
+            hintStyle: _style(15, FontWeight.w500, p.flurry),
+          ),
         ),
-        child: Row(children: [
-          SizedBox(
-            width: 30,
-            height: 42,
-            child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (final (i, long) in const [18.0, 11.0, 15.0].indexed)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 2),
-                      child: Row(children: [
-                        for (final (width, color) in [
-                          (8.0, i == 0 ? p.glacier : p.flurry),
-                          (long, p.rimeStrong),
-                        ])
-                          Container(
-                            width: width,
-                            height: 9,
-                            margin: const EdgeInsets.only(right: 2),
-                            decoration: BoxDecoration(
-                                color: color,
-                                borderRadius: BorderRadius.circular(2)),
+      );
+
+  /// The tiers, right where your thumb is.
+  Widget _where(HiemalPalette p, GridPick held) {
+    const dark = HiemalPalette.dark;
+    final last = max(1, _list.tiers.length - 1);
+    final ranked = _list.ranked.contains(held.id);
+    return Padding(
+      key: const ValueKey('where'),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(children: [
+        Expanded(child: LayoutBuilder(builder: (_, box) {
+          // Too many for one line: they slide.
+          final wide = max(46.0, box.maxWidth / _list.tiers.length);
+          return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                for (final (i, tier) in _list.tiers.indexed)
+                  SizedBox(
+                    width: wide,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 3),
+                      child: HiemalPressable(
+                        semanticLabel: 'put it in ${tier.label}',
+                        onTap: () => _send(tier),
+                        child: Container(
+                          height: 44,
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(horizontal: 4),
+                          decoration: BoxDecoration(
+                            color:
+                                Color.lerp(dark.glacier, dark.rime, i / last),
+                            borderRadius: BorderRadius.circular(13),
                           ),
-                      ]),
+                          // The button says it already.
+                          child: ExcludeSemantics(
+                              child: MediaQuery.withNoTextScaling(
+                            child: Text(tier.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'Poppins',
+                                  fontSize: tier.label.length > 2 ? 11 : 19,
+                                  height: 1.1,
+                                  fontWeight: FontWeight.w700,
+                                  color: i / last < .55
+                                      ? dark.frost
+                                      : dark.glacier,
+                                )),
+                          )),
+                        ),
+                      ),
                     ),
-                ]),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Text('make a tier list',
-                style: TextStyle(
-                  fontFamily: 'Geist',
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -.3,
-                  color: p.glacier,
-                )),
-          ),
-          Icon(Icons.chevron_right_rounded, size: 22, color: p.flurry),
-        ]),
-      ),
+                  ),
+              ]));
+        })),
+        IconButton(
+          tooltip: ranked ? 'take it out' : 'not now',
+          icon: Icon(
+              ranked ? Icons.arrow_downward_rounded : Icons.close_rounded,
+              color: p.flurry),
+          onPressed: () => ranked ? _send(null) : _hold(held.id),
+        ),
+      ]),
     );
   }
+
+  Widget _waiting(GridPick pick, int i) {
+    final (turn, first, far) = _closing;
+    final face = SizedBox(
+      key: _faces.putIfAbsent(pick.id, GlobalKey.new),
+      width: _wide,
+      height: _wide * 1.5,
+      child: TierPoster(pick: pick, on: _held == pick.id),
+    );
+    final child = Align(
+      alignment: Alignment.centerLeft,
+      // The line scrolls sideways, so up is always a drag.
+      child: Draggable<int>(
+        data: pick.id,
+        affinity: Axis.vertical,
+        dragAnchorStrategy: tierAnchor,
+        feedback: TierHand(pick: pick),
+        childWhenDragging: const SizedBox(width: _wide),
+        onDragStarted: () {
+          HiemalHaptics.tap();
+          if (_held != null) setState(() => _held = null);
+        },
+        child: Semantics(
+          button: true,
+          label: pick.title,
+          child: GestureDetector(
+            onTap: () => _hold(pick.id),
+            // The name is already in the label.
+            child: ExcludeSemantics(child: face),
+          ),
+        ),
+      ),
+    );
+    if (i < first || HiemalMotion.reduceMotion(context)) return child;
+    return TweenAnimationBuilder<double>(
+      key: ValueKey((pick.id, turn)),
+      tween: Tween(begin: far, end: 0),
+      duration: HiemalMotion.large,
+      curve: HiemalMotion.enter,
+      builder: (_, x, child) =>
+          Transform.translate(offset: Offset(x, 0), child: child),
+      child: child,
+    );
+  }
+}
+
+/// A cloud of dots coming in from the right, behind the name. It thins out on
+/// every side, so there is no edge anywhere.
+class _Dots extends CustomPainter {
+  const _Dots(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      paintDither(canvas, size, color: color, cell: 4, dot: 2, light: (x, y) {
+        final cloud =
+            .5 + .3 * sin(x * 7 + 2 * sin(y * 4)) + .2 * sin(y * 9 - x * 5 + 1);
+        final high = sin(pow(y, .8) * pi);
+        return high * high * (x * x * .85 + cloud * .3) - .1;
+      });
+
+  @override
+  bool shouldRepaint(_Dots old) => old.color != color;
 }

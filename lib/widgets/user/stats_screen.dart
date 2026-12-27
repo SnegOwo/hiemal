@@ -16,8 +16,6 @@ import 'package:hiemal/screens/generalsearchscreen.dart';
 import 'package:hiemal/screens/moreinfo.dart';
 import 'package:hiemal/screens/plainscreen.dart';
 import 'package:hiemal/screens/profile_stats_share_screen.dart';
-import 'package:hiemal/screens/three_by_three_screen.dart';
-import 'package:hiemal/screens/tier_list_screen.dart';
 import 'package:hiemal/screens/year_recap_screen.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/user/user.dart';
@@ -26,6 +24,7 @@ import 'package:hiemal/util/monthly_stats.dart';
 import 'package:hiemal/util/account_links.dart';
 import 'package:hiemal/util/profile_stats_share_data.dart';
 import 'package:hiemal/util/year_recap.dart';
+import 'package:hiemal/widgets/user/picture_doors.dart';
 import 'package:hiemal/widgets/avatarwidget.dart';
 import 'package:hiemal/widgets/barchart.dart';
 import 'package:hiemal/widgets/customfuture.dart';
@@ -468,13 +467,7 @@ class _UserStatsScreenState extends State<UserStatsScreen>
         if (widget.isSelf && user.status == AuthStatus.AUTHENTICATED) ...[
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            sliver: SliverWrapper(ThreeByThreeDoor(
-                name: userProf.name ?? 'my', category: _category)),
-          ),
-          SB.lh10,
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            sliver: SliverWrapper(TierListDoor(
+            sliver: SliverWrapper(PictureDoors(
                 name: userProf.name ?? 'my', category: _category)),
           ),
           SB.lh10,
