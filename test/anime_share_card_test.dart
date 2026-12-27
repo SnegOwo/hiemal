@@ -54,6 +54,22 @@ void main() {
     expect(find.text('Madhouse'), findsOneWidget);
   });
 
+  testWidgets('a favourite says so, and nothing is cut off', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 820));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(_host(HiemalAnimeShareCard(
+      data: _data(),
+      options: const AnimeShareOptions(
+          favourite: true, members: true, synopsis: true),
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('my favourite anime'), findsOneWidget);
+    expect(find.text('10'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(_host(HiemalAnimeShareCard(data: _data())));
+    expect(find.text('my favourite anime'), findsNothing);
+  });
+
   testWidgets('turned-off fields disappear from the card', (tester) async {
     await tester.binding.setSurfaceSize(const Size(360, 640));
     addTearDown(() => tester.binding.setSurfaceSize(null));

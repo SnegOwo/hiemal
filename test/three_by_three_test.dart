@@ -117,4 +117,61 @@ void main() {
     await open(tester, 0);
     expect(find.text('nothing on this list yet.'), findsOneWidget);
   });
+
+  testWidgets('nine characters, anyone you like, and they are remembered',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    GridPick who(int id, [String? name]) =>
+        GridPick(id: id, title: name ?? 'Show $id');
+    var asked = <int>[];
+    Future<void> start({double text = 1}) async {
+      await tester.pumpWidget(MaterialApp(
+        builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(text)),
+            child: child!),
+        home: ThreeByThreeScreen(
+          name: 'SnegOwo',
+          load: (_) async => [for (var i = 1; i <= 20; i++) _seen(i, 9)],
+          cast: (titles) async {
+            asked = [for (final title in titles) title.id];
+            return [for (var i = 101; i <= 130; i++) who(i)];
+          },
+          search: (name) async => [who(999, 'Rem')],
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('characters'));
+      await tester.pumpAndSettle();
+    }
+
+    await start();
+    // Asked about your titles, the best first.
+    expect(asked.take(3), [1, 2, 3]);
+    expect(grid(tester), [for (var i = 101; i <= 109; i++) 'Show $i']);
+
+    // Somebody from a show you have never seen.
+    await tester.tap(find.byType(DragTarget<int>).first);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'rem');
+    await tester.pump();
+    expect(find.text('looking...'), findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Rem').last);
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Rem'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await start(text: 1.6);
+    expect(find.bySemanticsLabel('Rem'), findsOneWidget);
+    // The shows have their own nine.
+    await tester.tap(find.text('anime'));
+    await tester.pumpAndSettle();
+    expect(find.bySemanticsLabel('Rem'), findsNothing);
+    expect(grid(tester).first, 'Show 1');
+    expect(tester.takeException(), isNull);
+  });
 }

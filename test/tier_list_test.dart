@@ -7,6 +7,7 @@ import 'package:hiemal/screens/tier_list_screen.dart';
 import 'package:hiemal/user/user.dart';
 import 'package:hiemal/widgets/user/picture_doors.dart';
 import 'package:hiemal/widgets/user/tier_board.dart';
+import 'package:hiemal/widgets/user/tier_filter.dart';
 import 'package:hiemal_commons/hiemal_commons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -323,6 +324,109 @@ void main() {
       expect(a.right, lessThanOrEqualTo(b.left));
       expect(tester.takeException(), isNull);
     }
+  });
+
+  BaseNode aired(int id, int score, int year, List<String> genres,
+          {String type = 'tv'}) =>
+      BaseNode(
+        content: AnimeDetailed(
+          id: id,
+          title: 'Show $id',
+          startDate: DateTime(year, 4),
+          mediaType: type,
+          genres: [for (final name in genres) MalGenre(name: name)],
+          myListStatus: MyAnimeListStatus(
+              status: 'completed', score: score, finishDate: DateTime(2026, 5)),
+        ),
+      );
+  final mixed = [
+    aired(1, 10, 2026, ['Action', 'Drama']),
+    aired(2, 10, 2019, ['Romance']),
+    aired(3, 9, 2026, ['Romance'], type: 'movie'),
+    aired(4, 0, 2026, ['Action']),
+    aired(5, 0, 2019, ['Action']),
+  ];
+
+  test('any of a group, and all of the groups', () {
+    final all = GridPick.from(mixed);
+    List<int> ids(Map<String, List<String>> only) => [
+          for (final pick in all)
+            if (TierFilter.fromJson(only).fits(pick)) pick.id,
+        ]..sort();
+    expect(ids({}), [1, 2, 3, 4, 5]);
+    expect(
+        ids({
+          'year': ['2026']
+        }),
+        [1, 3, 4]);
+    expect(
+        ids({
+          'genre': ['Romance', 'Drama']
+        }),
+        [1, 2, 3]);
+    expect(
+        ids({
+          'year': ['2026'],
+          'genre': ['Romance']
+        }),
+        [3]);
+    expect(
+        ids({
+          'seen': ['2026'],
+          'kind': ['Movie']
+        }),
+        [3]);
+    final again = TierFilter.fromJson(TierFilter.fromJson({
+      'year': ['2026'],
+      'genre': ['Romance'],
+      'nonsense': 7
+    }).toJson());
+    expect(again.says, '2026, Romance');
+    expect(TierFilter.fromJson('broken').isEmpty, isTrue);
+  });
+
+  testWidgets('only 2026, and the others come back where they were',
+      (tester) async {
+    await open(tester, mixed);
+    expect(inTier(tester, 'S', 'Show 2'), isTrue);
+    Future<void> only(String what) async {
+      await tester.tap(find.byTooltip('only some of them'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(what).first);
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(160, 4));
+      await tester.pumpAndSettle();
+    }
+
+    await only('2026');
+    expect(find.bySemanticsLabel('Show 2'), findsNothing);
+    expect(find.bySemanticsLabel('Show 5'), findsNothing);
+    expect(inTier(tester, 'S', 'Show 1'), isTrue);
+    expect(find.bySemanticsLabel('Show 4'), findsOneWidget);
+    expect(find.textContaining('2 anime'), findsOneWidget);
+    expect(find.textContaining('2026'), findsOneWidget);
+
+    // Emptying takes out what you see, and nothing else.
+    await tester.ensureVisible(find.text('empty it'));
+    await tester.tap(find.text('empty it'));
+    await tester.pumpAndSettle();
+    expect(inTier(tester, 'S', 'Show 1'), isFalse);
+    // The way back is on top of the buttons for a moment.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('from my scores'));
+    await tester.tap(find.text('from my scores'));
+    await tester.pumpAndSettle();
+    expect(inTier(tester, 'S', 'Show 1'), isTrue);
+
+    // It is remembered with the list.
+    await tester.pumpWidget(const SizedBox());
+    await open(tester, mixed);
+    expect(find.bySemanticsLabel('Show 2'), findsNothing);
+    await only('show all');
+    expect(inTier(tester, 'S', 'Show 2'), isTrue);
+    expect(inTier(tester, 'A', 'Show 3'), isTrue);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('more than one list', (tester) async {

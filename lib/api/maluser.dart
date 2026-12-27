@@ -579,7 +579,7 @@ class MalUser {
         'list_status{status,score,is_rewatching,is_rereading,num_episodes_watched,num_chapters_read,num_volumes_read,num_times_rewatched,num_times_reread,priority,rewatch_value,reread_value,start_date,finish_date,tags,comments,updated_at}';
     final baseFields = category.equals('manga')
         ? 'alternative_titles,genres,media_type,start_date,source,$listStatus,mean,num_list_users,num_volumes,num_chapters,authors{role,node{id,first_name,last_name}}'
-        : 'alternative_titles,genres,media_type,start_date,broadcast,source,studios,average_episode_duration,$listStatus,mean,num_list_users';
+        : 'alternative_titles,genres,media_type,start_date,start_season,broadcast,source,studios,average_episode_duration,$listStatus,mean,num_list_users';
     String url =
         '${CredMal.userEndPoint}$username/${category}list?fields=$baseFields${fields == null ? '' : ',${fields}'}&limit=$limit';
     if (status != null) {

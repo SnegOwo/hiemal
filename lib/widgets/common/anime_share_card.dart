@@ -1,5 +1,6 @@
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/widgets/hiemal/dither.dart';
 import 'package:hiemal_commons/hiemal_commons.dart';
 
@@ -17,6 +18,7 @@ class AnimeShareOptions {
     this.myScore = true,
     this.myStatus = true,
     this.myProgress = true,
+    this.favourite = false,
   });
 
   final bool malScore;
@@ -31,6 +33,9 @@ class AnimeShareOptions {
   final bool myStatus;
   final bool myProgress;
 
+  /// The one with the crown.
+  final bool favourite;
+
   AnimeShareOptions copyWith({
     bool? malScore,
     bool? rank,
@@ -43,6 +48,7 @@ class AnimeShareOptions {
     bool? myScore,
     bool? myStatus,
     bool? myProgress,
+    bool? favourite,
   }) {
     return AnimeShareOptions(
       malScore: malScore ?? this.malScore,
@@ -56,6 +62,7 @@ class AnimeShareOptions {
       myScore: myScore ?? this.myScore,
       myStatus: myStatus ?? this.myStatus,
       myProgress: myProgress ?? this.myProgress,
+      favourite: favourite ?? this.favourite,
     );
   }
 }
@@ -324,7 +331,7 @@ class HiemalAnimeShareCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _header(),
-                  const SizedBox(height: 8),
+                  SizedBox(height: options.favourite ? 46 : 8),
                   _posterAndTitle(),
                   const SizedBox(height: 8),
                   _metaLine(),
@@ -439,10 +446,24 @@ class HiemalAnimeShareCard extends StatelessWidget {
                   right: -10,
                   child: _MyScoreBadge(score: data.myScore!),
                 ),
+              if (options.favourite)
+                const Positioned(top: -42, left: -34, child: _Crown()),
             ],
           ),
         ),
-        const SizedBox(height: 10),
+        SizedBox(height: options.favourite ? 14 : 10),
+        if (options.favourite) ...[
+          Text(
+            data.isAnime ? 'my favourite anime' : 'my favourite manga',
+            style: const TextStyle(
+              fontFamily: 'Geist',
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: _cardMuted,
+            ),
+          ),
+          const SizedBox(height: 3),
+        ],
         Text(
           data.title,
           maxLines: 2,
@@ -804,6 +825,91 @@ class _MyScoreBadge extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Drops onto the corner of the poster and wobbles a little.
+class _Crown extends StatelessWidget {
+  const _Crown();
+
+  @override
+  Widget build(BuildContext context) {
+    const crown = CustomPaint(size: Size(104, 80), painter: _CrownPainter());
+    if (HiemalMotion.reduceMotion(context)) {
+      return Transform.rotate(angle: -.3, child: crown);
+    }
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 720),
+      builder: (context, t, child) {
+        final fall = Curves.bounceOut.transform(t);
+        return Opacity(
+          opacity: (t * 5).clamp(0, 1),
+          child: Transform.translate(
+            offset: Offset(0, (fall - 1) * 60),
+            child: Transform.rotate(
+                angle: -.3 - (1 - Curves.elasticOut.transform(t)) * .35,
+                child: child),
+          ),
+        );
+      },
+      child: crown,
+    );
+  }
+}
+
+class _CrownPainter extends CustomPainter {
+  const _CrownPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.scale(size.width / 104, size.height / 80);
+    final shape = Path()
+      ..moveTo(20, 68)
+      ..lineTo(11, 29)
+      ..quadraticBezierTo(24, 45, 35, 41)
+      ..quadraticBezierTo(47, 34, 52, 13)
+      ..quadraticBezierTo(57, 34, 69, 41)
+      ..quadraticBezierTo(80, 45, 93, 29)
+      ..lineTo(84, 68)
+      ..quadraticBezierTo(52, 76, 20, 68)
+      ..close();
+    for (final (x, y, r) in const [(10.0, 25.0, 6.0), (52.0, 11.0, 7.0), (94.0, 25.0, 6.0)]) {
+      shape.addOval(Rect.fromCircle(center: Offset(x, y), radius: r));
+    }
+    // A black edge, so it stands out on every poster.
+    canvas
+      ..drawPath(
+          shape,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 8
+            ..strokeJoin = StrokeJoin.round)
+      ..drawPath(shape, Paint()..color = _cardInk);
+    final ink = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.6
+      ..strokeCap = StrokeCap.round
+      ..color = const Color(0xFF080808);
+    canvas.drawPath(
+        Path()
+          ..moveTo(23, 57)
+          ..quadraticBezierTo(52, 65, 81, 57),
+        ink);
+    final gem = Paint()..color = const Color(0xFF080808);
+    for (final (x, y) in const [(34.0, 50.0), (52.0, 47.0), (70.0, 50.0)]) {
+      canvas.drawPath(
+          Path()
+            ..moveTo(x, y - 4.6)
+            ..lineTo(x + 3.8, y)
+            ..lineTo(x, y + 4.6)
+            ..lineTo(x - 3.8, y)
+            ..close(),
+          gem);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CrownPainter old) => false;
 }
 
 class _ShareStat extends StatelessWidget {

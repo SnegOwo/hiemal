@@ -29,12 +29,14 @@ The New Year one. Things to make, and things to show people.
 - Fireworks you can hear, for whoever wins the podium.
 - **Your card in 3D.** Tilt it, or tap one of four ways to hold it. It is saved
   and shared the way you leave it.
-- **Your 3x3.** Nine favourites in a grid, filled from your scores. Drag to
-  swap, tap to change, shuffle, share.
+- **Your 3x3.** Nine favourites in a grid, filled from your scores: anime, manga,
+  or characters. Drag to swap, tap to change, shuffle, share.
+- **A crown.** Share card, My favourite: for the one that wins.
 - **Tier lists.** As many as you want, on your profile, next to your 3x3. They
   start from your scores; drag to change them, or tap, tap, tap. The tiers are
   yours: up to ten, any name, any order, or a whole scale at once, like 10 to 1.
-  Empty one and start over, with an undo. Save or share it.
+  Empty one and start over, with an undo. Only show 2026, a genre, or movies,
+  and it says so on the picture. Save or share it.
 - **Pick for me.** The dice on your plan-to-watch list. It spins, it stops, you
   watch.
 - **A star on your list** shows only the scores you want, or what you haven't

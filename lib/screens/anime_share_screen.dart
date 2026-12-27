@@ -10,6 +10,7 @@ import 'package:hiemal/widgets/common/anime_share_card.dart';
 import 'package:hiemal/widgets/hiemal/pressable.dart';
 
 enum _ShareField {
+  favourite,
   malScore,
   rank,
   popularity,
@@ -75,6 +76,7 @@ class _AnimeShareScreenState extends State<AnimeShareScreen> {
         ? _data.studios.isNotEmpty
         : _data.authors.isNotEmpty;
     return [
+      ('My favourite', _ShareField.favourite, true),
       ('MAL score', _ShareField.malScore, _data.malScore != null),
       ('Rank', _ShareField.rank, _data.rank != null),
       ('Popularity', _ShareField.popularity, _data.popularity != null),
@@ -91,6 +93,8 @@ class _AnimeShareScreenState extends State<AnimeShareScreen> {
 
   bool _isEnabled(_ShareField field) {
     switch (field) {
+      case _ShareField.favourite:
+        return _options.favourite;
       case _ShareField.malScore:
         return _options.malScore;
       case _ShareField.rank:
@@ -119,6 +123,9 @@ class _AnimeShareScreenState extends State<AnimeShareScreen> {
   void _toggle(_ShareField field, bool value) {
     setState(() {
       switch (field) {
+        case _ShareField.favourite:
+          _options = _options.copyWith(favourite: value);
+          break;
         case _ShareField.malScore:
           _options = _options.copyWith(malScore: value);
           break;

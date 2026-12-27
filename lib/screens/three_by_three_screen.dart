@@ -1,7 +1,10 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
+import 'package:hiemal/api/character_picks.dart';
 import 'package:hiemal/api/maluser.dart';
 import 'package:hiemal/theme/design_system.dart';
 import 'package:hiemal/util/list_status.dart';
@@ -18,13 +21,41 @@ class GridPick {
       required this.title,
       this.poster,
       this.mine = 0,
-      this.mean = 0});
+      this.mean = 0,
+      this.year,
+      this.seen,
+      this.kind,
+      this.genres = const []});
 
   final int id;
   final String title;
   final String? poster;
   final int mine;
   final double mean;
+
+  /// When it came out, and when you finished it.
+  final int? year, seen;
+
+  /// "TV", "Movie", "Light novel".
+  final String? kind;
+  final List<String> genres;
+
+  /// "light_novel" is how the sites say it, not how people do.
+  static String? _kindOf(String? type) {
+    if (type == null || type.isEmpty || type == 'unknown') return null;
+    if (const {'tv', 'ova', 'ona'}.contains(type)) return type.toUpperCase();
+    final words = type.replaceAll('_', ' ');
+    return words[0].toUpperCase() + words.substring(1);
+  }
+
+  Map<String, dynamic> toJson() =>
+      {'id': id, 'title': title, 'poster': poster, 'mean': mean};
+
+  static GridPick fromJson(Map<String, dynamic> json) => GridPick(
+      id: json['id'] as int,
+      title: json['title'] as String,
+      poster: json['poster'] as String?,
+      mean: (json['mean'] as num?)?.toDouble() ?? 0);
 
   /// Everything seen, best first: your score, then everyone's.
   static List<GridPick> from(Iterable<BaseNode> nodes) {
@@ -46,6 +77,27 @@ class GridPick {
               _ => null,
             } ??
             0,
+        year: switch (content) {
+          AnimeDetailed() =>
+            content.startDate?.year ?? content.startSeason?.year,
+          MangaDetailed() => content.startDate?.year,
+          _ => null,
+        },
+        seen: entry.finished?.year,
+        kind: _kindOf(switch (content) {
+          AnimeDetailed() => content.mediaType,
+          MangaDetailed() => content.mediaType,
+          _ => null,
+        }),
+        genres: [
+          for (final genre in switch (content) {
+                AnimeDetailed() => content.genres,
+                MangaDetailed() => content.genres,
+                _ => null,
+              } ??
+              const <MalGenre>[])
+            if (genre.name case final name?) name,
+        ],
       ));
     }
     return picks
@@ -56,17 +108,27 @@ class GridPick {
 }
 
 /// A 3x3: nine favourites in a grid, the way anime people have always
-/// introduced themselves. Filled from your scores, then yours to change: drag
-/// one onto another to swap them, tap one to choose something else.
+/// introduced themselves. Shows, manga, or the characters in them. Filled from
+/// your scores, then yours to change: drag one onto another to swap them, tap
+/// one to choose something else.
 class ThreeByThreeScreen extends StatefulWidget {
   const ThreeByThreeScreen(
-      {super.key, required this.name, this.category = 'anime', this.load});
+      {super.key,
+      required this.name,
+      this.category = 'anime',
+      this.load,
+      this.cast = CharacterPicks.of,
+      this.search = CharacterPicks.search});
 
   final String name;
   final String category;
 
   /// Where the list comes from; the signed-in account unless told otherwise.
   final Future<Iterable<BaseNode>> Function(String category)? load;
+
+  /// Who is in these titles, and who is called like this.
+  final Future<List<GridPick>> Function(List<GridPick> titles) cast;
+  final Future<List<GridPick>> Function(String name) search;
 
   @override
   State<ThreeByThreeScreen> createState() => _ThreeByThreeScreenState();
@@ -85,6 +147,8 @@ class _ThreeByThreeScreenState extends State<ThreeByThreeScreen> {
   // Counts reshuffles, so every tile knows to turn over.
   int _turn = 0;
 
+  static const _people = 'characters';
+  bool get _isPeople => _category == _people;
   String get _key => 'three_by_three_$_category';
 
   @override
@@ -95,29 +159,37 @@ class _ThreeByThreeScreenState extends State<ThreeByThreeScreen> {
 
   Future<void> _load() async {
     final category = _category;
+    final from = category == _people ? 'anime' : category;
     setState(() {
       _all = null;
       _failed = false;
     });
     try {
       final nodes = widget.load != null
-          ? await widget.load!(category)
-          : (await MalUser.getAllUserList('@me', category)).data ??
+          ? await widget.load!(from)
+          : (await MalUser.getAllUserList('@me', from)).data ??
               const <BaseNode>[];
-      final all = GridPick.from(nodes);
+      final titles = GridPick.from(nodes);
+      final all =
+          category == _people ? await widget.cast(titles) : titles;
       final prefs = await SharedPreferences.getInstance();
-      final kept = prefs.getStringList(_key) ?? const <String>[];
       if (!mounted || category != _category) return;
+      final kept = prefs.getStringList(_key) ?? const <String>[];
       final byId = {for (final pick in all) '${pick.id}': pick};
+      // A character can come from anywhere, so all of it is kept.
       final grid = [
-        for (final id in kept)
-          if (byId[id] != null) byId[id]!,
+        for (final each in kept)
+          if (category == _people)
+            GridPick.fromJson(jsonDecode(each) as Map<String, dynamic>)
+          else if (byId[each] != null)
+            byId[each]!,
       ];
+      final there = {for (final pick in grid) pick.id};
       setState(() {
         _all = all;
         _grid = [
           ...grid,
-          ...all.where((pick) => !grid.contains(pick)),
+          ...all.where((pick) => !there.contains(pick.id)),
         ].take(_cells).toList();
         _turn++;
       });
@@ -129,7 +201,10 @@ class _ThreeByThreeScreenState extends State<ThreeByThreeScreen> {
 
   Future<void> _keep() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_key, [for (final pick in _grid) '${pick.id}']);
+    await prefs.setStringList(_key, [
+      for (final pick in _grid)
+        _isPeople ? jsonEncode(pick.toJson()) : '${pick.id}',
+    ]);
   }
 
   void _swap(int from, int to) {
@@ -148,8 +223,10 @@ class _ThreeByThreeScreenState extends State<ThreeByThreeScreen> {
     final all = _all!;
     // Everything you scored like the ninth best or better, or 24 to pick from.
     final bar = all[min(_cells, all.length) - 1].mine;
-    final loved = all.where((pick) => pick.mine >= bar).length;
-    final pool = all.take(max(loved, min(24, all.length))).toList()
+    // Characters have no score of yours: the ones of your best titles it is.
+    final loved =
+        _isPeople ? 36 : all.where((pick) => pick.mine >= bar).length;
+    final pool = all.take(max(loved, 24)).toList()
       ..shuffle(_random);
     HiemalHaptics.change();
     setState(() {
@@ -164,7 +241,10 @@ class _ThreeByThreeScreenState extends State<ThreeByThreeScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => TitleChooser(all: _all!, taken: _grid),
+      builder: (_) => TitleChooser(
+          all: _all!,
+          taken: _grid,
+          search: _isPeople ? widget.search : null),
     );
     if (picked == null || !mounted) return;
     final already = _grid.indexWhere((pick) => pick.id == picked.id);
@@ -205,6 +285,10 @@ class _ThreeByThreeScreenState extends State<ThreeByThreeScreen> {
               ),
             ]),
           ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            child: _kinds(p),
+          ),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
@@ -215,7 +299,9 @@ class _ThreeByThreeScreenState extends State<ThreeByThreeScreen> {
                     : _failed || all != null
                         ? Text(
                             _failed
-                                ? "couldn't load your list."
+                                ? _isPeople
+                                    ? "couldn't find the characters."
+                                    : "couldn't load your list."
                                 : 'nothing on this list yet.',
                             style: _style(16, FontWeight.w500, p.flurry))
                         : CircularProgressIndicator(
@@ -234,11 +320,6 @@ class _ThreeByThreeScreenState extends State<ThreeByThreeScreen> {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    _chip(p, _category == 'anime' ? 'manga' : 'anime', false,
-                        () {
-                      _category = _category == 'anime' ? 'manga' : 'anime';
-                      _load();
-                    }),
                     _chip(p, 'names', _names,
                         () => setState(() => _names = !_names)),
                     _chip(p, 'shuffle', false, _shuffle),
@@ -264,6 +345,62 @@ class _ThreeByThreeScreenState extends State<ThreeByThreeScreen> {
       height: 1.3,
       fontWeight: weight,
       color: color);
+
+  /// What the nine are. The light goes to the one you tap.
+  Widget _kinds(HiemalPalette p) {
+    const kinds = ['anime', 'manga', _people];
+    return Container(
+      height: 44,
+      padding: const EdgeInsets.all(4),
+      decoration:
+          BoxDecoration(color: p.drift, borderRadius: HiemalShape.pill),
+      child: Stack(children: [
+        AnimatedAlign(
+          alignment: Alignment(kinds.indexOf(_category) - 1.0, 0),
+          duration: HiemalMotion.reduceMotion(context)
+              ? Duration.zero
+              : HiemalMotion.large,
+          curve: HiemalMotion.enter,
+          child: FractionallySizedBox(
+            widthFactor: 1 / 3,
+            heightFactor: 1,
+            child: DecoratedBox(
+                decoration: BoxDecoration(
+                    color: p.glacier, borderRadius: HiemalShape.pill)),
+          ),
+        ),
+        Row(children: [
+          for (final kind in kinds)
+            Expanded(
+              child: Semantics(
+                button: true,
+                selected: kind == _category,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    if (kind == _category) return;
+                    HiemalHaptics.tap();
+                    _category = kind;
+                    _load();
+                  },
+                  child: Center(
+                    child: MediaQuery.withClampedTextScaling(
+                      maxScaleFactor: 1.15,
+                      child: AnimatedDefaultTextStyle(
+                        duration: HiemalMotion.standard,
+                        style: _style(14, FontWeight.w600,
+                            kind == _category ? p.frost : p.glacier),
+                        child: Text(kind, maxLines: 1),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ]),
+      ]),
+    );
+  }
 
   Widget _chip(HiemalPalette p, String label, bool on, VoidCallback onTap) =>
       HiemalPressable(
@@ -515,10 +652,14 @@ class _TileState extends State<_Tile> with SingleTickerProviderStateMixin {
 
 /// The whole list as posters, with a search field. Pops the one tapped.
 class TitleChooser extends StatefulWidget {
-  const TitleChooser({super.key, required this.all, this.taken = const []});
+  const TitleChooser(
+      {super.key, required this.all, this.taken = const [], this.search});
 
   final List<GridPick> all;
   final List<GridPick> taken;
+
+  /// Looks further than [all], when there is further to look.
+  final Future<List<GridPick>> Function(String words)? search;
 
   @override
   State<TitleChooser> createState() => _TitleChooserState();
@@ -526,6 +667,40 @@ class TitleChooser extends StatefulWidget {
 
 class _TitleChooserState extends State<TitleChooser> {
   String _query = '';
+  Timer? _wait;
+  List<GridPick> _found = const [];
+  bool _looking = false;
+
+  @override
+  void dispose() {
+    _wait?.cancel();
+    super.dispose();
+  }
+
+  void _type(String value) {
+    final search = widget.search, words = value.trim();
+    _wait?.cancel();
+    setState(() {
+      _query = value;
+      _found = const [];
+      _looking = search != null && words.length > 1;
+    });
+    if (!_looking) return;
+    // Asked once you stop, not for every letter.
+    _wait = Timer(const Duration(milliseconds: 350), () async {
+      List<GridPick> found = const [];
+      try {
+        found = await search!(words);
+      } catch (e) {
+        logHiemal(e);
+      }
+      if (!mounted || _query.trim() != words) return;
+      setState(() {
+        _found = found;
+        _looking = false;
+      });
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -535,6 +710,8 @@ class _TitleChooserState extends State<TitleChooser> {
     final shown = widget.all
         .where((pick) => pick.title.toLowerCase().contains(words))
         .toList();
+    final there = {for (final pick in shown) pick.id};
+    shown.addAll(_found.where((pick) => there.add(pick.id)));
     return Padding(
       padding:
           EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
@@ -544,15 +721,25 @@ class _TitleChooserState extends State<TitleChooser> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
             child: TextField(
-              onChanged: (value) => setState(() => _query = value),
+              onChanged: _type,
               style: TextStyle(fontFamily: 'Geist', color: p.glacier),
-              decoration: const InputDecoration(
-                  hintText: 'search your list',
-                  prefixIcon: Icon(Icons.search_rounded)),
+              decoration: InputDecoration(
+                  hintText: widget.search == null
+                      ? 'search your list'
+                      : 'search any character',
+                  prefixIcon: const Icon(Icons.search_rounded)),
             ),
           ),
           Expanded(
-            child: GridView.builder(
+            child: shown.isEmpty
+                ? Center(
+                    child: Text(
+                        _looking ? 'looking...' : 'nobody by that name.',
+                        style: TextStyle(
+                            fontFamily: 'Geist',
+                            fontSize: 15,
+                            color: p.flurry)))
+                : GridView.builder(
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
               gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 110,

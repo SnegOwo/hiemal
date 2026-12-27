@@ -9,6 +9,7 @@ import 'package:hiemal/util/share_image.dart';
 import 'package:hiemal/widgets/hiemal/dither.dart';
 import 'package:hiemal/widgets/hiemal/pressable.dart';
 import 'package:hiemal/widgets/user/tier_board.dart';
+import 'package:hiemal/widgets/user/tier_filter.dart';
 import 'package:hiemal_commons/hiemal_commons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -22,7 +23,7 @@ class Tier {
 
 /// A tier list, as it is kept on the phone.
 class TierList {
-  TierList(this.name, this.tiers);
+  TierList(this.name, this.tiers, {this.only = const TierFilter()});
 
   factory TierList.fromJson(Map<String, dynamic> json) => TierList(
         json['name'] as String,
@@ -30,20 +31,26 @@ class TierList {
           for (final tier in json['tiers'] as List)
             Tier(tier['label'] as String, (tier['ids'] as List).cast<int>()),
         ],
+        only: TierFilter.fromJson(json['only']),
       );
 
   /// A first version from your scores: a tier for every point, the best first.
   /// Fewer tiers than points: the last one takes the rest.
   factory TierList.from(String name, List<GridPick> all,
       [List<String> labels = _labels]) {
-    final tiers = [for (final label in labels) Tier(label)];
-    for (final pick in all) {
+    final list = TierList(name, [for (final label in labels) Tier(label)]);
+    return list..score(all);
+  }
+
+  /// Puts these where your scores say, behind what is there already.
+  void score(Iterable<GridPick> picks) {
+    final many = List.filled(tiers.length, 0);
+    for (final pick in picks) {
       if (pick.mine < 1) continue;
-      final at = min(10 - pick.mine, tiers.length - 1), ids = tiers[at].ids;
+      final at = min(10 - pick.mine, tiers.length - 1);
       // Two lines each. The rest waits below, so it stays a picture.
-      if (ids.length < (at == 0 ? 8 : 12)) ids.add(pick.id);
+      if (many[at]++ < (at == 0 ? 8 : 12)) tiers[at].ids.add(pick.id);
     }
-    return TierList(name, tiers);
   }
 
   static const _labels = ['S', 'A', 'B', 'C', 'D'];
@@ -51,11 +58,15 @@ class TierList {
   String name;
   final List<Tier> tiers;
 
+  /// What it is about. The others keep their place, they are only not shown.
+  TierFilter only;
+
   Map<String, dynamic> toJson() => {
         'name': name,
         'tiers': [
           for (final tier in tiers) {'label': tier.label, 'ids': tier.ids},
         ],
+        if (!only.isEmpty) 'only': only.toJson(),
       };
 
   /// Other names for the same order. What was in a tier that is gone now goes
@@ -124,6 +135,11 @@ class _TierListScreenState extends State<TierListScreen> {
 
   String get _key => 'tier_lists_$_category';
   TierList get _list => _lists[_open];
+
+  bool _shown(int id) {
+    final pick = _byId[id];
+    return pick != null && _list.only.fits(pick);
+  }
 
   @override
   void initState() {
@@ -550,7 +566,7 @@ class _TierListScreenState extends State<TierListScreen> {
                             }),
                             _chip(p, 'edit tiers', _editTiers),
                             _chip(p, 'from my scores', _fill),
-                            if (_list.ranked.isNotEmpty)
+                            if (_list.ranked.any(_shown))
                               _chip(p, 'empty it', _empty),
                           ]),
                     ]),
@@ -574,16 +590,27 @@ class _TierListScreenState extends State<TierListScreen> {
     );
   }
 
-  void _fill() => _redo(
-      'filled from your scores',
-      () => _lists[_open] = TierList.from(
-          _list.name, _all!, [for (final tier in _list.tiers) tier.label]));
-
-  void _empty() => _redo('empty. the tiers stay', () {
-        for (final tier in _list.tiers) {
-          tier.ids.clear();
-        }
+  /// Only what you see: the rest of the list is not what you are looking at.
+  void _fill() => _redo('filled from your scores', () {
+        _clear();
+        _list.score(_all!.where(_list.only.fits));
       });
+
+  void _empty() => _redo('empty. the tiers stay', _clear);
+
+  void _clear() {
+    for (final tier in _list.tiers) {
+      tier.ids.removeWhere(_shown);
+    }
+  }
+
+  Future<void> _about() {
+    setState(() => _held = null);
+    return chooseTierFilter(context,
+        all: _all!,
+        now: _list.only,
+        onChange: (only) => _change(() => _list.only = only));
+  }
 
   /// Starts over. One tap brings back what was there.
   void _redo(String said, VoidCallback change) {
@@ -598,6 +625,8 @@ class _TierListScreenState extends State<TierListScreen> {
       ..showSnackBar(SnackBar(
         // Above what lies below, or it covers save and share.
         behavior: SnackBarBehavior.floating,
+        // With a button on it, it would stay until somebody closes it.
+        persist: false,
         margin: const EdgeInsets.fromLTRB(16, 0, 16, 176),
         content: Text(said),
         action: SnackBarAction(
@@ -633,11 +662,11 @@ class _TierListScreenState extends State<TierListScreen> {
 
   Widget _picture() {
     const p = HiemalPalette.dark;
-    final many = _list.ranked.where(_byId.containsKey).length;
+    final many = _list.ranked.where(_shown).length;
     final shown = [
       for (final tier in _list.tiers)
         // Nobody has to see the empty ones.
-        if (!_busy || tier.ids.any(_byId.containsKey)) tier,
+        if (!_busy || tier.ids.any(_shown)) tier,
     ];
     return MediaQuery.withNoTextScaling(
       child: Container(
@@ -680,6 +709,8 @@ class _TierListScreenState extends State<TierListScreen> {
                               [
                                 if (_name.isNotEmpty) 'by $_name',
                                 '$many $_category',
+                                if (!_list.only.isEmpty)
+                                  _list.only.says.toLowerCase(),
                               ].join('  ·  '),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
@@ -696,7 +727,7 @@ class _TierListScreenState extends State<TierListScreen> {
                   for (final tier in shown)
                     [
                       for (final id in tier.ids)
-                        if (_byId.containsKey(id)) id,
+                        if (_shown(id)) id,
                     ],
                 ],
                 labels: [for (final tier in shown) tier.label],
@@ -806,6 +837,7 @@ class _TierListScreenState extends State<TierListScreen> {
     return [
       for (final pick in all)
         if (!ranked.contains(pick.id) &&
+            _list.only.fits(pick) &&
             pick.title.toLowerCase().contains(words))
           pick,
     ];
@@ -849,7 +881,9 @@ class _TierListScreenState extends State<TierListScreen> {
                 ? Center(
                     child: Text(
                         _query.isEmpty
-                            ? 'everything has a place.'
+                            ? !_list.only.isEmpty && !_all!.any(_list.only.fits)
+                                ? 'nothing like that on your list.'
+                                : 'everything has a place.'
                             : 'nothing by that name.',
                         style: _style(14, FontWeight.w500, p.flurry)))
                 : ListView.builder(
@@ -869,23 +903,36 @@ class _TierListScreenState extends State<TierListScreen> {
 
   Widget _search(HiemalPalette p) => Padding(
         key: const ValueKey('search'),
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: TextField(
-          onChanged: (value) => setState(() {
-            _query = value;
-            if (_pool.hasClients) _pool.jumpTo(0);
-          }),
-          style: _style(15, FontWeight.w500, p.glacier),
-          decoration: InputDecoration(
-            isDense: true,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            filled: false,
-            hintText: 'tap one, or drag it up. search here',
-            hintStyle: _style(15, FontWeight.w500, p.flurry),
+        padding: const EdgeInsets.fromLTRB(16, 0, 10, 0),
+        child: Row(children: [
+          Expanded(
+              child: TextField(
+            onChanged: (value) => setState(() {
+              _query = value;
+              if (_pool.hasClients) _pool.jumpTo(0);
+            }),
+            style: _style(15, FontWeight.w500, p.glacier),
+            decoration: InputDecoration(
+              isDense: true,
+              border: InputBorder.none,
+              enabledBorder: InputBorder.none,
+              focusedBorder: InputBorder.none,
+              filled: false,
+              hintText: 'tap one, or drag it up. search here',
+              hintStyle: _style(15, FontWeight.w500, p.flurry),
+            ),
+          )),
+          // Lit while it hides something, so nobody misses a show.
+          IconButton(
+            tooltip: 'only some of them',
+            style: _list.only.isEmpty
+                ? null
+                : IconButton.styleFrom(backgroundColor: p.glacier),
+            icon: Icon(Icons.tune_rounded,
+                color: _list.only.isEmpty ? p.glacier : p.frost),
+            onPressed: _about,
           ),
-        ),
+        ]),
       );
 
   /// The tiers, right where your thumb is.
