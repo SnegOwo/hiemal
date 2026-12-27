@@ -5,9 +5,9 @@ metadata (`+N`) identifies a specific uploaded APK. For history before the
 Hiemal rename, see the upstream [DailyAL](https://github.com/JICA98/DailyAL)
 project.
 
-## Unreleased (0.2.0-alpha, HANABI)
+## 0.2.0-alpha - 2026-12-27
 
-The New Year one. Things to make, and things to show people.
+The HANABI one, for New Year. Things to make, and things to show people.
 
 ### Added
 

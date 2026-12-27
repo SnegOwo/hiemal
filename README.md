@@ -16,16 +16,79 @@ anime & manga tracker for Android · MyAnimeList first · AniList optional (expe
 
 <img src="store-assets/feature-graphic-hanabi.gif" alt="hiemal 0.2.0-alpha, the HANABI edition" width="800"/>
 
-[hiemal.vercel.app](https://hiemal.vercel.app/) · [docs](https://hiemal.vercel.app/docs) · [changelog](CHANGELOG.md)
+[hiemal.vercel.app](https://hiemal.vercel.app/) · [docs](https://hiemal.vercel.app/docs) · [changelog](CHANGELOG.md) · [290+ downloads](https://github.com/SnegOwo/hiemal/releases)
 
 </div>
 
-Hiemal is a quiet (shhhhh), monochrome (tuff) anime and manga tracker. Use it with a local profile, a MyAnimeList account, a AniList account or even both, MyAnimeList and AniList connected at the same time. An unofficial fork of [DailyAL](https://github.com/JICA98/DailyAL)
+Hiemal is a quiet (shhhhh), monochrome (tuff) anime and manga tracker. Use it with a local profile, a MyAnimeList account, an AniList account or even both, MyAnimeList and AniList connected at the same time. An unofficial fork of [DailyAL](https://github.com/JICA98/DailyAL)
 by Jica98 (thanks to him!!), continued by Sneg (me). Not affiliated with or endorsed by MyAnimeList or AniList and no provider logos are used.
 
 > **AniList support is experimental.** It works, but mappings, merges and
 > provider edge cases are still being hardened. Keep MyAnimeList as the source
 > of truth for now (if you can ofc).
+
+## what's new in 0.2.0-alpha
+
+**HANABI**. it means fireworks. this one is for showing people:
+
+- your year in anime, made of your own posters. touch them
+- your year has a song, and your posters play it on the beat. so can you
+- tilt your card and share it like that, in 3D
+- your 3x3, tier lists with your own tiers, and a dice for when you can't choose
+- a star on your list: only see your 10s, or what you never scored
+- share an anilist or mal link to hiemal and it opens
+- hold a poster to see the trailer (turn it on in user preferences)
+- a widget for your favourite, designed by you
+- friend profiles finally work, search suggests everywhere, and sync stopped
+  making up finish dates
+- some characters answer when you tap their name. i won't say who
+
+<details>
+<summary>older versions</summary>
+
+### 0.1.6-alpha
+
+still **BLIZZARD**. mostly the things that annoyed me on my own phone:
+
+- new home-screen widgets, the old ones were ugly
+- the first launch starts frozen. touch it
+- settings don't lag anymore
+- profile scrolls with your finger, not twice as fast
+- the anime/manga switch slides, and fits on small screens
+- the "what's new" popup is one small card now, nobody read the old one
+
+on 0.1.5? hiemal tells you, tap **Update now** and that's it.
+
+### 0.1.5-alpha
+
+i spent it on how the app feels:
+
+- hiemal updates itself now, no more apk hunting on github
+- a real anime calendar, with a countdown to the next episode
+- settings you can play with (please wipe the ice)
+- a new setup, a new sign-in screen, and animations you can actually see
+- the detail page stops jumping back to the first tab
+
+still on 0.1.4? install the newest one over it, don't uninstall first. your
+lists and logins stay. it's the last time you do it by hand.
+
+### 0.1.4-alpha
+
+- **AniList support (experimental)** — connect AniList beside MyAnimeList,
+  mirror edits, merge lists, switch profiles and use AniList profile stats.
+- **profile stats share card** — fully customisable card from Profile → Stats.
+- **SUPER 0.1.4** — animated rainbow pixel wordmark above the version.
+- **frost wipe profile switch** — no more Phoenix restart flash.
+- **support prompt** — dismissable one-time prompt plus a permanent Settings
+  entry under **Support**.
+- **fixes** — profile no longer shows the previous provider after switching;
+  MAL monthly card width matches the other stat cards; stats share button has
+  its own image icon; SUPER stays aligned in Potato Mode; graph and list-loading
+  fixes; AniList list requests are coalesced and profiles cached.
+
+</details>
+
+Full release notes are in [CHANGELOG.md](CHANGELOG.md).
 
 ## screenshots
 
@@ -55,7 +118,22 @@ progress, notes, volumes and dates. With **Keep both lists in sync** on, edits
 and deletes go to both accounts. Merges need confirmation, use the newest
 update for shared entries, and resume after a rate limit or interruption.
 
-Known limits (open issue/pr or contact me contact@sneg.dev, if you know how to fix it please): entries without a MAL id only exist on AniList, so they are edited there and never copied to MAL, adult or unmatched entries are skipped and reported; deletions made outside the app are re-added by the next merge; MAL tags, priority and rewatch values are not mapped; `POINT_100` scores round when shown as MAL 0-10 scores; manga days read are unknown on AniList; a large first merge takes time because AniList media ids are batch-resolved and writes are paced.
+<details>
+<summary>known limits</summary>
+
+- entries without a MAL id only exist on AniList: they are edited there and never
+  copied to MAL
+- adult or unmatched entries are skipped and reported
+- deletions made outside the app are re-added by the next merge
+- MAL tags, priority and rewatch values are not mapped
+- `POINT_100` scores round when shown as MAL 0-10 scores
+- manga days read are unknown on AniList
+- a large first merge takes time: AniList media ids are batch-resolved and writes
+  are paced
+
+know how to fix one? open an issue or a pr, or write to contact@sneg.dev please.
+
+</details>
 
 <img src="store-assets/feature-graphic-anilist.png" alt="Hiemal AniList support — static promo" width="640"/>
 
@@ -99,64 +177,6 @@ Known limits (open issue/pr or contact me contact@sneg.dev, if you know how to f
 - **no account needed** — local profile by default, MyAnimeList and AniList
   when you want them.
 
-## what's new in 0.2.0-alpha
-
-**HANABI**. it means fireworks. this one is for showing people:
-
-- your year in anime, made of your own posters. touch them
-- your year has a song, and your posters play it on the beat. so can you
-- tilt your card and share it like that, in 3D
-- your 3x3, tier lists with your own tiers, and a dice for when you can't choose
-- a star on your list: only see your 10s, or what you never scored
-- share an anilist or mal link to hiemal and it opens
-- hold a poster to see the trailer (turn it on in user preferences)
-- a widget for your favourite, designed by you
-- friend profiles finally work, search suggests everywhere, and sync stopped
-  making up finish dates
-- some characters answer when you tap their name. i won't say who
-
-## what was new in 0.1.6-alpha
-
-still **BLIZZARD**. mostly the things that annoyed me on my own phone:
-
-- new home-screen widgets, the old ones were ugly
-- the first launch starts frozen. touch it
-- settings don't lag anymore
-- profile scrolls with your finger, not twice as fast
-- the anime/manga switch slides, and fits on small screens
-- the "what's new" popup is one small card now, nobody read the old one
-
-on 0.1.5? hiemal tells you, tap **Update now** and that's it.
-
-## what was new in 0.1.5-alpha
-
-i spent it on how the app feels:
-
-- hiemal updates itself now, no more apk hunting on github
-- a real anime calendar, with a countdown to the next episode
-- settings you can play with (please wipe the ice)
-- a new setup, a new sign-in screen, and animations you can actually see
-- the detail page stops jumping back to the first tab
-
-still on 0.1.4? install the newest one over it, don't uninstall first. your
-lists and logins stay. it's the last time you do it by hand.
-
-## what was new in 0.1.4-alpha
-
-- **AniList support (experimental)** — connect AniList beside MyAnimeList,
-  mirror edits, merge lists, switch profiles and use AniList profile stats.
-- **profile stats share card** — fully customisable card from Profile → Stats.
-- **SUPER 0.1.4** — animated rainbow pixel wordmark above the version.
-- **frost wipe profile switch** — no more Phoenix restart flash.
-- **support prompt** — dismissable one-time prompt plus a permanent Settings
-  entry under **Support**.
-- **fixes** — profile no longer shows the previous provider after switching;
-  MAL monthly card width matches the other stat cards; stats share button has
-  its own image icon; SUPER stays aligned in Potato Mode; graph and list-loading
-  fixes; AniList list requests are coalesced and profiles cached.
-
-Full release notes are in [CHANGELOG.md](CHANGELOG.md).
-
 ## getting started
 
 Install the latest APK from [Releases](../../releases/latest). No API key or
@@ -184,8 +204,8 @@ flutter test --concurrency=1
 | compileSdk / targetSdk | 36                              |
 | minSdk                 | 24                              |
 
-Release builds use a local, gitignored keystore. They also stop while a song in
-`assets/music/songs.json` is still a stand-in: see [the songs](assets/music/README.md).
+Release builds use a local, gitignored keystore. The songs of your year are not in
+this repo, so a build from source has no music.
 
 ## accounts, sync & privacy
 
