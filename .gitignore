@@ -66,7 +66,6 @@ assets/local/env.local
 *.env
 build/
 *.apk
-trailer/*.mp4
 ios/Flutter/ephemeral/
 test/failures/
 
@@ -95,15 +94,11 @@ assets/local/*
 # promo/asset builders + raw asset library: local only
 web_assets/
 python/
-trailer/index.html
-trailer/render.py
-trailer/render.ps1
-trailer/assets/
+trailer/
 
 ios/Flutter/ephemeral/
 
 # the songs of the recap: never in git, only what they are
 assets/music/*
 !assets/music/songs.json
-!assets/music/README.md
 !assets/music/*.png
